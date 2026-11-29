@@ -696,6 +696,27 @@ describe("notes that can't be posted as messages", () => {
     );
   });
 
+  it("sends each call's input summary with its secrets redacted", async () => {
+    const { append } = await runTurn("", false, undefined, ["fake-secret"], "fyi", {
+      runtimeEvents: [
+        { type: "text", text: "Checking." },
+        {
+          type: "tool",
+          name: "shell",
+          args: { command: "echo fake-secret" },
+          executionId: "call-1",
+        },
+        { type: "done", text: "Checking." },
+      ],
+    });
+    expect(append).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "agent.tool.called",
+        payload: expect.objectContaining({ summary: "echo [redacted]" }),
+      }),
+    );
+  });
+
   it("keeps an answer written before the last step and replies with what follows it", async () => {
     const { finalizeRun } = await runTurn("", false, undefined, [], "fyi", {
       runtimeEvents: [

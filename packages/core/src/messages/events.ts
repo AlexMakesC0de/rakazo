@@ -125,6 +125,7 @@ export function projectMessages(
       live.blocks = reduceLiveMessageBlocks(live.blocks, {
         type: "tool",
         name: String(payload.name ?? ""),
+        input: typeof payload.summary === "string" ? payload.summary : undefined,
       });
       live.meta = {
         ...live.meta,
@@ -326,7 +327,7 @@ function clampRunFailure(message: string): string {
 
 export type LiveMessageUpdate =
   | { type: "progress"; payload: Record<string, unknown> | undefined }
-  | { type: "tool"; name: string };
+  | { type: "tool"; name: string; input?: string | undefined };
 
 export function reduceLiveMessageBlocks(
   current: readonly MessageBlock[],
@@ -338,9 +339,7 @@ export function reduceLiveMessageBlocks(
   if (update.type === "progress" && update.payload?.reset === true) {
     const waiting = current.at(-1)?.kind === "progress" ? current.at(-1) : undefined;
     blocks = current.filter((block) => block.kind !== "text" && block.kind !== "progress");
-    for (const name of waiting?.kind === "progress" ? (waiting.pendingToolNames ?? []) : []) {
-      blocks = appendToolCallSegment(blocks, name);
-    }
+    if (waiting?.kind === "progress") blocks = appendPendingTools(blocks, waiting);
   }
   const tail = blocks.at(-1);
   const segments = tail?.kind === "progress" ? blocks.slice(0, -1) : blocks;
@@ -357,6 +356,10 @@ export function reduceLiveMessageBlocks(
     ...(tail?.kind === "progress" ? (tail.pendingToolNames ?? []) : []),
     ...(update.type === "tool" ? [update.name] : []),
   ];
+  const pendingToolInputs = [
+    ...(tail?.kind === "progress" ? pendingInputs(tail) : []),
+    ...(update.type === "tool" ? [update.input ?? ""] : []),
+  ];
   const activity =
     update.type === "progress"
       ? update.payload?.activity === true
@@ -367,9 +370,8 @@ export function reduceLiveMessageBlocks(
       : tail?.kind === "progress" && tail.shown === true;
 
   if (pendingToolNames.length > 0 && endsSentence(tailText)) {
-    let next = activity ? [...segments] : appendTextSegment(segments, tailText);
-    for (const name of pendingToolNames) next = appendToolCallSegment(next, name);
-    return next;
+    const next = activity ? [...segments] : appendTextSegment(segments, tailText);
+    return appendPendingTools(next, { pendingToolNames, pendingToolInputs });
   }
   if (!tailText) return [...segments];
   return [
@@ -380,8 +382,28 @@ export function reduceLiveMessageBlocks(
       ...(activity ? { activity: true as const } : {}),
       ...(shown ? { shown: true as const } : {}),
       ...(pendingToolNames.length > 0 ? { pendingToolNames } : {}),
+      ...(pendingToolInputs.some(Boolean) ? { pendingToolInputs } : {}),
     },
   ];
+}
+
+type PendingTools = { pendingToolNames?: string[]; pendingToolInputs?: string[] };
+
+function pendingInputs(pending: PendingTools): string[] {
+  return (pending.pendingToolNames ?? []).map(
+    (_, index) => pending.pendingToolInputs?.[index] ?? "",
+  );
+}
+
+function appendPendingTools(
+  blocks: readonly MessageBlock[],
+  pending: PendingTools,
+): MessageBlock[] {
+  const inputs = pendingInputs(pending);
+  return (pending.pendingToolNames ?? []).reduce(
+    (next, name, index) => appendToolCallSegment(next, name, inputs[index]),
+    [...blocks],
+  );
 }
 
 function liveMessageText(blocks: readonly MessageBlock[]): string {
@@ -485,7 +507,7 @@ export function splitToolHistory(blocks: readonly MessageBlock[]): {
     if (block.kind !== "steps") return block;
     return {
       ...block,
-      steps: (block.steps as HistoryToolStep[]).map(({ tool, calls, ...step }) => {
+      steps: (block.steps as HistoryToolStep[]).map(({ tool, calls, inputs: _inputs, ...step }) => {
         steps.push(tool && calls?.length ? { tool, calls } : null);
         return step;
       }),
@@ -514,13 +536,21 @@ export function withToolHistory(
   );
 }
 
-export function appendToolStep(steps: readonly ToolStep[], toolName: string): ToolStep[] {
+export function appendToolStep(
+  steps: readonly ToolStep[],
+  toolName: string,
+  input?: string,
+): ToolStep[] {
   const label = humanizeToolName(toolName);
   const last = steps.at(-1);
   if (last && last.label === label) {
-    return [...steps.slice(0, -1), { ...last, count: last.count + 1 }];
+    const inputs = input ? [...(last.inputs ?? []), input].slice(-TOOL_STEP_CALLS_KEPT) : undefined;
+    return [
+      ...steps.slice(0, -1),
+      { ...last, count: last.count + 1, ...(inputs ? { inputs } : {}) },
+    ];
   }
-  return [...steps, { label, count: 1 }];
+  return [...steps, { label, count: 1, ...(input ? { inputs: [input] } : {}) }];
 }
 
 /** Puts a note on the newest step, splitting it off a run of the same step so it stays in order. */
@@ -608,10 +638,11 @@ export function appendTextSegment(segments: readonly MessageBlock[], text: strin
 export function appendToolCallSegment(
   segments: readonly MessageBlock[],
   toolName: string,
+  input?: string,
 ): MessageBlock[] {
   const last = segments.at(-1);
   const priorSteps = last?.kind === "steps" ? last.steps : [];
-  const steps = appendToolStep(priorSteps, toolName);
+  const steps = appendToolStep(priorSteps, toolName, input);
   if (last?.kind === "steps") {
     return [...segments.slice(0, -1), { kind: "steps", steps }];
   }

@@ -274,6 +274,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     /** The person sees this text as the reply while it is written, so a call can say it then. */
     shown: z.literal(true).optional(),
     pendingToolNames: z.array(z.string()).optional(),
+    /** Each waiting tool's input summary, by position in `pendingToolNames` ("" for none). */
+    pendingToolInputs: z.array(z.string()).optional(),
   }),
   z.object({
     kind: z.literal("steps"),
@@ -283,6 +285,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
         count: z.number().int().positive(),
         /** What the bot wrote just before this step, kept out of its reply. */
         note: z.string().optional(),
+        /** One input summary per call while the step is live; only the run's owner receives them. */
+        inputs: z.array(z.string()).optional(),
         /** How many of this step's calls succeeded, failed, or were stopped before finishing. */
         outcomes: z
           .object({

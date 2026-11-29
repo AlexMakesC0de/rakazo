@@ -1288,6 +1288,12 @@ describe("a reply's kept tool calls", () => {
     ]);
     expect(splitToolHistory(shown).toolHistory).toBeUndefined();
   });
+  it("never stores live input summaries in a saved message", () => {
+    const { blocks } = splitToolHistory([
+      { kind: "steps", steps: [{ label: "Run command", count: 1, inputs: ["git status"] }] },
+    ]);
+    expect(blocks).toEqual([{ kind: "steps", steps: [{ label: "Run command", count: 1 }] }]);
+  });
 });
 
 describe("runFailureError emoji limit", () => {

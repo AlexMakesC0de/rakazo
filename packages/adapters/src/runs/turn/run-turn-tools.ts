@@ -1,6 +1,7 @@
-import { humanizeToolName, isBackgroundRunTrigger } from "@rakazo/core";
+import { humanizeToolName, isBackgroundRunTrigger, toolCallSummary } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import { isToolPauseResult } from "../../approvals/approval-effect.js";
+import { redactToolArgsForReview } from "../../approvals/auto-review.js";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
 import { clearRoutineBackoff } from "../../routines/routine-backoff.js";
 import { connectorStepNames } from "../../runtime/pi/tools/pi-runtime-tools.js";
@@ -88,13 +89,19 @@ export async function onToolCalled(ctx: RunContext, event: RuntimeEvent<"tool">)
   if (!heldNote) reply.narrationStatusShowing = false;
   reply.textSinceLastStep = "";
   reply.assistantTurnBreakPending = true;
+  // Redacted before it is cut to one line, so a secret split at the cut still can't show.
+  const summary = toolCallSummary(redactToolArgsForReview(event.args, ctx.secrets));
   await deps.events.append({
     spaceId: run.spaceId,
     threadId: thread.id,
     botId: bot.id,
     type: "agent.tool.called",
     runId,
-    payload: { name: event.name, executionId: event.executionId },
+    payload: {
+      name: event.name,
+      executionId: event.executionId,
+      ...(summary ? { summary } : {}),
+    },
   });
   await showNarrationStatus(ctx, heldNote);
   tryFlushPendingTools(reply);

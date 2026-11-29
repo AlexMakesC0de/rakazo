@@ -1098,6 +1098,49 @@ describe("thread event reduction", () => {
     expect(late?.cursor).toBe(7);
   });
 
+  it("keeps one input summary per call on a live step", () => {
+    let state = snapshot([]);
+    for (const [index, summary] of ["git status", "git log -1"].entries()) {
+      state =
+        reduceThreadSnapshot(
+          state,
+          event({
+            type: "agent.tool.called",
+            seq: 4 + index,
+            runId: "run-1",
+            payload: { name: "user_computer_shell", summary },
+          }),
+        ) ?? state;
+    }
+    expect(state.messages.at(-1)?.blocks).toEqual([
+      {
+        kind: "steps",
+        steps: [expect.objectContaining({ count: 2, inputs: ["git status", "git log -1"] })],
+      },
+    ]);
+  });
+
+  it("keeps the summary of a call that waited for the bot's sentence to end", () => {
+    let state = snapshot([]);
+    const events = [
+      { type: "thread.progress", payload: { text: "Checking the repo" } },
+      {
+        type: "agent.tool.called",
+        payload: { name: "user_computer_shell", summary: "git status" },
+      },
+      { type: "thread.progress", payload: { text: "Checking the repo." } },
+    ] as const;
+    for (const [index, overrides] of events.entries()) {
+      state =
+        reduceThreadSnapshot(state, event({ ...overrides, seq: 4 + index, runId: "run-1" })) ??
+        state;
+    }
+    expect(state.messages.at(-1)?.blocks).toContainEqual({
+      kind: "steps",
+      steps: [expect.objectContaining({ count: 1, inputs: ["git status"] })],
+    });
+  });
+
   it("accumulates tool-call steps and collapses repeats into a count", () => {
     const initial = snapshot([]);
 
