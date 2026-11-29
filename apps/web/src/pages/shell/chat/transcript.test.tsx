@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { rpc } from "../../../lib/query/rpc";
 import { useShellShortcuts } from "../shell-shortcuts";
-import { Transcript } from "./transcript";
+import { runningHelpersByRun, Transcript } from "./transcript";
 
 const stableT = (strings: TemplateStringsArray, ...values: unknown[]) =>
   String.raw(strings, ...values);
@@ -658,4 +658,25 @@ it("announces the first reply in a thread that opened empty", () => {
   expect(liveRegion()).toBe("");
   render(baseProps([{ ...textMessage("m1", "bot", "Hello there"), botId: "bot" }]));
   expect(liveRegion()).toBe("Atlas: Hello there");
+});
+
+it("counts each run's working subagents for its task list", () => {
+  const helper = (id: string, runId: string, status: "running" | "completed"): ThreadMessage => ({
+    id,
+    threadId: "thread",
+    seq: 1,
+    role: "bot",
+    runId,
+    createdAt: new Date().toISOString(),
+    blocks: [{ kind: "subagent", agentId: id, name: "scout", task: "look", status }],
+  });
+  const counts = runningHelpersByRun([
+    helper("subagent:a", "run-1", "running"),
+    helper("subagent:b", "run-1", "running"),
+    helper("subagent:c", "run-1", "completed"),
+    helper("subagent:d", "run-2", "running"),
+    // A saved card is a background helper's, not this turn's.
+    helper("saved", "run-1", "running"),
+  ]);
+  expect(Object.fromEntries(counts)).toEqual({ "run-1": 2, "run-2": 1 });
 });

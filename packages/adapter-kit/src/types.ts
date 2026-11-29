@@ -8,6 +8,7 @@ import type {
   HistoryToolStep,
   LifecycleEmailKind,
   ModelApiProtocol,
+  PlanStep,
   PurchaseCardField,
   SandboxKind,
   ToolQuestion,
@@ -780,6 +781,8 @@ export interface AgentRunRequest {
   resumeFromCheckpoint?: string;
   /** Opaque runtime transcript, persisted only on the server. */
   turnCheckpoint?: string;
+  /** The task list the paused turn left (see update_plan), so a resumed turn can advance it. */
+  plan?: readonly PlanStep[];
   /** Cheap per-call capture; serialize only when persisting that call’s human pause. */
   onCheckpoint?: (capture: () => string, executionId: string) => Promise<void>;
   /**
@@ -963,6 +966,8 @@ export type AgentRuntimeEvent =
       actions?: Array<{ id: string; label: string }>;
     }
   | { type: "takeover"; reason: string; executionId?: string }
+  /** The run's whole task list after an update_plan call. */
+  | { type: "plan"; steps: PlanStep[] }
   | ({
       type: "usage";
       /** Producer-side onUsage completed; consumers must not account it again. */

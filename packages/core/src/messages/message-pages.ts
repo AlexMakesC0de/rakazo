@@ -262,6 +262,11 @@ export function upsertMessageById<T extends { id: string }>(messages: readonly T
   return updated;
 }
 
+/** Live rows (streamed reply, helpers, task list) carry their event's seq, not a message's. */
 function isDurableMessage(message: { id: string }): boolean {
-  return !message.id.startsWith("progress:") && !message.id.startsWith("subagent:");
+  return (
+    !message.id.startsWith("progress:") &&
+    !message.id.startsWith("subagent:") &&
+    !message.id.startsWith("plan:")
+  );
 }

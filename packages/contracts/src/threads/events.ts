@@ -13,6 +13,7 @@ export const ProductEventType = z.enum([
   "thread.meta",
   "thread.computer",
   "thread.subagent",
+  "thread.plan",
   "thread.cloud_agent",
   "thread.call.ended",
   "run.started",

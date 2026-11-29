@@ -81,6 +81,22 @@ describe("thread windows", () => {
     ]);
   });
 
+  it.each(["progress:run", "subagent:helper", "plan:run"])(
+    "keeps a live %s row, which carries its event's seq, out of history paging",
+    (id) => {
+      // A live row's seq counts thread events, so it can fall inside an older window.
+      const opened = openThreadWindow(
+        { ...latest(), messages: [...range(200, 299), { id, seq: 100 }] },
+        page(25, 124),
+      );
+      expect(ids(threadWindowMessages(opened.snapshot.messages, opened.newerCursor))).toEqual(
+        ids(range(25, 124)),
+      );
+      const next = appendNewerThreadPage(opened.snapshot, 124, page(125, 224));
+      expect(next.newerCursor).toBeNull();
+    },
+  );
+
   it("keeps the cursor when a forward page adds nothing past an unscanned gap", () => {
     const opened = openThreadWindow(latest(), page(25, 124));
     const next = appendNewerThreadPage(opened.snapshot, 124, page(74, 124), 174);

@@ -23,6 +23,7 @@ import { AskCard } from "../../../components/messages/AskCard";
 import { CloudAgentCard } from "../../../components/messages/CloudAgentCard";
 import { McpAppCard } from "../../../components/messages/McpAppCard";
 import { OutgoingDraftCard } from "../../../components/messages/OutgoingDraftCard";
+import { PlanBox } from "../../../components/messages/PlanBox";
 import { SubagentCard } from "../../../components/messages/SubagentCard";
 import {
   StandaloneToolActivity,
@@ -94,6 +95,7 @@ export const MessageView = memo(function MessageView({
   onOpenAgentImport,
   rpc,
   showToolActivity,
+  runningHelpers = 0,
   onReply,
   onMarkUnread,
   markedUnread = false,
@@ -151,16 +153,25 @@ export const MessageView = memo(function MessageView({
   onOpenAgentImport?: () => void;
   rpc: ReturnType<typeof createSpaceRpc>;
   showToolActivity: boolean;
+  /** Subagents of this message's run still working, for its live task list. */
+  runningHelpers?: number;
   onReply: (message: ThreadMessage) => void;
   onMarkUnread: (message: ThreadMessage) => void;
   markedUnread?: boolean;
   onReact: (message: ThreadMessage, reaction: MessageReaction) => Promise<void>;
 }) {
   const { t } = useLingui();
+  // A task list sits under the reply it belongs to and never changes how the reply draws; a
+  // message that is only a list (the run's live one) has nothing else to act on.
+  const replyBlocks = useMemo(
+    () => message.blocks.filter((block) => block.kind !== "plan"),
+    [message.blocks],
+  );
+  const planOnly = replyBlocks.length === 0 && message.blocks.length > 0;
   const isNarration =
     message.role === "bot" &&
-    message.blocks.length > 0 &&
-    message.blocks.every(
+    replyBlocks.length > 0 &&
+    replyBlocks.every(
       (block) => block.kind === "text" || block.kind === "progress" || block.kind === "steps",
     );
   const isLive = message.id.startsWith("progress:");
@@ -209,7 +220,20 @@ export const MessageView = memo(function MessageView({
       ))}
     </div>
   ) : null;
-  const visibleNarrationBlocks = renderableMessageBlocks(blocks, showToolActivity);
+  const visibleNarrationBlocks = renderableMessageBlocks(
+    blocks.filter((block) => block.kind !== "plan"),
+    showToolActivity,
+  );
+  const planBlock = blocks.find(
+    (block): block is Extract<MessageBlock, { kind: "plan" }> => block.kind === "plan",
+  );
+  const planBox = planBlock ? (
+    <PlanBox
+      steps={planBlock.steps}
+      runningHelpers={runningHelpers}
+      live={message.id.startsWith("plan:")}
+    />
+  ) : null;
   const renderMention = useCallback(
     (id: string) => {
       const block = mentions?.find((bot) => bot.botId === id);
@@ -281,25 +305,32 @@ export const MessageView = memo(function MessageView({
       ? message.blocks.findIndex((block) => block.kind === "ask")
       : textAnchorIndex;
   const peerReceipt = isPeerReceiptBlocks(message.blocks);
-  const hoverActions = peerReceipt ? null : (
-    <MessageHoverActions
-      message={message}
-      side={message.role === "user" ? "start" : "end"}
-      speakerName={speakerName ?? author?.name}
-      onReply={onReply}
-      onMarkUnread={onMarkUnread}
-      markedUnread={markedUnread}
-      onReact={onReact}
-      speech={
-        voiceReady && !isLive && canReadAloud && message.role !== "user"
-          ? { speaking, disabled: callHoldsSpeaker && !speaking, onSpeak: () => onSpeak(message) }
-          : undefined
-      }
-    />
-  );
+  const hoverActions =
+    peerReceipt || planOnly ? null : (
+      <MessageHoverActions
+        message={message}
+        side={message.role === "user" ? "start" : "end"}
+        speakerName={speakerName ?? author?.name}
+        onReply={onReply}
+        onMarkUnread={onMarkUnread}
+        markedUnread={markedUnread}
+        onReact={onReact}
+        speech={
+          voiceReady && !isLive && canReadAloud && message.role !== "user"
+            ? { speaking, disabled: callHoldsSpeaker && !speaking, onSpeak: () => onSpeak(message) }
+            : undefined
+        }
+      />
+    );
   if (isNarration) {
-    if (visibleNarrationBlocks.length === 0) return null;
-    if (isToolOnlyNarration(message.blocks, showToolActivity)) {
+    if (visibleNarrationBlocks.length === 0)
+      return planBox ? (
+        <>
+          {messageContext}
+          {planBox}
+        </>
+      ) : null;
+    if (isToolOnlyNarration(replyBlocks, showToolActivity)) {
       return (
         <>
           {messageContext}
@@ -311,6 +342,7 @@ export const MessageView = memo(function MessageView({
             />
             {hoverActions}
           </div>
+          {planBox ? <div className="mt-2">{planBox}</div> : null}
         </>
       );
     }
@@ -363,6 +395,7 @@ export const MessageView = memo(function MessageView({
           </div>
           {hoverActions}
         </div>
+        {planBox ? <div className="mt-2">{planBox}</div> : null}
         {pageCards}
       </>
     );
@@ -739,6 +772,7 @@ export const MessageView = memo(function MessageView({
             );
           }
           if (block.kind === "cloud_agent") return <CloudAgentCard key={i} block={block} />;
+          if (block.kind === "plan") return <div key={i}>{planBox}</div>;
           if (block.kind === "skill_draft") {
             return (
               <div key={i} className="flex justify-start">

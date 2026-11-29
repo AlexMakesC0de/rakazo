@@ -1641,6 +1641,184 @@ describe("thread event reduction", () => {
   });
 });
 
+describe("a run's task list", () => {
+  const progressEvent = (seq: number, text: string) =>
+    event({ type: "thread.progress", seq, payload: { delta: text } });
+  const planEvent = (seq: number, steps: { content: string; status: string }[]) =>
+    event({ type: "thread.plan", seq, payload: { steps } });
+  const inProgress = [{ content: "a", status: "in_progress" }];
+
+  it("shows the newest plan of a live run as its own row after the streamed reply", () => {
+    let state = reduceThreadSnapshot(snapshot([]), progressEvent(4, "Working"));
+    state = reduceThreadSnapshot(state, planEvent(5, inProgress));
+    state = reduceThreadSnapshot(state, planEvent(6, [{ content: "a", status: "completed" }]));
+    expect(state?.messages.map((item) => item.id)).toEqual(["progress:run-1", "plan:run-1"]);
+    expect(state?.messages.at(-1)).toMatchObject({
+      id: "plan:run-1",
+      runId: "run-1",
+      blocks: [{ kind: "plan", steps: [{ content: "a", status: "completed" }] }],
+    });
+  });
+
+  it("keeps the plan under the reply as the reply keeps streaming", () => {
+    let state = reduceThreadSnapshot(snapshot([]), planEvent(4, inProgress));
+    state = reduceThreadSnapshot(state, progressEvent(5, "Working"));
+    state = reduceThreadSnapshot(
+      state,
+      event({ type: "agent.tool.called", seq: 6, payload: { name: "shell" } }),
+    );
+    expect(state?.messages.map((item) => item.id)).toEqual(["progress:run-1", "plan:run-1"]);
+  });
+
+  it("keeps each run's plan under its own reply when two bots work in a group", () => {
+    const run = (runId: string, botId: string) => ({ runId, botId });
+    let state = reduceThreadSnapshot(snapshot([]), {
+      ...progressEvent(4, "A working"),
+      ...run("run-a", "bot-a"),
+    });
+    state = reduceThreadSnapshot(state, { ...planEvent(5, inProgress), ...run("run-a", "bot-a") });
+    state = reduceThreadSnapshot(state, {
+      ...progressEvent(6, "B working"),
+      ...run("run-b", "bot-b"),
+    });
+    state = reduceThreadSnapshot(state, { ...planEvent(7, inProgress), ...run("run-b", "bot-b") });
+    // A's reply streams on; its list stays with it, not under B's.
+    state = reduceThreadSnapshot(state, {
+      ...progressEvent(8, " more"),
+      ...run("run-a", "bot-a"),
+    });
+    expect(state?.messages.map((item) => item.id)).toEqual([
+      "progress:run-b",
+      "plan:run-b",
+      "progress:run-a",
+      "plan:run-a",
+    ]);
+    const projected = projectMessages(
+      [
+        { type: "thread.progress", runId: "run-a", payload: { delta: "A" } },
+        { type: "thread.plan", runId: "run-a", payload: { steps: inProgress } },
+        { type: "thread.progress", runId: "run-b", payload: { delta: "B" } },
+        { type: "thread.plan", runId: "run-b", payload: { steps: inProgress } },
+      ].map((item, seq) => ({
+        ...item,
+        id: `e${seq}`,
+        seq,
+        threadId: "thread-1",
+        createdAt: "2026-01-01T00:00:00.000Z",
+      })),
+    );
+    expect(projected.map((item) => item.id)).toEqual([
+      "progress:run-a",
+      "plan:run-a",
+      "progress:run-b",
+      "plan:run-b",
+    ]);
+  });
+
+  it("gives way to an interim message the finished run put its plan on", () => {
+    let state = reduceThreadSnapshot(
+      snapshot([{ ...message("interim", [{ kind: "text", text: "Sent" }]), runId: "run-1" }]),
+      planEvent(4, inProgress),
+    );
+    state = reduceThreadSnapshot(
+      state,
+      event({
+        type: "thread.message.updated",
+        seq: 5,
+        payload: {
+          messageId: "interim",
+          role: "bot",
+          blocks: [
+            { kind: "text", text: "Sent" },
+            { kind: "plan", steps: [{ content: "a", status: "completed" }] },
+          ],
+        },
+      }),
+    );
+    expect(state?.messages.map((item) => item.id)).toEqual(["interim"]);
+  });
+
+  it("keeps the plan while the run waits for an answer", () => {
+    let state = reduceThreadSnapshot(snapshot([]), planEvent(4, inProgress));
+    state = reduceThreadSnapshot(state, event({ type: "run.waiting_input", seq: 5 }));
+    expect(state?.messages.map((item) => item.id)).toEqual(["plan:run-1"]);
+  });
+
+  it.each(["run.completed", "run.failed", "run.cancelled"] as const)(
+    "clears the live plan on %s",
+    (type) => {
+      let state = reduceThreadSnapshot(snapshot([]), planEvent(4, inProgress));
+      state = reduceThreadSnapshot(state, event({ type, seq: 5 }));
+      expect(state?.messages).toEqual([]);
+    },
+  );
+
+  it("gives way to the saved reply that carries the final plan", () => {
+    let state = reduceThreadSnapshot(snapshot([]), planEvent(4, inProgress));
+    state = reduceThreadSnapshot(
+      state,
+      event({
+        type: "thread.message.created",
+        seq: 5,
+        payload: {
+          messageId: "reply",
+          role: "bot",
+          blocks: [
+            { kind: "text", text: "Done" },
+            { kind: "plan", steps: [{ content: "a", status: "completed" }] },
+          ],
+        },
+      }),
+    );
+    expect(state?.messages.map((item) => item.id)).toEqual(["reply"]);
+  });
+
+  it("projects the newest plan of a live run after its streamed reply", () => {
+    const base = { threadId: "thread-1", runId: "run-1", createdAt: "2026-01-01T00:00:00.000Z" };
+    const plan = (seq: number, status: string) => ({
+      ...base,
+      id: `e${seq}`,
+      seq,
+      type: "thread.plan",
+      payload: { steps: [{ content: "a", status }] },
+    });
+    const messages = projectMessages([
+      plan(1, "in_progress"),
+      { ...base, id: "e2", seq: 2, type: "thread.progress", payload: { delta: "Working" } },
+      plan(3, "completed"),
+    ]);
+    expect(messages.map((item) => item.id)).toEqual(["progress:run-1", "plan:run-1"]);
+    expect(messages.at(-1)?.blocks).toEqual([
+      { kind: "plan", steps: [{ content: "a", status: "completed" }] },
+    ]);
+    const waiting = projectMessages([
+      plan(1, "in_progress"),
+      { ...base, id: "e2", seq: 2, type: "run.waiting_input", payload: {} },
+    ]);
+    expect(waiting.map((item) => item.id)).toEqual(["plan:run-1"]);
+    const ended = projectMessages([
+      plan(1, "in_progress"),
+      { ...base, id: "e2", seq: 2, type: "run.completed", payload: {} },
+    ]);
+    expect(ended).toEqual([]);
+    const saved = projectMessages([
+      plan(1, "in_progress"),
+      {
+        ...base,
+        id: "e2",
+        seq: 2,
+        type: "thread.message.created",
+        payload: {
+          messageId: "reply",
+          role: "bot",
+          blocks: [{ kind: "plan", steps: [{ content: "a", status: "completed" }] }],
+        },
+      },
+    ]);
+    expect(saved.map((item) => item.id)).toEqual(["reply"]);
+  });
+});
+
 describe("stale helper projection", () => {
   it.each([
     "run.waiting_input",

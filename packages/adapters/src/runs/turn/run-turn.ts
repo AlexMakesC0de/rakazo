@@ -1,4 +1,5 @@
 import type { AgentRuntimeEvent } from "@rakazo/adapter-kit";
+import { PLAN_STEP_MAX_LENGTH } from "@rakazo/contracts";
 import { isBackgroundRunTrigger, redactSecrets, redactSecretsAfter } from "@rakazo/core";
 import { RunHistoryWriteError, recordUsage, runLeaseTopic } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
@@ -130,6 +131,8 @@ export async function consumeRunEvents(
         if (ended) return true;
       } else if (event.type === "subagent") {
         await publishSubagent(ctx, event);
+      } else if (event.type === "plan") {
+        await publishPlan(ctx, event);
       } else if (event.type === "usage" && !event.accounted) {
         await recordUsage(deps.prisma, event, {
           spaceId: run.spaceId,
@@ -380,6 +383,27 @@ async function handBackBetweenSteps(ctx: RunContext, checkpoint: string): Promis
     })(),
   );
   return ended ?? false;
+}
+
+/** The bot's task list changed: show the new one under the reply and keep it for the saved one. */
+async function publishPlan(ctx: RunContext, event: RuntimeEvent<"plan">) {
+  const { deps, run, runId, bot, thread } = ctx;
+  const steps = event.steps.map((step) => ({
+    // Redacted first, so the cap cannot leave part of a secret behind.
+    content: redactSecrets(step.content, ctx.secrets).slice(0, PLAN_STEP_MAX_LENGTH),
+    status: step.status,
+  }));
+  ctx.state.reply.plan = steps;
+  // A background run's chat rows stay hidden, so its list would show nowhere.
+  if (isBackgroundRunTrigger(run.trigger)) return;
+  await deps.events.append({
+    spaceId: run.spaceId,
+    threadId: thread.id,
+    botId: bot.id,
+    type: "thread.plan",
+    runId,
+    payload: { steps },
+  });
 }
 
 async function publishSubagent(ctx: RunContext, event: RuntimeEvent<"subagent">) {

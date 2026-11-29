@@ -3,6 +3,9 @@ import {
   BOT_INSTRUCTIONS_MAX_LENGTH,
   ComputerModeSchema,
   MemoryScopeSchema,
+  PLAN_MAX_STEPS,
+  PLAN_STEP_MAX_LENGTH,
+  PlanStepStatus,
   ReplyModeSchema,
   ThinkingLevelSchema,
 } from "@rakazo/contracts";
@@ -86,6 +89,20 @@ function builtinParameters(tool: ConnectorTool) {
         maxItems: 4,
         uniqueItems: true,
       }),
+    });
+  }
+  if (tool.name === "update_plan") {
+    return Type.Object({
+      items: Type.Optional(
+        Type.Array(
+          Type.Object({
+            content: Type.String({ minLength: 1, maxLength: PLAN_STEP_MAX_LENGTH }),
+            status: stringEnum(PlanStepStatus.options, {}),
+          }),
+          { minItems: 1, maxItems: PLAN_MAX_STEPS },
+        ),
+      ),
+      advance: Type.Optional(Type.Boolean()),
     });
   }
   if (tool.name === "shell" || tool.name === "user_computer_shell") {

@@ -326,6 +326,8 @@ function modelTurnRequest(
     },
     resumeFromCheckpoint: takeoverResume?.checkpoint,
     turnCheckpoint,
+    // A turn resumed after a pause goes on with the task list it saved with its reply.
+    ...(state.reply.plan?.length ? { plan: state.reply.plan } : {}),
     yieldSignal: deps.stoppingSignal,
     onCheckpoint: async (capture, executionId) => {
       effects.pendingTurnCheckpoints.set(executionId, capture);

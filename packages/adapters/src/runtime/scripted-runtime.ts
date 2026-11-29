@@ -13,6 +13,8 @@ import {
   MODEL_OUTPUT_CUT_ERROR,
   MODEL_REQUEST_LIMIT_ERROR,
   modelFallbackFailure,
+  nextPlan,
+  planUpdateFromArgs,
   STEERING_CONTINUATION_PROMPT,
 } from "@rakazo/core";
 
@@ -88,6 +90,8 @@ export class ScriptedAgentRuntime implements AgentRuntime {
       // Per-run call index so repeated tools (e.g. message_agent) get distinct
       // executionIds — delivery keys and effect replays key off this value.
       let toolCallSeq = 0;
+      // Like Pi, the runtime answers update_plan itself: the run only sees the new list.
+      let plan = request.plan ? [...request.plan] : [];
       for (const turn of script) {
         if (signal.aborted || controller.signal.aborted) {
           yield { type: "done", text: "stopped" };
@@ -98,6 +102,11 @@ export class ScriptedAgentRuntime implements AgentRuntime {
           yield { type: "text", text: turn.assistant };
         }
         for (const call of turn.toolCalls ?? []) {
+          if (call.name === "update_plan") {
+            plan = nextPlan(plan, planUpdateFromArgs(call.args));
+            yield { type: "plan", steps: plan };
+            continue;
+          }
           const executionId = `${request.runId}:${call.name}:${toolCallSeq++}`;
           yield {
             type: "tool",

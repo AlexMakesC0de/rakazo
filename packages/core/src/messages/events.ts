@@ -11,6 +11,7 @@ import { sliceWellFormed } from "../primitives/utf8.js";
 import { modelFallbackFailure, parseModelFallbackFailure } from "../runs/run-error.js";
 import { payloadAuthor } from "./message-replies.js";
 import { isFeedbackReceiptMessage } from "./message-text.js";
+import { hasPlanBlock, placePlanRows, planBlockFromPayload, planMessageId } from "./plan-steps.js";
 import type { SecretMatcher } from "./secret-matcher.js";
 import { createSecretMatcher } from "./secret-matcher.js";
 
@@ -42,6 +43,9 @@ export function projectMessages(
   const liveById = new Map<string, LiveProjection>();
   const liveSubagents = new Map<string, ThreadMessage>();
   const durableSubagents = new Set<string>();
+  // Each live run's newest task list, shown under its streamed reply until the saved reply
+  // carries the final one or the run ends. A pause keeps it: the run is not done.
+  const livePlans = new Map<string, ThreadMessage>();
   const liveProjection = (event: (typeof events)[number], createdAt: string): LiveProjection => {
     const id = progressMessageId(event);
     const existing = liveById.get(id);
@@ -79,6 +83,7 @@ export function projectMessages(
       const role = (payload.role as ThreadMessage["role"]) ?? "bot";
       const blocks = (payload.blocks as MessageBlock[]) ?? [];
       if (!isFeedbackReceiptMessage(blocks)) clearLive(event);
+      if (hasPlanBlock(blocks)) livePlans.delete(planMessageId(event.runId));
       for (const block of blocks) {
         if (block.kind === "subagent") {
           durableSubagents.add(block.agentId);
@@ -140,6 +145,21 @@ export function projectMessages(
       liveById.clear();
       liveSubagents.clear();
       durableSubagents.clear();
+      livePlans.clear();
+      continue;
+    }
+    if (event.type === "thread.plan") {
+      const id = planMessageId(event.runId);
+      livePlans.set(id, {
+        id,
+        threadId: event.threadId,
+        seq: event.seq,
+        role: "bot",
+        blocks: [planBlockFromPayload(payload)],
+        botId: event.botId ?? undefined,
+        runId: event.runId ?? undefined,
+        createdAt,
+      });
       continue;
     }
     if (event.type === "thread.subagent") {
@@ -159,6 +179,10 @@ export function projectMessages(
     }
     // A run that ends or pauses for input or takeover is no longer working, as in the live reducer.
     if (stopsRunHelpers(event)) clearLive(event);
+    if (isRunTerminalEvent(event)) {
+      if (event.runId) livePlans.delete(planMessageId(event.runId));
+      else livePlans.clear();
+    }
   }
   let helpers = [...liveSubagents.values()];
   if (runs) {
@@ -182,16 +206,18 @@ export function projectMessages(
       });
     }
   }
-  return messages;
+  for (const plan of livePlans.values()) messages.push(plan);
+  return placePlanRows(messages);
 }
 
 /** A pause ends the current helper execution, even when the run later resumes. */
 /**
  * A question shows as its own card, and its call can be recorded after the run has already
- * paused for the answer, so it never adds to the live "working" line.
+ * paused for the answer, so it never adds to the live "working" line. A task list update shows
+ * in the list itself.
  */
 export function showsAsLiveStep(toolName: unknown): boolean {
-  return toolName !== "ask_user";
+  return toolName !== "ask_user" && toolName !== "update_plan";
 }
 
 export function stopsRunHelpers(event: { type: string }): boolean {

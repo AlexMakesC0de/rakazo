@@ -41,10 +41,17 @@ function isCardBlock(block: MessageBlock): boolean {
   );
 }
 
+/** Blocks this app does not draw yet: a bot's task list shows on web and desktop only. */
+function isUnshownBlock(block: MessageBlock): boolean {
+  return block.kind === "plan";
+}
+
 export function messagePresentationSegments(
   blocks: readonly MessageBlock[],
 ): MessagePresentationSegment[] {
-  const content = blocks.filter((block) => !isCardBlock(block) && !isToolActivityBlock(block));
+  const content = blocks.filter(
+    (block) => !isCardBlock(block) && !isToolActivityBlock(block) && !isUnshownBlock(block),
+  );
   return content.length > 0 ? [{ kind: "content", blocks: content }] : [];
 }
 
@@ -77,7 +84,10 @@ export function hasMessageSenderContent(blocks: readonly MessageBlock[]): boolea
 export function hasVisibleMessagePresentation(blocks: readonly MessageBlock[]): boolean {
   return blocks.some(
     (block) =>
-      !isToolActivityBlock(block) && !isDismissedChoice(block) && !isRetiredImportSetup(block),
+      !isToolActivityBlock(block) &&
+      !isUnshownBlock(block) &&
+      !isDismissedChoice(block) &&
+      !isRetiredImportSetup(block),
   );
 }
 

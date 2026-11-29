@@ -46,6 +46,8 @@ import {
 
 function showToolStep(ctx: RunContext, event: RuntimeEvent<"tool">) {
   const { reply } = ctx.state;
+  // The task list shows these calls itself; as steps they would only repeat it.
+  if (event.name === "update_plan") return;
   // Queued first so the text written before this call becomes its note.
   const stepNames = connectorStepNames(ctx.tools.connector.get(event.name), event.args);
   const callSteps = stepNames.length > 0 ? stepNames : [event.name];

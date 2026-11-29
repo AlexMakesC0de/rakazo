@@ -10,6 +10,7 @@ import type {
   ModelCallObserver,
 } from "@rakazo/adapter-kit";
 import { DEFAULT_CONTEXT_STRATEGY } from "@rakazo/adapter-kit";
+import type { PlanStep } from "@rakazo/contracts";
 import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
 import { batchActions, humanizeToolName } from "@rakazo/core";
 import { MAX_ASK_RECAP_LENGTH } from "../../../approvals/approval-ask.js";
@@ -48,6 +49,7 @@ import type { RuntimeModelTarget } from "../pi-runtime-models.js";
 import { recordPiTelemetryContent, withPiTelemetrySpan } from "../usage/pi-telemetry.js";
 import { redactedAskUserDetail } from "./pi-runtime-ask-user.js";
 import { COMPUTER_MODE_TOOLS } from "./pi-runtime-computer-mode.js";
+import { runUpdatePlan } from "./pi-runtime-plan.js";
 import { parametersFor, prepareFleetArguments } from "./pi-runtime-tool-parameters.js";
 import { useToolAgentTool } from "./pi-runtime-use-tool.js";
 
@@ -592,6 +594,7 @@ function toAgentTool(
                   terminate: true,
                 };
               }
+              if (tool.name === "update_plan") return runUpdatePlan(host, args);
               if (tool.name === "request_secret") {
                 if (host.request.executeTool) {
                   const result = await host.request.executeTool(tool.name, args, executionId);
@@ -830,6 +833,8 @@ export interface ToolHost {
   signal: AbortSignal;
   agentNamespace?: string;
   pausePending: boolean;
+  /** The run's task list so far (see update_plan); a resumed turn starts from the saved one. */
+  plan: PlanStep[];
   captureCheckpoint?: (toolCallId: string, executionId: string) => Promise<void>;
   /** Shell commands that returned output and are still running. */
   pendingShells: Array<Promise<FinishedShellCommand>>;

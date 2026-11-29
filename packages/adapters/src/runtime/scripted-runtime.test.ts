@@ -392,6 +392,32 @@ describe("ScriptedAgentRuntime executionIds", () => {
   });
 });
 
+describe("ScriptedAgentRuntime task list", () => {
+  it("answers update_plan itself, going on from a resumed turn's list", async () => {
+    const runtime = new ScriptedAgentRuntime();
+    const events: AgentRuntimeEvent[] = [];
+    for await (const event of runtime.run({
+      botId: "bot-1",
+      threadId: "thread-1",
+      runId: "run-1",
+      prompt: "ping",
+      instructions: "",
+      history: [],
+      tools: [],
+      model: { provider: "scripted", id: "scripted" },
+      plan: [{ content: "Read", status: "in_progress" }],
+      script: [{ toolCalls: [{ name: "update_plan", args: { advance: true } }], complete: true }],
+    })) {
+      events.push(event);
+    }
+    expect(events.filter((event) => event.type === "tool")).toEqual([]);
+    expect(events).toContainEqual({
+      type: "plan",
+      steps: [{ content: "Read", status: "completed" }],
+    });
+  });
+});
+
 describe("inferScript shared memory", () => {
   const saving = (content: string, path?: string) => [
     {

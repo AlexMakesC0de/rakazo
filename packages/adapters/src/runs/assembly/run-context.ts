@@ -14,6 +14,7 @@ import type {
   AttachmentImageMimeType,
   ComputerMode,
   MessageBlock,
+  PlanStep,
   ReplyMode,
   ToolStepCall,
 } from "@rakazo/contracts";
@@ -162,6 +163,8 @@ export interface ReplyState {
   redactor: ReturnType<typeof createStreamingRedactor>;
   /** The runtime's record of the turn as sent, stored with the final reply. */
   transcript?: string;
+  /** The run's newest task list (see update_plan), redacted; saved with the final reply. */
+  plan?: PlanStep[];
 }
 
 export interface ApprovalState {

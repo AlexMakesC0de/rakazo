@@ -336,6 +336,9 @@ function toolUsageLine(parts: {
     builtinOffered(disabled, "ask_user")
       ? "When your turn ends with a decision for the user, call ask_user with a short recap, one question and the two best answers, recommended first, instead of asking in text."
       : undefined,
+    builtinOffered(disabled, "update_plan")
+      ? "For work that takes several steps, call update_plan with the whole plan when you start and advance it as each step finishes; skip it for short answers."
+      : undefined,
     builtinOffered(disabled, "connect_app")
       ? "Use connect_app when an app needs connecting or the user asks to connect one, then wait for them."
       : undefined,

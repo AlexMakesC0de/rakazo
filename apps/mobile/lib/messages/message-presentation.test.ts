@@ -353,3 +353,22 @@ it("leaves out the agent import option, which only web and desktop can open", ()
     }),
   ).toEqual([{ id: "choice-1", label: "Paris" }]);
 });
+
+describe("a bot's task list", () => {
+  const plan = {
+    kind: "plan" as const,
+    steps: [{ content: "Look", status: "in_progress" as const }],
+  };
+
+  it("leaves a message that is only a task list out of the thread", () => {
+    expect(hasVisibleMessagePresentation([plan])).toBe(false);
+  });
+
+  it("draws the reply a task list came with, without the list", () => {
+    const text = { kind: "text" as const, text: "Done" };
+    expect(hasVisibleMessagePresentation([text, plan])).toBe(true);
+    expect(messagePresentationSegments([text, plan])).toEqual([
+      { kind: "content", blocks: [text] },
+    ]);
+  });
+});

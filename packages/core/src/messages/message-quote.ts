@@ -215,6 +215,8 @@ function replyBlockText(block: MessageBlock): string {
     case "file":
       return block.name || blocksToAgentHistoryText([block]);
     case "delivery":
+    // A task list tracks the work; a reply quotes what the bot said.
+    case "plan":
       return "";
   }
 }

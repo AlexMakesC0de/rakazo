@@ -3,6 +3,7 @@ import {
   ACTIVE_RUN_STATUSES,
   BACKGROUND_HELPER_TRIGGER,
   BACKGROUND_RUN_TRIGGERS,
+  hasPlanBlock,
   projectMessages,
   runFailureError,
 } from "@rakazo/core";
@@ -112,6 +113,7 @@ export async function threadSnapshot(
                     in: [
                       "thread.progress",
                       "thread.subagent",
+                      "thread.plan",
                       "run.waiting_input",
                       "computer.takeover.requested",
                       "agent.tool.called",
@@ -210,6 +212,7 @@ export async function threadSnapshot(
                   in: [
                     "thread.progress",
                     "thread.subagent",
+                    "thread.plan",
                     "run.waiting_input",
                     "computer.takeover.requested",
                     "agent.tool.called",
@@ -315,6 +318,9 @@ function messagesWithLiveEvents(
     if (message.blocks.some((block) => block.kind === "progress" || block.kind === "steps")) {
       return true;
     }
+    // A working or paused run's task list, until its saved reply carries the final one.
+    if (message.id.startsWith("plan:"))
+      return !persisted.some((row) => row.runId === message.runId && hasPlanBlock(row.blocks));
     if (!message.id.startsWith("subagent:")) return false;
     return !persisted.some((row) =>
       row.blocks.some(

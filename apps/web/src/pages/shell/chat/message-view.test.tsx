@@ -21,6 +21,7 @@ vi.mock("@lingui/core/macro", () => ({
 }));
 
 vi.mock("@lingui/react/macro", () => ({
+  Plural: ({ value, other }: { value: number; other: string }) => other.replace("#", String(value)),
   Trans: ({ children }: { children: ReactNode }) => children,
   useLingui: () => ({
     t: (strings: TemplateStringsArray, ...values: unknown[]) => String.raw(strings, ...values),
@@ -471,4 +472,40 @@ it("draws a reply's pictures in one row instead of one under another", async () 
     "Show c.png",
   ]);
   expect(new Set(tiles.map((tile) => tile.parentElement)).size).toBe(1);
+});
+
+it("draws a run's live task list on its own, with no message actions", () => {
+  const steps = [
+    { content: "Read the code", status: "completed" as const },
+    { content: "Write the fix", status: "in_progress" as const },
+  ];
+  renderView("bot", [], {
+    message: {
+      id: "plan:run-1",
+      threadId: "thread",
+      seq: 1,
+      role: "bot",
+      runId: "run-1",
+      createdAt: new Date().toISOString(),
+      blocks: [{ kind: "plan", steps }],
+    },
+    runningHelpers: 2,
+  });
+  const box = container.querySelector('[data-testid="plan-box"]');
+  expect(box?.textContent).toContain("2 subagents working");
+  expect(box?.querySelector(".animate-spin, [class*='animate-spin']")).not.toBeNull();
+  expect(container.querySelector('[aria-label^="Message actions"]')).toBeNull();
+});
+
+it("keeps a reply drawn as text with its final task list under it, not spinning", () => {
+  renderView("bot", [
+    { kind: "text", text: "All done." },
+    { kind: "plan", steps: [{ content: "Write the fix", status: "in_progress" }] },
+  ]);
+  const reply = container.querySelector('[data-testid="message-bot-bubble"]');
+  const box = container.querySelector('[data-testid="plan-box"]');
+  expect(reply?.textContent).toBe("All done.");
+  expect(box?.querySelector('li [role="img"]')?.getAttribute("aria-label")).toBe("Stopped");
+  expect(box?.innerHTML).not.toContain("animate-spin");
+  expect(reply?.compareDocumentPosition(box!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });

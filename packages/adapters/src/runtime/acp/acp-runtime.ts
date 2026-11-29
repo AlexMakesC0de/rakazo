@@ -825,6 +825,7 @@ function toolHost(
     abortTurn,
     signal,
     pausePending: false,
+    plan: request.plan ? request.plan.map((step) => ({ ...step })) : [],
     pendingShells: [],
     modelResponses: 0,
   };

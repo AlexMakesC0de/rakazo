@@ -223,6 +223,7 @@ export const Transcript = memo(function Transcript({
     () => new Map(messages.map((message) => [message.id, message])),
     [messages],
   );
+  const helpersByRun = useMemo(() => runningHelpersByRun(messages), [messages]);
   // One entry per picture, in message order, so the lightbox can walk the chat's images.
   const galleryImages = useMemo(() => {
     const seen = new Set<string>();
@@ -817,6 +818,11 @@ export const Transcript = memo(function Transcript({
                         onOpenAgentImport={onOpenAgentImport}
                         rpc={rpc}
                         showToolActivity={showToolActivity}
+                        runningHelpers={
+                          message.id.startsWith("plan:") && message.runId
+                            ? (helpersByRun.get(message.runId) ?? 0)
+                            : 0
+                        }
                         onReply={onReply}
                         onMarkUnread={onMarkUnread}
                         onReact={onReact}
@@ -875,6 +881,18 @@ export const Transcript = memo(function Transcript({
     </div>
   );
 });
+
+/** How many live subagents each run has working, shown under its task list's current step. */
+export function runningHelpersByRun(messages: readonly ThreadMessage[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const message of messages) {
+    if (!message.runId || !message.id.startsWith("subagent:")) continue;
+    if (!message.blocks.some((block) => block.kind === "subagent" && block.status === "running"))
+      continue;
+    counts.set(message.runId, (counts.get(message.runId) ?? 0) + 1);
+  }
+  return counts;
+}
 
 /** The first reply row shown after the last of the messages in `before`; older history never counts. */
 function firstReplyRow(

@@ -93,3 +93,22 @@ export function changeMessageBlocks(
   if (blocks.length < stored.length) warnDropped(message, stored.length - blocks.length);
   return changed ? { stored: stored as Prisma.InputJsonArray, blocks } : null;
 }
+
+/**
+ * A stored message's blocks with `block` added at the end, for writing back. Like
+ * changeMessageBlocks, `stored` keeps entries a read drops as they were. Null when the row holds
+ * no list.
+ */
+export function appendMessageBlock(
+  message: StoredMessage,
+  block: MessageBlock,
+): { stored: Prisma.InputJsonArray; blocks: MessageBlock[] } | null {
+  if (!Array.isArray(message.blocks)) {
+    warnDropped(message, "all");
+    return null;
+  }
+  return {
+    stored: [...message.blocks, block] as Prisma.InputJsonArray,
+    blocks: [...readMessageBlocks(message).blocks, block],
+  };
+}

@@ -75,6 +75,7 @@ const OWN_PROMPT_ONLY_TOOLS: ReadonlySet<string> = new Set([
   "web_search",
   "web_fetch",
   "ask_user",
+  "update_plan",
 ]);
 
 /** The bot's own inbox, offered only in its owner's runs outside groups and channels. */
@@ -105,6 +106,7 @@ const CREATED_RUN_TOOL_NAMES = new Set(["ask_user", "update_bot"]);
 /** Messaging and media tools a background run is not offered (see selectBuiltinToolsForRun). */
 const BACKGROUND_DROPPED_TOOL_NAMES: ReadonlySet<string> = new Set([
   "message_user",
+  "update_plan",
   "message_bot",
   "handoff_to_bot",
   "message_agent",
@@ -117,6 +119,7 @@ export const SUBAGENT_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
   "run_subagent",
   "spawn_bot",
   "message_user",
+  "update_plan",
   "call_user",
   "end_call",
   "request_takeover",

@@ -8,6 +8,9 @@ import {
   MEMORY_INDEX_PATH,
   PAGE_ICON_COLORS,
   PAGE_LIST_MAX_LIMIT,
+  PLAN_MAX_STEPS,
+  PLAN_STEP_MAX_LENGTH,
+  PlanStepStatus,
   SecretAskPurpose,
   SecretHttpRequest,
 } from "@rakazo/contracts";
@@ -161,6 +164,30 @@ export const conversationTools: ConnectorTool[] = [
         },
         required: ["message"],
       };
+    },
+  },
+  {
+    name: "update_plan",
+    description:
+      "Show the user a short task list for work that takes several steps, and keep it current. Send the whole plan as `items` when you start or when it changes, then `advance` as each step finishes. Keep exactly one step in progress while working and none when done.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        items: {
+          type: "array",
+          minItems: 1,
+          maxItems: PLAN_MAX_STEPS,
+          items: {
+            type: "object",
+            properties: {
+              content: { type: "string", minLength: 1, maxLength: PLAN_STEP_MAX_LENGTH },
+              status: { type: "string", enum: PlanStepStatus.options },
+            },
+            required: ["content", "status"],
+          },
+        },
+        advance: { type: "boolean" },
+      },
     },
   },
   {

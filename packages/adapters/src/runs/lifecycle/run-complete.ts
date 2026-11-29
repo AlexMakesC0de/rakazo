@@ -43,6 +43,7 @@ import {
   stripStrayNoResponse,
 } from "../assembly/silent-reply.js";
 import { keptTurnTranscript, saveLatestStepScreenshot } from "../turn/tool-step-calls.js";
+import { attachPlanToMidTurnMessage, withFinalPlan } from "./run-final-plan.js";
 import { enqueueSteeringContinuation, renewRunLease } from "./run-lifecycle.js";
 import {
   completionMarksUnread,
@@ -138,6 +139,7 @@ export async function completeRun(ctx: RunContext) {
     completionMarksUnread(run.trigger, text, ctx.source.peerMessage?.repliesToRequest === true);
   await ctx.settleRunningHelpers();
   const answeredMessageIds = await conversationRetentionMessages(ctx);
+  await attachPlanToMidTurnMessage(ctx, blocks, groupSilentEnd);
   const completed = await deps.events.finalizeRun({
     spaceId: run.spaceId,
     threadId: thread.id,
@@ -148,7 +150,7 @@ export async function completeRun(ctx: RunContext) {
     leaseOwner: ctx.workerId,
     leaseFence: ctx.fence,
     outcome: "completed",
-    blocks,
+    blocks: withFinalPlan(ctx, blocks, groupSilentEnd),
     markUnread: !groupSilentEnd && marksUnread,
     // Only a reply that holds the whole turn stands for it; earlier messages of this run would
     // sit between the turn's prompt and the reply.

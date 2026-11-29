@@ -14,6 +14,12 @@ import { mergeThreadHistory, upsertMessageById } from "../messages/message-pages
 import { payloadAuthor, replyMetadata } from "../messages/message-replies.js";
 import { isFeedbackReceiptMessage } from "../messages/message-text.js";
 import {
+  hasPlanBlock,
+  placePlanRows,
+  planBlockFromPayload,
+  planMessageId,
+} from "../messages/plan-steps.js";
+import {
   BACKGROUND_HELPER_TRIGGER,
   isActive,
   isBackgroundRunTrigger,
@@ -70,6 +76,7 @@ export function isThreadSnapshotEvent(event: { type: string }): boolean {
     event.type === "thread.cleared" ||
     event.type === "thread.progress" ||
     event.type === "thread.subagent" ||
+    event.type === "thread.plan" ||
     event.type === "thread.cloud_agent" ||
     event.type === "agent.tool.called" ||
     event.type === "agent.tool.completed" ||
@@ -92,7 +99,13 @@ export function reduceThreadSnapshot<S extends LiveThreadSnapshot>(
   prev: S | null,
   event: ThreadSnapshotEvent,
 ): S | null {
-  return prev && (reduce(prev, event) as S);
+  return prev && (keepPlansPlaced(reduce(prev, event)) as S);
+}
+
+/** A run's live task list stays under its own streamed reply (see placePlanRows). */
+function keepPlansPlaced(snapshot: LiveThreadSnapshot): LiveThreadSnapshot {
+  const messages = placePlanRows(snapshot.messages);
+  return messages === snapshot.messages ? snapshot : { ...snapshot, messages };
 }
 
 function reduce(prev: LiveThreadSnapshot, event: ThreadSnapshotEvent): LiveThreadSnapshot {
@@ -283,7 +296,10 @@ function reduce(prev: LiveThreadSnapshot, event: ThreadSnapshotEvent): LiveThrea
     return {
       ...prev,
       cursor,
-      messages: prev.messages.filter((message) => message.id !== progressMessageId(event)),
+      messages: prev.messages.filter(
+        (message) =>
+          message.id !== progressMessageId(event) && message.id !== planMessageId(event.runId),
+      ),
       members: updateMemberStatus(prev.members, event.botId, nextMemberRun?.status ?? "idle"),
       // A failed run stays in run (activeRuns already excludes it) so the transcript can say
       // why it stopped, matching what threads.get returns on the next load.
@@ -338,6 +354,14 @@ function reduce(prev: LiveThreadSnapshot, event: ThreadSnapshotEvent): LiveThrea
     }
     return { ...prev, cursor, messages: [...without, next, ...kept] };
   }
+  if (event.type === "thread.plan") {
+    const next = liveRow(prev, event, planMessageId(event.runId), [planBlockFromPayload(payload)]);
+    return {
+      ...prev,
+      cursor,
+      messages: [...prev.messages.filter((message) => message.id !== next.id), next],
+    };
+  }
   if (event.type === "thread.cloud_agent") {
     return { ...prev, cursor, messages: updateCloudAgentMessages(prev.messages, payload) };
   }
@@ -368,8 +392,12 @@ function reduce(prev: LiveThreadSnapshot, event: ThreadSnapshotEvent): LiveThrea
     );
     const { previous: live, remaining } = takeLiveMessage(prev.messages, progressMessageId(event));
     // A live subagent placeholder gives way to the saved card; the saved card itself stays put.
+    // So does the run's live task list, once the saved reply carries the final one.
+    const replacedPlanId = hasPlanBlock(blocks) ? planMessageId(event.runId) : undefined;
     const without = remaining.filter(
-      (message) => message.id === id || !replacedSubagent(message, replacedSubagentIds),
+      (message) =>
+        message.id === id ||
+        (message.id !== replacedPlanId && !replacedSubagent(message, replacedSubagentIds)),
     );
     // Helper execution stays in its own thread. Answering its visible card ends the
     // chat's waiting state; no hidden run.started event will arrive here to do that.

@@ -120,6 +120,17 @@ const RoutineUpdateApproval = z.object({
 });
 export type RoutineUpdateApproval = z.infer<typeof RoutineUpdateApproval>;
 
+/** A task list a bot keeps while it works through several steps (see update_plan). */
+export const PLAN_MAX_STEPS = 12;
+export const PLAN_STEP_MAX_LENGTH = 200;
+export const PlanStepStatus = z.enum(["pending", "in_progress", "completed"]);
+export type PlanStepStatus = z.infer<typeof PlanStepStatus>;
+export const PlanStepSchema = z.object({
+  content: z.string().max(PLAN_STEP_MAX_LENGTH),
+  status: PlanStepStatus,
+});
+export type PlanStep = z.infer<typeof PlanStepSchema>;
+
 export const MessageBlock = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), text: z.string() }),
   z.object({
@@ -309,6 +320,10 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     status: z.enum(["running", "completed", "failed"]),
     progress: z.string().optional(),
     result: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal("plan"),
+    steps: z.array(PlanStepSchema).max(PLAN_MAX_STEPS),
   }),
   z.object({
     kind: z.literal("child_bot"),
