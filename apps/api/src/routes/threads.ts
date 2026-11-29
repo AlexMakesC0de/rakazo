@@ -62,6 +62,7 @@ import { stopThreadRuns } from "../threads/thread-stop.js";
 import { takeoverReleaser } from "../threads/thread-takeover.js";
 import type { ThreadTarget } from "../threads/thread-target.js";
 import { resolveThreadTarget, threadHead } from "../threads/thread-target.js";
+import { withoutForeignToolSummary } from "../threads/tool-summary-privacy.js";
 import type { RouterContext } from "./context.js";
 import {
   botsRunOwnModels,
@@ -143,6 +144,18 @@ export function threadsRoutes(ctx: RouterContext) {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
         const peerRunCache = new Map<string, Promise<boolean>>();
         const backgroundRunCache = new Map<string, Promise<boolean>>();
+        const runOwnerCache = new Map<string, Promise<boolean>>();
+        const viewerStartedRun = (runId: string | undefined) => {
+          if (!runId) return Promise.resolve(false);
+          let owned = runOwnerCache.get(runId);
+          if (!owned) {
+            owned = deps.prisma.run
+              .findUnique({ where: { id: runId }, select: { userId: true } })
+              .then((run) => run?.userId === context.actor.userId);
+            runOwnerCache.set(runId, owned);
+          }
+          return owned;
+        };
         // Filter before the event becomes a frame. A dropped peer or background event still
         // re-checks the session, and it must not restart the silence window.
         const events = withHeartbeats(
@@ -173,7 +186,10 @@ export function threadsRoutes(ctx: RouterContext) {
             };
             continue;
           }
-          yield event;
+          // The stream replays from the client's cursor, so stored and new events both pass here.
+          yield event.type === "agent.tool.called" && "summary" in event.payload
+            ? withoutForeignToolSummary(event, await viewerStartedRun(event.runId))
+            : event;
         }
       }),
       send: authed.threads.send.handler(({ context, input }) =>

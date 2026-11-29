@@ -327,7 +327,7 @@ describe("thread stream authorization", () => {
     vi.useRealTimers();
   });
 
-  function threadStream(trigger = "bot_message") {
+  function threadStream(trigger = "bot_message", runUserId = "user-1") {
     vi.useFakeTimers();
     const queued: ProductEvent[] = [];
     let waiting: Deferred<IteratorResult<ProductEvent>> | undefined;
@@ -368,7 +368,7 @@ describe("thread stream authorization", () => {
         }),
       },
       run: {
-        findUnique: vi.fn().mockResolvedValue({ trigger }),
+        findUnique: vi.fn().mockResolvedValue({ trigger, userId: runUserId }),
       },
     } as unknown as PrismaClient;
     const deps = {
@@ -519,6 +519,24 @@ describe("thread stream authorization", () => {
     await expect(stream.next()).resolves.toMatchObject({
       value: { seq: 2, type: kept.type, runId, payload: kept.payload },
     });
+    await stream.return(undefined);
+  });
+  it.each([
+    ["the person who started the run", "user-1", { name: "shell", summary: "ls -la" }],
+    ["another member", "user-2", { name: "shell" }],
+  ] as const)("sends a tool call's input summary only to %s", async (_who, runUserId, payload) => {
+    const { client, emit } = threadStream("user", runUserId);
+    const stream = await client.threads.subscribe({ botId: "bot-1", cursor: -1 });
+
+    emit(1, "", {
+      type: "agent.tool.called",
+      runId: "run-1",
+      payload: { name: "shell", summary: "ls -la" },
+    });
+
+    const frame = await stream.next();
+    expect(frame.value).toMatchObject({ seq: 1, type: "agent.tool.called" });
+    expect((frame.value as ProductEvent).payload).toEqual(payload);
     await stream.return(undefined);
   });
 });

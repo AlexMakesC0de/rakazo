@@ -13,6 +13,7 @@ import { THREAD_MESSAGE_PAGE_SIZE } from "../routes/shared.js";
 import { loadMessagePage } from "./thread-message-pages.js";
 import { findRetryableReplySource } from "./thread-retry.js";
 import type { ThreadTarget } from "./thread-target.js";
+import { withoutForeignToolInputs } from "./tool-summary-privacy.js";
 
 export async function threadSnapshot(
   deps: { prisma: PrismaClient },
@@ -138,7 +139,12 @@ export async function threadSnapshot(
       botId: target.botId,
       threadId: target.threadId,
       cursor: core.last?.seq ?? -1,
-      messages: messagesWithLiveEvents(core.messagePage.messages, core.liveEvents, core.activeRuns),
+      messages: messagesWithLiveEvents(
+        core.messagePage.messages,
+        core.liveEvents,
+        core.activeRuns,
+        viewerId,
+      ),
       olderCursor: core.messagePage.olderCursor,
       run: core.run,
       activeRuns: core.activeRuns.map(mapRun),
@@ -244,7 +250,12 @@ export async function threadSnapshot(
     })),
     threadId: target.threadId,
     cursor: core.last?.seq ?? -1,
-    messages: messagesWithLiveEvents(core.messagePage.messages, core.liveEvents, core.activeRuns),
+    messages: messagesWithLiveEvents(
+      core.messagePage.messages,
+      core.liveEvents,
+      core.activeRuns,
+      viewerId,
+    ),
     olderCursor: core.messagePage.olderCursor,
     // Match the live reducer: a failed latest terminal stays in run even while siblings are
     // still active or start late. A newer completed/cancelled terminal clears it.
@@ -291,9 +302,16 @@ function pickLatestTerminalRun<T extends { id: string; createdAt: Date; complete
 function messagesWithLiveEvents(
   persisted: ThreadSnapshot["messages"],
   liveEvents: Parameters<typeof projectMessages>[0],
-  runs: NonNullable<Parameters<typeof projectMessages>[1]>,
+  runs: readonly { id: string; status: string; userId: string }[],
+  viewerId: string | undefined,
 ) {
-  const live = projectMessages(liveEvents, runs).filter((message) => {
+  // A run missing from this map counts as someone else's, so its inputs stay hidden.
+  const runUserIds = new Map(runs.map((run) => [run.id, run.userId]));
+  const projected = withoutForeignToolInputs(
+    projectMessages(liveEvents, runs),
+    (runId) => viewerId !== undefined && runUserIds.get(runId) === viewerId,
+  );
+  const live = projected.filter((message) => {
     if (message.blocks.some((block) => block.kind === "progress" || block.kind === "steps")) {
       return true;
     }
