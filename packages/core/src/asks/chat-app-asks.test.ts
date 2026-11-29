@@ -25,6 +25,29 @@ describe("chatAppAskText", () => {
     );
   });
 
+  it("puts a pending question's recap above it", () => {
+    expect(
+      chatAppAskText({
+        kind: "ask",
+        text: "Start the first task?",
+        recap: "The repo is cloned. Nothing is committed yet.",
+        status: "pending",
+        actions: [
+          { id: "choice-1", label: "Yes, start" },
+          { id: "choice-2", label: "Not yet" },
+        ],
+      }),
+    ).toBe(
+      [
+        "The repo is cloned. Nothing is committed yet.",
+        "Start the first task?",
+        "1. Yes, start",
+        "2. Not yet",
+        CHAT_APP_ASK_NOTE,
+      ].join("\n"),
+    );
+  });
+
   it("keeps an open question without options to its text", () => {
     expect(chatAppAskText({ kind: "ask", text: "What's the address?", input: "text" })).toBe(
       `What's the address?\n${CHAT_APP_ASK_NOTE}`,

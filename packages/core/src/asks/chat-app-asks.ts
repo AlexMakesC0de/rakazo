@@ -6,11 +6,12 @@ import { isQuestionAskBlock } from "./ask-replies.js";
 export const CHAT_APP_ASK_NOTE = "(Answer in the app.)";
 
 /**
- * How a still-pending question reads in a 1:1 chat app, which cannot show cards: the question,
- * its detail, and its options numbered in order, then where to answer it. Any other request, such
- * as an approval, a secret or an instruction change, keeps to its title: only its card can answer
- * it, and its detail can hold a command, a diff or tool input. An answered one adds nothing. With
- * `appUrl`, the bot's chat in the app, the note ends with that link so chat apps make it tappable.
+ * How a still-pending question reads in a 1:1 chat app, which cannot show cards: its recap, the
+ * question, its detail, and its options numbered in order, then where to answer it. Any other
+ * request, such as an approval, a secret or an instruction change, keeps to its title: only its
+ * card can answer it, and its detail can hold a command, a diff or tool input. An answered one
+ * adds nothing. With `appUrl`, the bot's chat in the app, the note ends with that link so chat
+ * apps make it tappable.
  */
 export function chatAppAskText(block: MessageBlock, appUrl?: string): string | undefined {
   if (block.kind !== "ask" || block.status === "answered") return undefined;
@@ -20,8 +21,9 @@ export function chatAppAskText(block: MessageBlock, appUrl?: string): string | u
         ...(block.actions ?? []).map((action, index) => `${index + 1}. ${action.label}`),
       ]
     : [];
+  const recap = isQuestionAskBlock(block) ? block.recap?.trim() : undefined;
   const note = appUrl ? `Answer in the app: ${appUrl}` : CHAT_APP_ASK_NOTE;
-  return [block.text.trim(), ...lines, note].filter(Boolean).join("\n");
+  return [recap, block.text.trim(), ...lines, note].filter(Boolean).join("\n");
 }
 
 /** What a chat app adds to a request to take over the bot's computer screen. */

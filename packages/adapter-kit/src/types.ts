@@ -859,7 +859,12 @@ export interface ToolSearchHit {
 export interface ScriptedTurn {
   assistant?: string;
   toolCalls?: Array<{ name: string; args: Record<string, unknown> }>;
-  ask?: { text: string; detail?: string; actions?: Array<{ id: string; label: string }> };
+  ask?: {
+    text: string;
+    recap?: string;
+    detail?: string;
+    actions?: Array<{ id: string; label: string }>;
+  };
   takeover?: { reason: string };
   files?: Array<{ path: string; content: string }>;
   memory?: Array<{ scope: "bot" | "user"; path: string; content: string }>;
@@ -952,6 +957,8 @@ export type AgentRuntimeEvent =
       type: "ask";
       executionId?: string;
       text: string;
+      /** What is done and what is not, shown above the question. */
+      recap?: string;
       detail?: string;
       actions?: Array<{ id: string; label: string }>;
     }

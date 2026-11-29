@@ -8,7 +8,10 @@ import {
 } from "@rakazo/contracts";
 import { getLogger } from "@rakazo/logging";
 import { Type } from "typebox";
-import { MAX_APPROVAL_DETAIL_LENGTH } from "../../../approvals/approval-ask.js";
+import {
+  MAX_APPROVAL_DETAIL_LENGTH,
+  MAX_ASK_RECAP_LENGTH,
+} from "../../../approvals/approval-ask.js";
 import { argumentGiven } from "../../../bots/update-bot-patch.js";
 import {
   localSchemaReference,
@@ -76,6 +79,7 @@ function builtinParameters(tool: ConnectorTool) {
   if (tool.name === "ask_user") {
     return Type.Object({
       question: Type.String({ maxLength: 240 }),
+      recap: Type.Optional(Type.String({ maxLength: MAX_ASK_RECAP_LENGTH })),
       detail: Type.Optional(Type.String({ maxLength: MAX_APPROVAL_DETAIL_LENGTH })),
       options: Type.Array(Type.String({ minLength: 1, maxLength: 80 }), {
         minItems: 2,

@@ -625,6 +625,53 @@ it("shows a question's detail as plain text above its options", async () => {
   expect(button("ASend it")).toBeDefined();
 });
 
+const nextStep: AskBlock = {
+  kind: "ask",
+  text: "Start the first task?",
+  recap: "The repo is cloned. Nothing is committed yet.",
+  status: "pending",
+  actions: [
+    { id: "choice-1", label: "Yes, start" },
+    { id: "choice-2", label: "Not yet" },
+  ],
+};
+
+it("shows a recap above the question and the first option as the main button", async () => {
+  const onAnswer = vi.fn(async () => undefined);
+  await render(nextStep, undefined, onAnswer);
+  const card = container.querySelector('[data-testid="next-step-card"]') as HTMLElement;
+  expect(card.textContent?.indexOf("The repo is cloned.")).toBeLessThan(
+    card.textContent?.indexOf("Start the first task?") ?? 0,
+  );
+  expect(button("Yes, start")?.classList.contains("bg-primary")).toBe(true);
+  expect(button("Not yet")?.classList.contains("bg-secondary")).toBe(true);
+
+  await act(async () => button("Yes, start")!.click());
+  expect(onAnswer).toHaveBeenCalledWith("choice-1");
+});
+
+it("marks the chosen answer on an answered next-step card and dims it", async () => {
+  await render({ ...nextStep, status: "answered", answer: "choice-2" });
+  const card = container.querySelector('[data-testid="next-step-card"]') as HTMLElement;
+  expect(card.classList.contains("opacity-50")).toBe(true);
+  expect(button("Not yet")?.getAttribute("aria-pressed")).toBe("true");
+  expect(button("Yes, start")?.getAttribute("aria-pressed")).toBe("false");
+  expect(button("Yes, start")?.disabled).toBe(true);
+  // Once answered no answer stays the main action; the chosen one is filled and checked.
+  expect(card.querySelector("button.bg-primary")).toBeNull();
+  expect(button("Not yet")?.classList.contains("bg-secondary")).toBe(true);
+  expect(button("Not yet")?.querySelector("svg")).not.toBeNull();
+  expect(button("Yes, start")?.querySelector("svg")).toBeNull();
+});
+
+it("wraps a long next-step answer instead of overflowing the card", async () => {
+  await render(nextStep);
+  for (const label of ["Yes, start", "Not yet"]) {
+    expect(button(label)?.classList.contains("whitespace-normal")).toBe(true);
+    expect(button(label)?.classList.contains("h-auto")).toBe(true);
+  }
+});
+
 it("shows what a sign-in approval types besides the login, above its two answers", async () => {
   // The card as the server builds it for a login that asks first and types its code.
   await render({

@@ -1,10 +1,10 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
 import { describe, expect, it } from "vitest";
+import { redactAskUserDetailInMessage } from "./tools/pi-runtime-ask-user.js";
 import {
   agentToolDefinitions,
   connectorStepNames,
   describeToolActivity,
-  redactAskUserDetailInMessage,
 } from "./tools/pi-runtime-tools.js";
 
 describe("connector tool labels", () => {
@@ -159,6 +159,15 @@ describe("redactAskUserDetailInMessage", () => {
       { name: "ask_user", arguments: "detail" },
       { detail: "token [redacted]" },
     ]);
+  });
+
+  it("redacts the recap and drops a non-string one", () => {
+    const content = [
+      { type: "toolCall", name: "ask_user", arguments: { recap: "Saved sk-test-1." } },
+      { type: "toolCall", name: "ask_user", arguments: { recap: { raw: "sk-test-1" } } },
+    ];
+    redactAskUserDetailInMessage({ role: "assistant", content }, ["sk-test-1"]);
+    expect(content.map((part) => part.arguments)).toEqual([{ recap: "Saved [redacted]." }, {}]);
   });
 
   it("redacts secrets in ask_user arguments a use_tool wrapper carries as a bare string", () => {

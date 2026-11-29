@@ -106,6 +106,7 @@ import type { PiSessionHandle, PiSessionRecorder } from "./pi-session.js";
 import { PiJsonlSessionRecorder } from "./pi-session.js";
 import { conversationSessionId, reliableModelStream } from "./stream/pi-runtime-stream.js";
 import { withPiThinkingActivity } from "./stream/pi-thinking-activity.js";
+import { redactAskUserDetailInMessage } from "./tools/pi-runtime-ask-user.js";
 import {
   COMPUTER_MODE_TOOLS,
   computerSelection,
@@ -119,7 +120,6 @@ import {
   createQueue,
   describeToolActivity,
   maxToolCallsPerTurn,
-  redactAskUserDetailInMessage,
   releaseToolCallBudget,
   toAgentTools,
   toolCallBudgetExceededMessage,

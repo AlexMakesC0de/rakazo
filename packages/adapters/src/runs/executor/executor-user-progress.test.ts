@@ -1294,6 +1294,28 @@ describe("text written before a question", () => {
     expect(ask.detail?.length).toBeLessThanOrEqual(4_001);
   });
 
+  it("puts the recap on the ask block, redacted", async () => {
+    const { pauseRunForInput } = await runTurn("", false, "", ["fake-secret-value"], "fyi", {
+      runtimeEvents: [
+        { type: "tool", name: "ask_user", args: {}, executionId: "ask-1" },
+        {
+          type: "ask",
+          text: "Start the first task?",
+          recap: "Cloned with fake-secret-value.",
+          actions: [
+            { id: "choice-1", label: "Yes, start" },
+            { id: "choice-2", label: "Not yet" },
+          ],
+        },
+      ],
+    });
+    const blocks = (pauseRunForInput.mock.calls[0] as unknown as [{ blocks: MessageBlock[] }])[0]
+      .blocks;
+    expect(blocks.find((block) => block.kind === "ask")).toMatchObject({
+      recap: "Cloned with [redacted].",
+    });
+  });
+
   it("keeps a detail-less ask block exactly as it was", async () => {
     const { pauseRunForInput } = await runTurn("", false, "", [], "fyi", {
       runtimeEvents: [

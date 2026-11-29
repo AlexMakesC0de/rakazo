@@ -124,11 +124,12 @@ export const conversationTools: ConnectorTool[] = [
   {
     name: "ask_user",
     description:
-      "Ask the user one short multiple-choice question with tappable options, then wait for their selection. Use this instead of listing two to four choices in text; they can still type their own. Put the content the user is deciding about, such as a draft email, in `detail`.",
+      "Ask the user one short question with tappable answers, then wait for their choice. Use it when your turn ends with a decision for the user, instead of listing choices in text; they can still type their own. Put two or three sentences on what is now done and what is not in `recap`, the recommended answer first in `options`, and the content they are deciding about, such as a draft email, in `detail`.",
     inputSchema: {
       type: "object",
       properties: {
         question: { type: "string", maxLength: 240 },
+        recap: { type: "string", maxLength: 400 },
         detail: { type: "string", maxLength: 4_000 },
         options: {
           type: "array",

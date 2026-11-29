@@ -25,6 +25,8 @@ import {
 
 export const MAX_APPROVAL_SUMMARY_LENGTH = 500;
 export const MAX_APPROVAL_DETAIL_LENGTH = 4_000;
+/** The ask card's recap is two or three sentences above the question. */
+export const MAX_ASK_RECAP_LENGTH = 400;
 /** Longer fetch URLs are refused, so an approval card always shows the whole URL it sends. */
 export const MAX_FETCH_URL_LENGTH = 2_048;
 

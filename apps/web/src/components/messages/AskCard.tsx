@@ -187,6 +187,9 @@ function PromptAskCard({
     : askActions;
   const optionQuestion =
     !approvalActions && !block.instructionUpdate && Boolean(askActions?.length);
+  // A turn that ends on a decision: what is done above the question, answers as buttons.
+  const nextStep = optionQuestion && Boolean(block.recap);
+  const answerable = !answered && canAnswer;
   const chosenOption =
     answered && displayedAnswer ? resolveAskChoice(displayedAnswer, askActions) : undefined;
   // Typed replies already have their own message; the question must not repeat them.
@@ -211,6 +214,12 @@ function PromptAskCard({
     } finally {
       setPendingAction(null);
     }
+  }
+
+  function optionLabel(action: { id: string; label: string }) {
+    if (pendingAction === action.id) return <Trans>Sending…</Trans>;
+    if (action.id === AGENT_IMPORT_ASK_ACTION_ID) return <Trans>Move from another assistant</Trans>;
+    return action.label;
   }
 
   const { instructionUpdate, settingsUpdate, routineUpdate } = block;
@@ -275,9 +284,11 @@ function PromptAskCard({
           ? "routine-approval-card"
           : block.instructionUpdate
             ? "instruction-approval-card"
-            : isQuestionAskBlock(block)
-              ? "question-card"
-              : undefined
+            : nextStep
+              ? "next-step-card"
+              : isQuestionAskBlock(block)
+                ? "question-card"
+                : undefined
       }
       className={cn(
         "w-full min-w-0 px-5 py-4",
@@ -285,6 +296,7 @@ function PromptAskCard({
         answeredQuestion && "opacity-50 [&_button:disabled]:opacity-100",
       )}
     >
+      {nextStep ? <p className="mb-2 text-body-sm text-muted-foreground">{block.recap}</p> : null}
       <div
         className={cn(
           "text-body-lg leading-[1.5] text-foreground",
@@ -336,29 +348,53 @@ function PromptAskCard({
         </form>
       ) : optionQuestion ? (
         // Options stay in place once answered: the chosen one is marked, the rest dim.
-        <div className="mt-2.5 space-y-0.5">
-          {askActions?.map((action, index) => (
-            <OptionRow
-              key={action.id}
-              letter={askOptionLetter(index)}
-              // Only an answered card says which option was chosen; before that they are plain actions.
-              selected={answered ? chosenOption?.id === action.id : undefined}
-              disabled={answered || !canAnswer || submitting}
-              onClick={() =>
-                action.id === AGENT_IMPORT_ASK_ACTION_ID
-                  ? onOpenAgentImport?.()
-                  : void submitAnswer(action.id)
-              }
-            >
-              {pendingAction === action.id ? (
-                <Trans>Sending…</Trans>
-              ) : action.id === AGENT_IMPORT_ASK_ACTION_ID ? (
-                <Trans>Move from another assistant</Trans>
-              ) : (
-                action.label
-              )}
-            </OptionRow>
-          ))}
+        <div className={nextStep ? "mt-3 flex flex-wrap gap-2" : "mt-2.5 space-y-0.5"}>
+          {askActions?.map((action, index) => {
+            const label = optionLabel(action);
+            // Only an answered card says which option was chosen; before that they are plain actions.
+            const selected = answered ? chosenOption?.id === action.id : undefined;
+            const disabled = answered || !canAnswer || submitting;
+            const choose = () =>
+              action.id === AGENT_IMPORT_ASK_ACTION_ID
+                ? onOpenAgentImport?.()
+                : void submitAnswer(action.id);
+            return nextStep ? (
+              <Button
+                key={action.id}
+                // The recommended answer comes first, and leads only while it can still be chosen.
+                variant={
+                  answerable
+                    ? index === 0
+                      ? "default"
+                      : "secondary"
+                    : selected
+                      ? "secondary"
+                      : "ghost"
+                }
+                // Wraps long labels like the approval buttons.
+                className={cn(
+                  "h-auto min-h-8 min-w-0 whitespace-normal py-1 text-start",
+                  selected && "disabled:opacity-100",
+                )}
+                aria-pressed={selected}
+                disabled={disabled}
+                onClick={choose}
+              >
+                {selected ? <Check data-icon="inline-start" aria-hidden /> : null}
+                {label}
+              </Button>
+            ) : (
+              <OptionRow
+                key={action.id}
+                letter={askOptionLetter(index)}
+                selected={selected}
+                disabled={disabled}
+                onClick={choose}
+              >
+                {label}
+              </OptionRow>
+            );
+          })}
           {answered ? (
             <span className="sr-only">{block.expired ? t`Expired` : t`Answered`}</span>
           ) : null}

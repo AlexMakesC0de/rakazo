@@ -5,6 +5,7 @@ const fakeAgentState = vi.hoisted(() => ({
   question: "Which city should I use?" as string,
   options: ["Berlin", "Seoul", "Toronto"],
   detail: undefined as string | undefined,
+  recap: undefined as string | undefined,
   tools: [] as Array<{
     name: string;
     prepareArguments?: (args: unknown) => Record<string, unknown>;
@@ -32,6 +33,7 @@ vi.mock("@earendil-works/pi-agent-core", () => ({
         question: fakeAgentState.question,
         options: fakeAgentState.options,
         ...(fakeAgentState.detail === undefined ? {} : { detail: fakeAgentState.detail }),
+        ...(fakeAgentState.recap === undefined ? {} : { recap: fakeAgentState.recap }),
       };
       const args = askUser.prepareArguments?.(raw) ?? raw;
       await askUser.execute("call-choice-1", args);
@@ -102,6 +104,7 @@ describe("Pi choice asks", () => {
     fakeAgentState.tools = [];
     fakeAgentState.options = ["Berlin", "Seoul", "Toronto"];
     fakeAgentState.detail = undefined;
+    fakeAgentState.recap = undefined;
     fakeAgentState.question = "Which city should I use?";
   });
 
@@ -142,6 +145,45 @@ describe("Pi choice asks", () => {
         { id: "choice-3", label: "Toronto" },
       ],
     });
+  });
+
+  it("carries the recap above the question on the ask", async () => {
+    fakeAgentState.recap = "The repo is cloned. Nothing is committed yet.";
+    const runtime = new PiAgentRuntime();
+    const events: AgentRuntimeEvent[] = [];
+
+    for await (const event of runtime.run(runRequest, runContext)) events.push(event);
+
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "ask",
+        recap: "The repo is cloned. Nothing is committed yet.",
+      }),
+    );
+  });
+
+  it("redacts a run secret in the recap before any copy of the arguments is kept", async () => {
+    fakeAgentState.recap = "Signed in with fake-secret-value.";
+    const runtime = new PiAgentRuntime();
+    const events: AgentRuntimeEvent[] = [];
+
+    for await (const event of runtime.run(
+      { ...runRequest, secrets: ["fake-secret-value"] },
+      runContext,
+    ))
+      events.push(event);
+
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: "ask", recap: "Signed in with [redacted]." }),
+    );
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "tool",
+        name: "ask_user",
+        args: expect.objectContaining({ recap: "Signed in with [redacted]." }),
+      }),
+    );
+    expect(JSON.stringify(events)).not.toContain("fake-secret-value");
   });
 
   it("rejects a blank question instead of posting a card nobody can answer", async () => {

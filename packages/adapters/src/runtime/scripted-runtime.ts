@@ -110,6 +110,7 @@ export class ScriptedAgentRuntime implements AgentRuntime {
           yield {
             type: "ask",
             text: turn.ask.text,
+            ...(turn.ask.recap ? { recap: turn.ask.recap } : {}),
             detail: turn.ask.detail,
             actions: turn.ask.actions,
           };

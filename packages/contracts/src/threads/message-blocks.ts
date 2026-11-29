@@ -144,6 +144,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     settingsUpdate: z
       .object({ botId: Id, before: BotSettingsValuesSchema, after: BotSettingsValuesSchema })
       .optional(),
+    /** What is done and what is not, shown above the question. */
+    recap: z.string().optional(),
     detail: z.string().optional(),
     detailFormat: z.enum(["text", "code"]).optional(),
     /** A proposed routine edit. The detail remains readable by clients using the plain card. */

@@ -1,7 +1,11 @@
 import { AGENT_IMPORT_ASK_ACTION_ID, FIRST_BOT_SPAWN_KEY } from "@rakazo/contracts";
 import { displayName, redactSecrets, TAKEOVER_COMPUTER_PENDING_STATE } from "@rakazo/core";
 import { storedMessageBlocks } from "@rakazo/db";
-import { MAX_APPROVAL_DETAIL_LENGTH, truncate } from "../../approvals/approval-ask.js";
+import {
+  MAX_APPROVAL_DETAIL_LENGTH,
+  MAX_ASK_RECAP_LENGTH,
+  truncate,
+} from "../../approvals/approval-ask.js";
 import { scheduleComputerSleep } from "../../computers/computer-idle.js";
 import { holdComputerExecutionLeaseForTakeover } from "../../computers/computer-lifecycle.js";
 import { reportBotMessageWait } from "../../messaging/bot-messages.js";
@@ -30,6 +34,9 @@ export async function pauseForAnswer(ctx: RunContext, event: RuntimeEvent<"ask">
   const safeDetail = event.detail
     ? truncate(redactSecrets(event.detail, ctx.secrets), MAX_APPROVAL_DETAIL_LENGTH)
     : event.detail;
+  const safeRecap = event.recap
+    ? truncate(redactSecrets(event.recap, ctx.secrets), MAX_ASK_RECAP_LENGTH)
+    : undefined;
   const safeActions = event.actions?.map((action) => ({
     id: action.id,
     label: redactSecrets(action.label, ctx.secrets),
@@ -50,6 +57,7 @@ export async function pauseForAnswer(ctx: RunContext, event: RuntimeEvent<"ask">
       {
         kind: "ask",
         text: safeText,
+        ...(safeRecap ? { recap: safeRecap } : {}),
         detail: safeDetail,
         // A runtime ask's detail is prose the bot wrote, never tool arguments.
         ...(safeDetail ? { detailFormat: "text" as const } : {}),
