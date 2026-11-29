@@ -66,11 +66,11 @@ import { MessageView } from "./message-view";
 import { QuoteSelectionButton } from "./quote-selection-button";
 import { useReplyAnnouncement } from "./use-reply-announcement";
 
-/** Bubbles stop at a readable line length instead of stretching with wide windows. */
+/** User bubbles stop at a readable line length; bot text runs the full frame, leaving the hover actions' room. */
 export function bubbleFrameWidth(role: ThreadMessage["role"]) {
   return role === "user"
     ? "max-w-[min(84%,calc(100%_-_8rem),39rem)] [@media(hover:none)]:max-w-[min(84%,39rem)]"
-    : "max-w-[min(88%,calc(100%_-_8rem),39rem)] [@media(hover:none)]:max-w-[min(88%,39rem)]";
+    : "max-w-[calc(100%_-_8rem)] [@media(hover:none)]:max-w-full";
 }
 
 /** Rows drawn in the frame a chat opens; the rest mount right after without blocking input. */
@@ -765,7 +765,9 @@ export const Transcript = memo(function Transcript({
                                     block.kind === "page" ||
                                     block.kind === "computer" ||
                                     block.kind === "routine_event",
-                                ) || pageView.pages.has(message.id)
+                                ) ||
+                                pageView.pages.has(message.id) ||
+                                message.role === "bot"
                                   ? "w-full"
                                   : "w-fit"
                               } min-w-0 ${bubbleFrameWidth(message.role)}`

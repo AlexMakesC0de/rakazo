@@ -140,6 +140,14 @@ it("names a new bot inline in the reply, in its color", () => {
   expect(onOpenBot).toHaveBeenCalledWith("child");
 });
 
+it("draws a bot reply as plain text, not a bubble", () => {
+  renderView("bot", [{ kind: "text", text: "The repo is cloned." }]);
+  const reply = container.querySelector<HTMLElement>('[data-testid="message-bot-bubble"]')!;
+  expect(reply.textContent).toContain("The repo is cloned.");
+  expect(reply.className).not.toContain("bg-muted");
+  expect(reply.className).not.toContain("rounded-2xl");
+});
+
 it("puts the bot first when the reply does not name it", () => {
   renderMessage([{ kind: "text", text: "Ready when you are." }], existingBot, [planner()]);
   expect(container.querySelector('[data-testid="message-bot-bubble"]')?.textContent).toBe(
