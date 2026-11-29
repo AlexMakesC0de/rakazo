@@ -21,7 +21,6 @@ const visibleText = (html: string) =>
     .trim();
 
 import {
-  LIVE_TOOL_STEP_WINDOW,
   StandaloneToolActivity,
   ToolActivityDisclosure,
   ToolOnlyNarration,
@@ -96,20 +95,26 @@ describe("ToolActivityDisclosure", () => {
     expect(markup({ live: true, stepCount: 2 })).toMatch(OPEN_TRIGGER);
   });
 
-  it("is collapsed once done and expands to the tool rows", () => {
-    const html = markup({ live: false, stepCount: 2 });
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).not.toMatch(OPEN_TRIGGER);
-    expect(html).toContain("Shell ×2");
+  it("stays open after the run ends", () => {
+    const html = renderToStaticMarkup(
+      <ToolActivityDisclosure live={false} stepCount={1}>
+        <span>rows</span>
+      </ToolActivityDisclosure>,
+    );
+    expect(html).toMatch(OPEN_TRIGGER);
   });
 
-  it("folds when the run finishes", () => {
+  it("lists the tool rows once done", () => {
+    expect(markup({ live: false, stepCount: 2 })).toContain("Shell ×2");
+  });
+
+  it("stays open when the run finishes", () => {
     const card = mountCard();
     card.render(true);
     expect(card.details()?.getAttribute("aria-expanded")).toBe("true");
 
     card.render(false);
-    expect(card.details()?.getAttribute("aria-expanded")).toBe("false");
+    expect(card.details()?.getAttribute("aria-expanded")).toBe("true");
     expect(card.summary()?.textContent).toContain("Done2 tools");
     card.unmount();
   });
@@ -129,37 +134,109 @@ describe("ToolActivityDisclosure", () => {
     card.unmount();
   });
 
-  it("can still be expanded by hand once done", () => {
+  it("can still be collapsed and expanded by hand once done", () => {
     const card = mountCard();
     card.render(false);
     flushSync(() => card.summary()?.click());
-    expect(card.details()?.getAttribute("aria-expanded")).toBe("true");
+    expect(card.details()?.getAttribute("aria-expanded")).toBe("false");
 
     card.render(false);
+    expect(card.details()?.getAttribute("aria-expanded")).toBe("false");
+    flushSync(() => card.summary()?.click());
     expect(card.details()?.getAttribute("aria-expanded")).toBe("true");
     card.unmount();
   });
 });
 
 describe("ToolSteps", () => {
-  it("lists only the last steps and counts the earlier ones when limited", () => {
-    const steps = stepsOf(LIVE_TOOL_STEP_WINDOW + 3);
+  it("lists every live call of a step as its own row", () => {
     const html = renderToStaticMarkup(
-      <ToolSteps steps={steps} currentIndex={steps.length - 1} limit={LIVE_TOOL_STEP_WINDOW} />,
+      <ToolSteps
+        steps={[{ label: "Run command", count: 2, inputs: ["git status", "git log -1"] }]}
+        currentIndex={0}
+      />,
     );
-    expect(html).toContain("+3 earlier steps");
-    for (const hidden of ["step-0<", "step-1<", "step-2<"]) expect(html).not.toContain(hidden);
-    for (let i = 3; i < steps.length; i++) expect(html).toContain(`step-${i}<`);
-    // The pulsing marker stays on the latest step after the window shifts the indexes.
-    expect(html).toMatch(/◷<\/span><span[^>]*>step-8</);
+    expect(visibleText(html)).toContain("git status");
+    expect(visibleText(html)).toContain("git log -1");
+    expect(html).not.toContain('data-testid="tool-rows-hidden"');
+    // Only the newest call of the current step is the one still running.
     expect(html.match(/◷/g)).toHaveLength(1);
+    expect(html).toMatch(/◷<\/span>[\s\S]*git log -1/);
+    // Nothing has come back yet, so a live row has nothing to open.
+    expect(html).not.toContain("aria-expanded");
   });
 
-  it("uses the singular for one hidden step", () => {
+  it("lists one row per kept call of a finished step, with its summary", () => {
     const html = renderToStaticMarkup(
-      <ToolSteps steps={stepsOf(LIVE_TOOL_STEP_WINDOW + 1)} limit={LIVE_TOOL_STEP_WINDOW} />,
+      <ToolSteps
+        steps={[{ label: "Run command", count: 2 }]}
+        details={[
+          [{ arguments: '{"command":"ls"}', result: "a.txt" }, { arguments: '{"command":"pwd"}' }],
+        ]}
+      />,
     );
-    expect(html).toContain("+1 earlier step<");
+    expect(html.match(/data-testid="tool-call-row"/g)).toHaveLength(2);
+    expect(visibleText(html)).toContain("Run command ls");
+    expect(visibleText(html)).toContain("Run command pwd");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("×2");
+  });
+
+  it("marks a failed call", () => {
+    const kept = renderToStaticMarkup(
+      <ToolSteps
+        steps={[{ label: "Read file", count: 1 }]}
+        details={[[{ arguments: '{"path":"x"}', result: "missing", failed: true }]]}
+      />,
+    );
+    expect(kept).toContain("text-destructive");
+    expect(visibleText(kept)).toContain("failed");
+
+    const counted = renderToStaticMarkup(
+      <ToolSteps steps={[{ label: "Read file", count: 1, outcomes: { failed: 1 } }]} />,
+    );
+    expect(counted).toContain("text-destructive");
+    expect(visibleText(counted)).toContain("failed");
+  });
+
+  it("falls back to the label and count for a step whose calls were not kept", () => {
+    const html = renderToStaticMarkup(
+      <ToolSteps
+        steps={[
+          { label: "Search", count: 3 },
+          { label: "Run command", count: 1 },
+        ]}
+        details={[null, [{ arguments: '{"command":"ls"}' }]]}
+      />,
+    );
+    expect(visibleText(html)).toContain("Search ×3");
+    expect(html.match(/data-testid="tool-call-row"/g)).toHaveLength(1);
+  });
+
+  it("opens a kept call to its input and output", () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    flushSync(() =>
+      root.render(
+        <ToolSteps
+          steps={[{ label: "Run command", count: 2 }]}
+          details={[[{ arguments: '{"command":"ls"}', result: "a.txt" }, { arguments: "{}" }]]}
+        />,
+      ),
+    );
+    const rows = container.querySelectorAll<HTMLButtonElement>("button[aria-expanded]");
+    expect(rows).toHaveLength(2);
+    expect(container.querySelector('[data-testid="tool-call-details"]')).toBeNull();
+
+    flushSync(() => rows[0]?.click());
+    expect(rows[0]?.getAttribute("aria-expanded")).toBe("true");
+    const details = container.querySelectorAll('[data-testid="tool-call-details"]');
+    expect(details).toHaveLength(1);
+    expect(details[0]?.textContent).toContain("a.txt");
+
+    flushSync(() => rows[0]?.click());
+    expect(container.querySelector('[data-testid="tool-call-details"]')).toBeNull();
+    root.unmount();
   });
 
   it("exposes the full label as the title of a truncated step", () => {
@@ -168,14 +245,10 @@ describe("ToolSteps", () => {
     expect(html).toContain(`title="${label}"`);
   });
 
-  it("lists every step when not limited or when the list fits", () => {
-    const all = renderToStaticMarkup(<ToolSteps steps={stepsOf(9)} />);
-    const fits = renderToStaticMarkup(
-      <ToolSteps steps={stepsOf(LIVE_TOOL_STEP_WINDOW)} limit={LIVE_TOOL_STEP_WINDOW} />,
-    );
+  it("lists every step", () => {
+    const all = renderToStaticMarkup(<ToolSteps steps={stepsOf(9)} currentIndex={8} />);
     expect(all).not.toContain("earlier");
-    expect(fits).not.toContain("earlier");
-    for (let i = 0; i < 9; i++) expect(all).toContain(`step-${i}<`);
+    for (let i = 0; i < 9; i++) expect(all).toContain(`step-${i}`);
   });
 
   it("shows what the bot wrote before a step above it", () => {
@@ -203,18 +276,28 @@ describe("StandaloneToolActivity", () => {
     expect(html).not.toContain("rounded-[20px]");
   });
 
-  it("is open with a windowed list while live, and lists every step once done", () => {
+  it("is open and lists every step, live and once done", () => {
     const steps = stepsOf(9);
-    const live = renderToStaticMarkup(<StandaloneToolActivity live steps={steps} stepCount={9} />);
-    expect(live).toMatch(OPEN_TRIGGER);
-    expect(live).toContain("+3 earlier steps");
+    for (const live of [true, false]) {
+      const html = renderToStaticMarkup(
+        <StandaloneToolActivity live={live} steps={steps} stepCount={9} />,
+      );
+      expect(html).toMatch(OPEN_TRIGGER);
+      expect(html).not.toContain("earlier");
+      for (let i = 0; i < 9; i++) expect(html).toContain(`step-${i}`);
+    }
+  });
 
-    const done = renderToStaticMarkup(
-      <StandaloneToolActivity live={false} steps={steps} stepCount={9} />,
+  it("lists a finished step's kept calls", () => {
+    const html = renderToStaticMarkup(
+      <StandaloneToolActivity
+        live={false}
+        steps={[{ label: "Run command", count: 1 }]}
+        stepCount={1}
+        details={[[{ arguments: '{"command":"ls"}' }]]}
+      />,
     );
-    expect(done).not.toMatch(OPEN_TRIGGER);
-    expect(done).not.toContain("earlier");
-    for (let i = 0; i < 9; i++) expect(done).toContain(`step-${i}<`);
+    expect(visibleText(html)).toContain("Run command ls");
   });
 });
 
@@ -229,7 +312,7 @@ describe("ToolOnlyNarration", () => {
     expect(html).not.toContain("bg-muted");
   });
 
-  it("folds each card once the run is done", () => {
+  it("keeps each card open once the run is done", () => {
     const html = renderToStaticMarkup(
       <ToolOnlyNarration
         live={false}
@@ -241,6 +324,22 @@ describe("ToolOnlyNarration", () => {
     );
     expect(html.match(/data-testid="tool-activity-line"/g)).toHaveLength(2);
     expect(visibleText(html)).toContain("Done 3 tools 12s");
-    expect(html).not.toMatch(OPEN_TRIGGER);
+    expect(html.match(/aria-expanded="true"/g)).toHaveLength(2);
+  });
+
+  it("gives each card the kept calls of its own steps", () => {
+    const first = { kind: "steps" as const, steps: stepsOf(1) };
+    const second = { kind: "steps" as const, steps: [{ label: "Run command", count: 1 }] };
+    const html = renderToStaticMarkup(
+      <ToolOnlyNarration
+        live={false}
+        blocks={[first, second]}
+        detailsFor={(block) =>
+          block === second ? [[{ arguments: '{"command":"pwd"}' }]] : undefined
+        }
+      />,
+    );
+    expect(visibleText(html)).toContain("Run command pwd");
+    expect(html.match(/data-testid="tool-call-row"/g)).toHaveLength(1);
   });
 });

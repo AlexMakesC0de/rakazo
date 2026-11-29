@@ -25,7 +25,6 @@ import { McpAppCard } from "../../../components/messages/McpAppCard";
 import { OutgoingDraftCard } from "../../../components/messages/OutgoingDraftCard";
 import { SubagentCard } from "../../../components/messages/SubagentCard";
 import {
-  LIVE_TOOL_STEP_WINDOW,
   StandaloneToolActivity,
   ToolActivityDisclosure,
   ToolOnlyNarration,
@@ -60,6 +59,7 @@ import {
 } from "./message-cards";
 import { MessageHoverActions } from "./message-hover-actions";
 import { RoutineEventRow } from "./routine-event-row";
+import { stepDetailsByBlock, useStepDetails } from "./use-step-details";
 
 export const MessageView = memo(function MessageView({
   artifactTarget,
@@ -177,6 +177,26 @@ export const MessageView = memo(function MessageView({
         : message.blocks,
     [message.blocks, mentions],
   );
+  // Only a saved reply from a run has kept calls; the server refuses anyone but the run's owner.
+  const stepDetails = useStepDetails(
+    rpc,
+    artifactTarget,
+    message.id,
+    showToolActivity &&
+      !isLive &&
+      quoteMessageId !== undefined &&
+      message.role === "bot" &&
+      message.runId !== undefined &&
+      message.blocks.some((block) => block.kind === "steps"),
+  );
+  const detailsByBlock = useMemo(
+    () => stepDetailsByBlock(blocks, stepDetails),
+    [blocks, stepDetails],
+  );
+  const detailsFor = useCallback(
+    (block: MessageBlock) => detailsByBlock.get(block),
+    [detailsByBlock],
+  );
   const openPage = useOpenPage();
   const pageCards = pages?.length ? (
     <div className="mt-3 flex flex-col gap-3">
@@ -284,7 +304,11 @@ export const MessageView = memo(function MessageView({
         <>
           {messageContext}
           <div className="relative">
-            <ToolOnlyNarration blocks={visibleNarrationBlocks} live={isLive} />
+            <ToolOnlyNarration
+              blocks={visibleNarrationBlocks}
+              live={isLive}
+              detailsFor={detailsFor}
+            />
             {hoverActions}
           </div>
         </>
@@ -312,7 +336,7 @@ export const MessageView = memo(function MessageView({
                       <ToolSteps
                         steps={block.steps}
                         currentIndex={isLive ? block.steps.length - 1 : undefined}
-                        limit={isLive ? LIVE_TOOL_STEP_WINDOW : undefined}
+                        details={detailsFor(block)}
                       />
                     </ToolActivityDisclosure>
                   );
@@ -361,6 +385,7 @@ export const MessageView = memo(function MessageView({
                 steps={block.steps}
                 stepCount={toolStepCount(block.steps)}
                 durationMs={block.durationMs}
+                details={detailsFor(block)}
               />
             );
           }

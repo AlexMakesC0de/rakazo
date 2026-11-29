@@ -58,8 +58,8 @@ test("tool activity shows for live and finished runs when the user turned it on"
       "true",
     );
     await expect(liveCard.locator("button[aria-expanded]")).toContainText(/Working…\s*8 tools/);
-    await expect(page.getByTestId("tool-rows-hidden")).toHaveText("+2 earlier steps");
-    await expect(page.getByTestId("tool-rows")).not.toContainText("Open calendar");
+    await expect(page.getByTestId("tool-rows-hidden")).toHaveCount(0);
+    await expect(page.getByTestId("tool-rows")).toContainText("Open calendar");
     await expect(page.getByTestId("tool-rows")).toContainText("Check conflicts");
     await expect(page.getByTestId("tool-step-note")).toHaveCount(0);
     await expect(page.locator("body")).toHaveJSProperty("scrollWidth", viewport.width);
@@ -75,18 +75,17 @@ test("tool activity shows for live and finished runs when the user turned it on"
     await expect(page.getByTestId("message-bot-bubble")).toContainText(REPLY_TEXT);
     const doneCard = page.getByTestId("tool-activity");
     await expect(doneCard).toHaveCount(1);
-    await expect(doneCard.locator("button[aria-expanded]")).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
-    await expect(doneCard.locator("button[aria-expanded]")).toContainText(/Done\s*8 tools\s*12s/);
+    const doneTrigger = doneCard.locator("button[aria-expanded]").first();
+    // The card stays open once the run ends, so the calls stay readable after the turn.
+    await expect(doneTrigger).toHaveAttribute("aria-expanded", "true");
+    await expect(doneTrigger).toContainText(/Done\s*8 tools\s*12s/);
+
+    await doneTrigger.click();
+    await expect(doneTrigger).toHaveAttribute("aria-expanded", "false");
     await captureScreenshot(page, testInfo, `default-done-collapsed-${viewport.name}`);
 
-    await doneCard.locator("button[aria-expanded]").click();
-    await expect(doneCard.locator("button[aria-expanded]")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    await doneTrigger.click();
+    await expect(doneTrigger).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByTestId("tool-rows-hidden")).toHaveCount(0);
     await expect(page.getByTestId("tool-rows")).toContainText("Open calendar");
     await expect(page.getByTestId("tool-rows")).toContainText("Check conflicts");
@@ -129,8 +128,8 @@ test("the settings toggle hides and restores tool activity", async ({ page }, te
 
   await openThread(page, "done");
   await expect(page.getByTestId("tool-activity")).toHaveCount(1);
-  await expect(page.getByTestId("tool-activity").locator("button[aria-expanded]")).toContainText(
-    /Done\s*8 tools/,
-  );
+  await expect(
+    page.getByTestId("tool-activity").locator("button[aria-expanded]").first(),
+  ).toContainText(/Done\s*8 tools/);
   await captureScreenshot(page, testInfo, "on-again-done");
 });
