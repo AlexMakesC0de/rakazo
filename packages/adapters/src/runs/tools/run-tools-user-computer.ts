@@ -46,8 +46,8 @@ const USER_COMPUTER_UNAVAILABLE =
 
 /**
  * Whose own computer this run may reach: the bot owner's, when their own message started it or it
- * is one of their routines they let use it (see routineRunUsesOwnerComputer). Other routines,
- * webhooks, channels, other bots and other people's messages reach no one's.
+ * is one of their routines they let use it (see routineRunUsesOwnerComputer) or another of their
+ * own bots handed it work. Other routines, webhooks, channels, other people's bots and messages reach no one's.
  */
 export function userComputerOwner(input: {
   trigger: string;
@@ -61,7 +61,9 @@ export function userComputerOwner(input: {
   const allowed =
     input.trigger === "routine"
       ? input.ownerComputerRoutine
-      : (input.trigger === "user" || input.trigger === "follow_up") && input.sourceRole === "user";
+      : ((input.trigger === "user" || input.trigger === "follow_up") &&
+          input.sourceRole === "user") ||
+        input.trigger === "bot_message";
   return allowed ? input.runUserId : undefined;
 }
 
@@ -83,6 +85,7 @@ export async function userComputerGate(
 ): Promise<"deny" | "allow" | "ask"> {
   if (blocked) return "deny";
   if (ctx.run.trigger === "routine" && (await isRunTaintedBeyondOwnComputer(ctx))) return "ask";
+  if (ctx.run.trigger === "bot_message" && ctx.state.readOutsideThisRun) return "ask";
   // Pairing the desktop was the owner's consent; Never ask does not ask again.
   if (mode === "never") return "allow";
   const { deps, run } = ctx;

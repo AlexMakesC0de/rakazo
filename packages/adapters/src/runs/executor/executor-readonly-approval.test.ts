@@ -4587,6 +4587,19 @@ describe("user_computer_shell", () => {
     expect(gateway.connected).toHaveBeenCalledWith("user-1");
   });
 
+  it("is offered when another of the owner's bots hands the run work", async () => {
+    const { gateway } = devices();
+    const f = fixture({
+      ...ownRun,
+      trigger: "bot_message",
+      sourceRole: "bot",
+      userDevices: gateway,
+    });
+    await f.run();
+    expect(f.offeredTools()).toContain("user_computer_shell");
+    expect(f.instructions()).toContain(line);
+  });
+
   it.each([
     ["paired but offline", true],
     ["not paired", false],
@@ -4627,19 +4640,16 @@ describe("user_computer_shell", () => {
       { userDevices: devices().gateway, trigger: "follow_up", sourceRole: "bot" },
     ],
     ["another member's bot", { userDevices: devices().gateway, botUserId: "user-2" }],
-    ...[
-      "webhook",
-      "routine",
-      "messaging",
-      "bot_message",
-      "spawn",
-      "tickets",
-      "reaction",
-      "call_end",
-    ].map((trigger): [string, Parameters<typeof fixture>[0]] => [
-      `a ${trigger} run`,
-      { userDevices: devices().gateway, trigger },
-    ]),
+    [
+      "another member's bot handing work",
+      { userDevices: devices().gateway, trigger: "bot_message", botUserId: "user-2" },
+    ],
+    ...["webhook", "routine", "messaging", "spawn", "tickets", "reaction", "call_end"].map(
+      (trigger): [string, Parameters<typeof fixture>[0]] => [
+        `a ${trigger} run`,
+        { userDevices: devices().gateway, trigger },
+      ],
+    ),
   ])("is not offered for %s", async (_label, options) => {
     const f = fixture({ ...ownRun, ...options });
     await f.run();

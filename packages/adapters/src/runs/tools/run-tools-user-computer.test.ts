@@ -83,6 +83,27 @@ describe("userComputerGate", () => {
       userComputerGate(ctx, false, "user_computer_observe", { app: "Notes" }, "ask"),
     ).resolves.toBe("ask");
   });
+
+  describe("in a hand-off run", () => {
+    const handOff = (readOutsideThisRun: boolean) =>
+      ({
+        deps: { userDevices: { pairedSince: async () => undefined } },
+        run: { spaceId: "space-1", userId: "user-1", trigger: "bot_message" },
+        state: { readOutsideThisRun },
+      }) as unknown as RunContext;
+
+    it("asks first once that run itself read outside content", async () => {
+      await expect(
+        userComputerGate(handOff(true), false, "user_computer_shell", {}, "never"),
+      ).resolves.toBe("ask");
+    });
+
+    it("does not ask when that run has read nothing outside", async () => {
+      await expect(
+        userComputerGate(handOff(false), false, "user_computer_shell", {}, "never"),
+      ).resolves.toBe("allow");
+    });
+  });
 });
 
 describe("userComputerOwner", () => {
@@ -105,6 +126,20 @@ describe("userComputerOwner", () => {
     expect(userComputerOwner(own)).toBe("user-1");
     expect(userComputerOwner({ ...own, trigger: "follow_up" })).toBe("user-1");
     expect(userComputerOwner(ownRoutine)).toBe("user-1");
+  });
+
+  it("lets a bot use its owner's computer in a run another of the owner's bots started", () => {
+    expect(userComputerOwner({ ...own, trigger: "bot_message", sourceRole: undefined })).toBe(
+      "user-1",
+    );
+    expect(
+      userComputerOwner({
+        ...own,
+        trigger: "bot_message",
+        sourceRole: undefined,
+        runUserId: "user-2",
+      }),
+    ).toBeUndefined();
   });
 
   it.each([

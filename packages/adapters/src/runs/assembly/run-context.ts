@@ -224,6 +224,8 @@ export interface RunState {
    * can take several steps there without asking each time (see userComputerGate).
    */
   taintedBeyondOwnComputer?: boolean;
+  /** Outside content entered during this run itself, not replayed or inherited at the start. */
+  readOutsideThisRun?: boolean;
   /**
    * The text of the outside content this run read (tool results, the task of a run someone else
    * started, replayed history), normalized and capped, so Auto Review can tell which targets of a call only that
@@ -481,7 +483,10 @@ export async function markReadOutsideContent(
   from?: { ownComputer: boolean },
 ) {
   ctx.state.tainted = true;
-  if (!from?.ownComputer) ctx.state.taintedBeyondOwnComputer = true;
+  if (!from?.ownComputer) {
+    ctx.state.taintedBeyondOwnComputer = true;
+    ctx.state.readOutsideThisRun = true;
+  }
   if (content !== undefined)
     ctx.state.outsideText = appendOutsideText(ctx.state.outsideText, content);
 }
