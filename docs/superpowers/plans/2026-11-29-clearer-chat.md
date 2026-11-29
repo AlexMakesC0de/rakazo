@@ -24,18 +24,18 @@ Spec: `docs/superpowers/specs/2026-11-29-clearer-chat-design.md`.
 
 ## File map
 
-| Area | Files |
-| --- | --- |
-| Bot hand-off rule | `packages/adapters/src/runs/tools/run-tools-user-computer.ts`, `packages/adapters/src/runs/assembly/run-context.ts` |
-| Input summary (shared) | create `packages/core/src/messages/tool-call-summary.ts` (+ test), export from `packages/core/src/index.ts` |
-| Live summaries | `packages/adapters/src/runs/turn/run-turn-tools.ts`, `packages/core/src/threads/thread-snapshot-events.ts`, `packages/core/src/messages/events.ts`, `packages/contracts/src/threads/message-blocks.ts` |
-| Owner-only filtering | create `apps/api/src/threads/tool-summary-privacy.ts` (+ test), `apps/api/src/routes/threads.ts`, `apps/api/src/threads/thread-snapshot.ts` |
-| Step details read | `packages/contracts/src/threads/threads-rpc.ts`, create `apps/api/src/threads/step-details.ts` (+ test), `apps/api/src/routes/threads.ts` |
-| Step rows UI | `apps/web/src/components/messages/ToolActivityDisclosure.tsx` (+ test), create `apps/web/src/components/messages/ToolCallDetails.tsx` (+ test), `apps/web/src/pages/shell/chat/message-view.tsx` |
-| Plain bot replies | `apps/web/src/pages/shell/chat/message-view.tsx` (+ test) |
-| Next-step box | `packages/adapters/src/tools/builtin-conversation.tool-definition.ts`, `packages/adapters/src/runtime/pi/tools/pi-runtime-tool-parameters.ts`, `packages/adapters/src/runtime/pi/tools/pi-runtime-tools.ts`, `packages/adapter-kit/src/types.ts`, `packages/adapters/src/runs/turn/run-turn-pause.ts`, `packages/contracts/src/threads/message-blocks.ts`, `packages/adapters/src/runs/assembly/run-instructions.prompt.ts`, `packages/adapters/src/runs/executor/executor.test.ts`, `apps/web/src/components/messages/AskCard.tsx` (+ tests) |
-| Task list | tool definition, `packages/contracts/src/bots/builtin-tools.ts`, `packages/adapters/src/tools/builtin-tool-bridge.ts`, `packages/core/src/runs/action-approval.ts`, `packages/adapters/src/runs/tools/run-tool-selection.ts`, runtime and turn files above, `packages/contracts/src/threads/events.ts`, core reducers, `packages/adapters/src/runs/lifecycle/run-complete.ts`, create `apps/web/src/components/messages/PlanBox.tsx` (+ test) |
-| Deployment | the deployment folder outside this repo (compose override, launcher) |
+| Area                   | Files                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bot hand-off rule      | `packages/adapters/src/runs/tools/run-tools-user-computer.ts`, `packages/adapters/src/runs/assembly/run-context.ts`                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Input summary (shared) | create `packages/core/src/messages/tool-call-summary.ts` (+ test), export from `packages/core/src/index.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Live summaries         | `packages/adapters/src/runs/turn/run-turn-tools.ts`, `packages/core/src/threads/thread-snapshot-events.ts`, `packages/core/src/messages/events.ts`, `packages/contracts/src/threads/message-blocks.ts`                                                                                                                                                                                                                                                                                                                                        |
+| Owner-only filtering   | create `apps/api/src/threads/tool-summary-privacy.ts` (+ test), `apps/api/src/routes/threads.ts`, `apps/api/src/threads/thread-snapshot.ts`                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Step details read      | `packages/contracts/src/threads/threads-rpc.ts`, create `apps/api/src/threads/step-details.ts` (+ test), `apps/api/src/routes/threads.ts`                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Step rows UI           | `apps/web/src/components/messages/ToolActivityDisclosure.tsx` (+ test), create `apps/web/src/components/messages/ToolCallDetails.tsx` (+ test), `apps/web/src/pages/shell/chat/message-view.tsx`                                                                                                                                                                                                                                                                                                                                              |
+| Plain bot replies      | `apps/web/src/pages/shell/chat/message-view.tsx` (+ test)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Next-step box          | `packages/adapters/src/tools/builtin-conversation.tool-definition.ts`, `packages/adapters/src/runtime/pi/tools/pi-runtime-tool-parameters.ts`, `packages/adapters/src/runtime/pi/tools/pi-runtime-tools.ts`, `packages/adapter-kit/src/types.ts`, `packages/adapters/src/runs/turn/run-turn-pause.ts`, `packages/contracts/src/threads/message-blocks.ts`, `packages/adapters/src/runs/assembly/run-instructions.prompt.ts`, `packages/adapters/src/runs/executor/executor.test.ts`, `apps/web/src/components/messages/AskCard.tsx` (+ tests) |
+| Task list              | tool definition, `packages/contracts/src/bots/builtin-tools.ts`, `packages/adapters/src/tools/builtin-tool-bridge.ts`, `packages/core/src/runs/action-approval.ts`, `packages/adapters/src/runs/tools/run-tool-selection.ts`, runtime and turn files above, `packages/contracts/src/threads/events.ts`, core reducers, `packages/adapters/src/runs/lifecycle/run-complete.ts`, create `apps/web/src/components/messages/PlanBox.tsx` (+ test)                                                                                                 |
+| Deployment             | the deployment folder outside this repo (compose override, launcher)                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ---
 
@@ -60,6 +60,7 @@ Expected: all pass. If any fail on a clean checkout, write them down; they are n
 The deployment currently patches the built bundle at start-up. This task makes the same change in source.
 
 **Files:**
+
 - Modify: `packages/adapters/src/runs/tools/run-tools-user-computer.ts:52-66` and `:85`
 - Modify: `packages/adapters/src/runs/assembly/run-context.ts:220-226` and `:484`
 - Test: the existing test file for `userComputerOwner` (find with `git grep -ln "userComputerOwner" -- '*.test.ts'`)
@@ -109,12 +110,12 @@ Expected: the new cases fail.
 In `userComputerOwner`, replace the `allowed` expression:
 
 ```ts
-  const allowed =
-    input.trigger === "routine"
-      ? input.ownerComputerRoutine
-      : ((input.trigger === "user" || input.trigger === "follow_up") &&
-          input.sourceRole === "user") ||
-        input.trigger === "bot_message";
+const allowed =
+  input.trigger === "routine"
+    ? input.ownerComputerRoutine
+    : ((input.trigger === "user" || input.trigger === "follow_up") &&
+        input.sourceRole === "user") ||
+      input.trigger === "bot_message";
 ```
 
 The `runUserId !== botUserId` check above it already limits this to the owner's own bots.
@@ -129,10 +130,10 @@ In `run-context.ts`, add to the state type next to `taintedBeyondOwnComputer`:
 and in `markReadOutsideContent` replace line 484 with:
 
 ```ts
-  if (!from?.ownComputer) {
-    ctx.state.taintedBeyondOwnComputer = true;
-    ctx.state.readOutsideThisRun = true;
-  }
+if (!from?.ownComputer) {
+  ctx.state.taintedBeyondOwnComputer = true;
+  ctx.state.readOutsideThisRun = true;
+}
 ```
 
 In `run-tools-user-computer.ts`, directly after line 85 add:
@@ -160,6 +161,7 @@ git commit -m "Let a bot use its owner's computer when another of the owner's bo
 A pure function used by the server (live events) and the web (finished replies), so both show the same line.
 
 **Files:**
+
 - Create: `packages/core/src/messages/tool-call-summary.ts`
 - Create: `packages/core/src/messages/tool-call-summary.test.ts`
 - Modify: `packages/core/src/index.ts` (add `export * from "./messages/tool-call-summary.js";` next to the other `messages/` exports)
@@ -246,6 +248,7 @@ git commit -m "Add a one-line summary of a tool call's input"
 `agent.tool.called` gains `summary`; the live reducers keep one summary per call on the step, so the web can list each call as its own row while the bot works.
 
 **Files:**
+
 - Modify: `packages/contracts/src/threads/message-blocks.ts` (steps schema, around `:278-296`)
 - Modify: `packages/adapters/src/runs/turn/run-turn-tools.ts:91-98`
 - Modify: `packages/core/src/messages/events.ts` (`appendToolStep`, `appendToolCallSegment`, `splitToolHistory`; `projectMessages` around `:122-134`)
@@ -260,10 +263,7 @@ In `thread-snapshot-events.test.ts`, next to the existing `agent.tool.called` ca
 it("keeps one input summary per call on a live step", () => {
   let state = emptySnapshot();
   for (const summary of ["git status", "git log -1"]) {
-    state = reduceThreadSnapshot(
-      state,
-      toolCalledEvent({ name: "user_computer_shell", summary }),
-    );
+    state = reduceThreadSnapshot(state, toolCalledEvent({ name: "user_computer_shell", summary }));
   }
   const steps = liveSteps(state);
   expect(steps).toEqual([
@@ -325,6 +325,7 @@ Adapters, `run-turn-tools.ts`, change the payload:
 importing `redactSecrets, toolCallSummary` from `@rakazo/core`.
 
 Core, `events.ts`:
+
 - Give `appendToolStep(steps, toolName, input?: string)` and `appendToolCallSegment(segments, toolName, input?: string)` an optional last parameter. When the step is bumped (same label) push `input` onto `inputs`; when a new step is created set `inputs: [input]`. Skip both when `input` is undefined or empty. Cap `inputs` at `TOOL_STEP_CALLS_KEPT` entries.
 - In `splitToolHistory`, drop `inputs` together with `tool` and `calls`: `({ tool, calls, inputs: _inputs, ...step })`.
 - In `projectMessages`, pass `typeof payload.summary === "string" ? payload.summary : undefined` as the input when handling `agent.tool.called`.
@@ -350,6 +351,7 @@ git commit -m "Show each live tool call's input summary on its step"
 The thread stream and snapshot send the same payloads to every member of a Space. Strip `summary` (events) and `inputs` (projected steps) for anyone who did not start the run.
 
 **Files:**
+
 - Create: `apps/api/src/threads/tool-summary-privacy.ts`
 - Create: `apps/api/src/threads/tool-summary-privacy.test.ts`
 - Modify: `apps/api/src/routes/threads.ts:142-177` (`threads.subscribe`)
@@ -382,7 +384,10 @@ describe("withoutForeignToolSummary", () => {
 describe("withoutForeignToolInputs", () => {
   it("strips step inputs from messages of runs the viewer did not start", () => {
     const messages = [
-      { runId: "run-1", blocks: [{ kind: "steps", steps: [{ label: "Run", count: 1, inputs: ["ls"] }] }] },
+      {
+        runId: "run-1",
+        blocks: [{ kind: "steps", steps: [{ label: "Run", count: 1, inputs: ["ls"] }] }],
+      },
     ];
     expect(withoutForeignToolInputs(messages, () => false)[0]?.blocks).toEqual([
       { kind: "steps", steps: [{ label: "Run", count: 1 }] },
@@ -466,6 +471,7 @@ git commit -m "Send live tool input summaries only to the person who started the
 ### Task 5: Owner-only read of a finished reply's step details
 
 **Files:**
+
 - Modify: `packages/contracts/src/threads/threads-rpc.ts` (after `messages`, around `:55`)
 - Create: `apps/api/src/threads/step-details.ts`
 - Create: `apps/api/src/threads/step-details.test.ts`
@@ -479,7 +485,10 @@ import { describe, expect, it, vi } from "vitest";
 import { loadStepDetails } from "./step-details.js";
 
 const history = JSON.stringify({
-  steps: [{ tool: "user_computer_shell", calls: [{ arguments: '{"command":"ls"}', result: "a.txt" }] }, null],
+  steps: [
+    { tool: "user_computer_shell", calls: [{ arguments: '{"command":"ls"}', result: "a.txt" }] },
+    null,
+  ],
 });
 
 function prismaWith(message: unknown, runUserId: string) {
@@ -494,7 +503,10 @@ describe("loadStepDetails", () => {
     const prisma = prismaWith({ runId: "run-1", toolHistory: history }, "user-1");
     await expect(loadStepDetails(prisma, "thread-1", "msg-1", "user-1")).resolves.toEqual({
       steps: [
-        { tool: "user_computer_shell", calls: [{ arguments: '{"command":"ls"}', result: "a.txt" }] },
+        {
+          tool: "user_computer_shell",
+          calls: [{ arguments: '{"command":"ls"}', result: "a.txt" }],
+        },
         null,
       ],
     });
@@ -562,7 +574,8 @@ export async function loadStepDetails(
   const run = message.runId
     ? await prisma.run.findFirst({ where: { id: message.runId }, select: { userId: true } })
     : null;
-  if (run?.userId !== viewerId) throw new ClientError("FORBIDDEN", "Only the person who started this run can see its steps");
+  if (run?.userId !== viewerId)
+    throw new ClientError("FORBIDDEN", "Only the person who started this run can see its steps");
   if (!message.toolHistory) return { steps: [] };
   const history = readJsonColumn(
     ToolHistorySchema,
@@ -604,6 +617,7 @@ git commit -m "Let the person who started a run read its kept step inputs and ou
 ### Task 6: Step rows that stay listed and open to their details
 
 **Files:**
+
 - Create: `apps/web/src/components/messages/ToolCallDetails.tsx`
 - Create: `apps/web/src/components/messages/ToolCallDetails.test.tsx`
 - Modify: `apps/web/src/components/messages/ToolActivityDisclosure.tsx`
@@ -611,6 +625,7 @@ git commit -m "Let the person who started a run read its kept step inputs and ou
 - Modify: `apps/web/src/pages/shell/chat/message-view.tsx:280-366`
 
 Behavior:
+
 - `ToolActivityDisclosure` always starts open and keeps its manual toggle (drop the `key` switch and set `defaultOpen` to `true`). The trigger still reads "Working…" or "Done", the tool count and the duration.
 - `ToolSteps` drops the `limit` window: delete `LIVE_TOOL_STEP_WINDOW` and the hidden-count row.
 - A step with `inputs` (live) or with kept calls (finished, from `threads.stepDetails`) renders one row per call. Each row is a button: chevron, status mark, step label, then the call summary in monospace, truncated. Clicking it opens `ToolCallDetails` under it.
@@ -660,7 +675,10 @@ In `ToolActivityDisclosure.test.tsx`, replace the cases that assert the live win
 ```tsx
 it("lists every live call of a step as its own row", () => {
   const html = renderToStaticMarkup(
-    <ToolSteps steps={[{ label: "Run command", count: 2, inputs: ["git status", "git log -1"] }]} currentIndex={0} />,
+    <ToolSteps
+      steps={[{ label: "Run command", count: 2, inputs: ["git status", "git log -1"] }]}
+      currentIndex={0}
+    />,
   );
   expect(visibleText(html)).toContain("git status");
   expect(visibleText(html)).toContain("git log -1");
@@ -778,6 +796,7 @@ git commit -m "List every tool call as a row that opens to its input and output"
 ### Task 7: Bot replies without bubbles
 
 **Files:**
+
 - Modify: `apps/web/src/pages/shell/chat/message-view.tsx` (the three `message-bot-bubble` wrappers at about `:299`, `:449`, `:658`)
 - Test: `apps/web/src/pages/shell/chat/message-view.test.tsx`
 
@@ -837,7 +856,10 @@ it("carries the recap above the question on the ask", async () => {
   const events: AgentRuntimeEvent[] = [];
   for await (const event of runtime.run(runRequest, runContext)) events.push(event);
   expect(events).toContainEqual(
-    expect.objectContaining({ type: "ask", recap: "The repo is cloned. Nothing is committed yet." }),
+    expect.objectContaining({
+      type: "ask",
+      recap: "The repo is cloned. Nothing is committed yet.",
+    }),
   );
 });
 ```
@@ -860,7 +882,8 @@ it("puts the recap on the ask block, redacted", async () => {
       },
     ],
   });
-  const blocks = (pauseRunForInput.mock.calls[0] as unknown as [{ blocks: MessageBlock[] }])[0].blocks;
+  const blocks = (pauseRunForInput.mock.calls[0] as unknown as [{ blocks: MessageBlock[] }])[0]
+    .blocks;
   expect(blocks.find((block) => block.kind === "ask")).toMatchObject({
     recap: "Cloned with [redacted].",
   });
@@ -913,6 +936,7 @@ Expected: the new cases fail.
 - [ ] **Step 4: Implement the card**
 
 In `AskCard.tsx` `PromptAskCard`, when `block.recap` is set and the card is an option question (`optionQuestion`):
+
 - Give the card `data-testid="next-step-card"` instead of `question-card`.
 - Render, in order: `<p className="text-body-sm text-muted-foreground">{block.recap}</p>`, the question through `ChatMarkdown`, the detail as today, then the options as a row of buttons (`flex flex-wrap gap-2`) instead of `OptionRow`s: the first `Button variant="default" size="sm"`, the rest `variant="secondary" size="sm"`. Each calls `submitAnswer(action.id)`, shows `Sending…` while pending and is disabled once answered, exactly as `OptionRow` is today. Keep the answered state (`opacity-50`, `aria-pressed` on the chosen button).
 - Without a recap, the card renders exactly as before.
@@ -994,7 +1018,12 @@ describe("nextPlan", () => {
   it("rejects an empty or oversized plan", () => {
     expect(() => nextPlan([], { items: [] })).toThrow();
     expect(() =>
-      nextPlan([], { items: Array.from({ length: 13 }, (_, i) => ({ content: `s${i}`, status: "pending" as const })) }),
+      nextPlan([], {
+        items: Array.from({ length: 13 }, (_, i) => ({
+          content: `s${i}`,
+          status: "pending" as const,
+        })),
+      }),
     ).toThrow();
   });
 });
@@ -1004,9 +1033,18 @@ In `packages/core/src/threads/thread-snapshot-events.test.ts`:
 
 ```ts
 it("shows the newest plan of a live run as its own row after the streamed reply", () => {
-  let state = reduceThreadSnapshot(emptySnapshot(), progressEvent({ runId: "run-1", text: "Working" }));
-  state = reduceThreadSnapshot(state, planEvent({ runId: "run-1", steps: [{ content: "a", status: "in_progress" }] }));
-  state = reduceThreadSnapshot(state, planEvent({ runId: "run-1", steps: [{ content: "a", status: "completed" }] }));
+  let state = reduceThreadSnapshot(
+    emptySnapshot(),
+    progressEvent({ runId: "run-1", text: "Working" }),
+  );
+  state = reduceThreadSnapshot(
+    state,
+    planEvent({ runId: "run-1", steps: [{ content: "a", status: "in_progress" }] }),
+  );
+  state = reduceThreadSnapshot(
+    state,
+    planEvent({ runId: "run-1", steps: [{ content: "a", status: "completed" }] }),
+  );
   expect(state.messages.at(-1)).toMatchObject({
     id: "plan:run-1",
     blocks: [{ kind: "plan", steps: [{ content: "a", status: "completed" }] }],
@@ -1068,7 +1106,10 @@ export const PLAN_MAX_STEPS = 12;
 
 export function nextPlan(current: readonly PlanStep[], update: PlanUpdate): PlanStep[] {
   if ("items" in update) {
-    const items = update.items.map((step) => ({ content: step.content.trim(), status: step.status }));
+    const items = update.items.map((step) => ({
+      content: step.content.trim(),
+      status: step.status,
+    }));
     if (items.length === 0 || items.length > PLAN_MAX_STEPS)
       throw new Error(`A plan needs 1 to ${PLAN_MAX_STEPS} steps`);
     if (items.some((step) => !step.content)) throw new Error("Every plan step needs a description");
@@ -1153,7 +1194,8 @@ if (tool.name === "update_plan") {
 }
 ```
 
-  An error from `nextPlan` is thrown as the tool error the model sees, like `ask_user`'s validation.
+An error from `nextPlan` is thrown as the tool error the model sees, like `ask_user`'s validation.
+
 - `run-turn.ts`, next to `event.type === "ask"`: `else if (event.type === "plan") await publishPlan(ctx, event);` with
 
 ```ts
@@ -1175,13 +1217,14 @@ async function publishPlan(ctx: RunContext, event: RuntimeEvent<"plan">) {
 }
 ```
 
-  and add `plan?: PlanStep[]` to `ReplyState` in `run-context.ts`.
+and add `plan?: PlanStep[]` to `ReplyState` in `run-context.ts`.
+
 - `run-complete.ts`, after `const blocks = ...` (around `:332`): when `!ctx.state.handedOff && reply.plan?.length`, append `{ kind: "plan", steps: reply.plan }` to `blocks`. If `blocks` is a `const`, change it to `let`.
 - `apps/api/src/threads/thread-snapshot.ts`: add `"thread.plan"` to both live event type lists (`:113`, `:206`).
 
 - [ ] **Step 6: Core reducers**
 
-- `thread-snapshot-events.ts`: add `event.type === "thread.plan"` to `isThreadSnapshotEvent`. In `reduce`, for `thread.plan`: build `liveRow(prev, event, \`plan:${event.runId}\`, [{ kind: "plan", steps }])`, remove any existing row with that id, and append it after every other message so it sits under the streamed reply. Rows starting with `plan:` are cleared when the run stops, the same way `stopsRunHelpers` clears subagent rows.
+- `thread-snapshot-events.ts`: add `event.type === "thread.plan"` to `isThreadSnapshotEvent`. In `reduce`, for `thread.plan`: build `liveRow(prev, event, \`plan:${event.runId}\`, [{ kind: "plan", steps }])`, remove any existing row with that id, and append it after every other message so it sits under the streamed reply. Rows starting with `plan:`are cleared when the run stops, the same way`stopsRunHelpers` clears subagent rows.
 - `events.ts` `projectMessages`: mirror it with a `livePlans` map keyed by run, cleared by `clearLive(event)`, emitted after the run's progress row.
 
 - [ ] **Step 7: The plan box**
@@ -1193,7 +1236,13 @@ import { Plural } from "@lingui/react/macro";
 import type { PlanStep } from "@rakazo/core";
 import { Check, Circle, LoaderCircle } from "lucide-react";
 
-export function PlanBox({ steps, runningHelpers }: { steps: readonly PlanStep[]; runningHelpers: number }) {
+export function PlanBox({
+  steps,
+  runningHelpers,
+}: {
+  steps: readonly PlanStep[];
+  runningHelpers: number;
+}) {
   return (
     <div className="w-full rounded-xl border border-border px-4 py-3" data-testid="plan-box">
       <ol className="space-y-2">
@@ -1202,17 +1251,34 @@ export function PlanBox({ steps, runningHelpers }: { steps: readonly PlanStep[];
             {step.status === "completed" ? (
               <Check aria-hidden size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
             ) : step.status === "in_progress" ? (
-              <LoaderCircle aria-hidden size={16} className="mt-0.5 shrink-0 motion-safe:animate-spin" />
+              <LoaderCircle
+                aria-hidden
+                size={16}
+                className="mt-0.5 shrink-0 motion-safe:animate-spin"
+              />
             ) : (
-              <Circle aria-hidden size={16} strokeDasharray="3 3" className="mt-0.5 shrink-0 text-muted-foreground" />
+              <Circle
+                aria-hidden
+                size={16}
+                strokeDasharray="3 3"
+                className="mt-0.5 shrink-0 text-muted-foreground"
+              />
             )}
             <div className="min-w-0">
-              <p className={step.status === "in_progress" ? "text-foreground" : "text-muted-foreground"}>
+              <p
+                className={
+                  step.status === "in_progress" ? "text-foreground" : "text-muted-foreground"
+                }
+              >
                 {step.content}
               </p>
               {step.status === "in_progress" && runningHelpers > 0 ? (
                 <p className="text-body-sm text-foreground">
-                  <Plural value={runningHelpers} one="# subagent working" other="# subagents working" />
+                  <Plural
+                    value={runningHelpers}
+                    one="# subagent working"
+                    other="# subagents working"
+                  />
                 </p>
               ) : null}
             </div>
