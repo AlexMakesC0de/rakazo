@@ -35,18 +35,18 @@ Out of scope: the mobile app (it has its own native screens; the web view on a p
 What you see:
 
 - Each step is one row: status mark, step name, and a one-line summary of its input (the command, the URL, the file path). Rows appear live as the bot works and stay listed after the turn ends, instead of folding into a count. The existing "+N earlier steps" trimming while live is removed.
-- Clicking a row opens it to show the input in full and the output, in a monospace block. Output over about 4,000 characters is cut with a "Show all" control.
+- Clicking a row opens it to show the input and the output, in a monospace block. Rakazo already shortens what it keeps (about 1,000 characters per input string and per output, 8,000 per reply, keeping the start and end with a "characters not kept" marker), so the panel shows that kept text.
 - A failed call shows a failure mark and "failed"; its output is the error.
 - What the bot wrote between steps (the step `note`) stays as normal text between the rows, in order.
 
 Where the data comes from:
 
 - Finished replies already store each call's arguments and result beside the message (`toolHistory`, up to `TOOL_STEP_CALLS_KEPT` = 40 calls per reply), encrypted and never sent to clients. A new authorized read returns the kept calls of one message, step by step, and the web app loads it when a row is opened. Steps beyond the 40 kept calls show their name only, with "Details were not kept". The cap is not raised, because the same history is replayed into the bot's later turns and a bigger cap would make every later turn larger.
-- Live steps: the `agent.tool.called` event carries only the tool name today. It gains a short input summary, and `agent.tool.completed` gains a short output preview, both passed through the run's secret redaction and capped (input about 2,000 characters, output about 4,000).
+- Live steps: the `agent.tool.called` event carries only the tool name today. It gains a one-line input summary (the command, URL or path, at most 300 characters), passed through the run's secret redaction. Outputs appear once the reply, or a mid-turn message, is saved; live output previews are left out of round 1.
 
 Who may see it:
 
-- Only the person who started the run sees inputs and outputs, the same rule `withOwnToolHistory` already applies when a bot replays its own history. Others in a shared Space see the step names only. This applies to both the new read for finished replies and the live previews.
+- Only the person who started the run sees inputs and outputs, the same rule `withOwnToolHistory` already applies when a bot replays its own history. Others in a shared Space see the step names only. This applies to both the new read for finished replies and the live summaries, which the thread stream and snapshot strip for everyone else (today they send the same payload to every member).
 
 ## 2. Plain bot replies
 
@@ -83,7 +83,7 @@ How it works:
 ## Testing
 
 - Unit tests next to the existing ones for: the new read (owner sees calls, another member does not, missing history shows names only), live previews being redacted and capped, and `ask_user` accepting and passing `recap`.
-- Web component tests for: rows staying listed after the turn, opening a row, the "Show all" cut, plain bot text, and the next-step box layout.
+- Web component tests for: rows staying listed after the turn, opening a row, plain bot text, and the next-step box layout.
 - Unit tests for `update_plan`: a whole plan replaces the block, `advance` moves the marks, more than one step in progress is rejected; a web test for the box's marks and the subagent line.
 - A manual check in the running app on the Mac: a real bot turn that runs commands on a paired computer, opened row by row, then a turn that ends with the next-step box, answered by tapping.
 
