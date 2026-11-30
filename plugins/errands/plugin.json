@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "errands",
+  "version": "1.0.0",
+  "description": "Playbooks for personal errands on real websites: subscriptions and bills, shopping, travel, bookings, forms, accounts and more.",
+  "author": { "name": "AlexMakesC0de" },
+  "license": "Apache-2.0",
+  "keywords": ["errands", "subscriptions", "shopping", "travel", "admin"]
+}
