@@ -53,6 +53,20 @@ export const MEMORY_INDEX_PATH = "MEMORY.md";
 export const MEMORY_ARCHIVE_PATH = "ARCHIVE.md";
 /** What a bot may write to its memory. People can still write more by hand. */
 export const BOT_MEMORY_MAX_BYTES = 4 * 1024;
+/** Shared MEMORY.md holds the rules every bot follows, so it gets more room than a bot's own. */
+export const SHARED_MEMORY_INDEX_MAX_BYTES = 8 * 1024;
+/** How many shared documents there may be before bots can no longer start a project page. */
+export const SHARED_MEMORY_MAX_DOCUMENTS = 16;
+/** A bot may start a shared page for one project, such as projects/zoo-game.md. */
+export function isSharedProjectPagePath(path: string): boolean {
+  return /^projects\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(path);
+}
+/** What a bot may write to one memory document. */
+export function memoryMaxBytes(scope: MemoryScope, path: string): number {
+  return scope === "user" && path === MEMORY_INDEX_PATH
+    ? SHARED_MEMORY_INDEX_MAX_BYTES
+    : BOT_MEMORY_MAX_BYTES;
+}
 export function isDeletableMemoryDocument(path: string): boolean {
   return path !== MEMORY_INDEX_PATH;
 }
