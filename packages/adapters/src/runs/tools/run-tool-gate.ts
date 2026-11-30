@@ -24,6 +24,7 @@ import {
 import { normalizedHttpUrl, urlSite } from "@rakazo/core/egress";
 import { approvalEffectKey, toolEffectIdempotencyKey } from "@rakazo/core/node/approval-effect-key";
 import { runSecretKind } from "@rakazo/db";
+import { bestEffort } from "@rakazo/logging";
 import type { ApprovalCardOptions } from "../../approvals/approval-ask.js";
 import {
   approvalActionName,
@@ -42,6 +43,7 @@ import {
   isAutoReviewCheckerConfigured,
   resolveAutoReviewChecker,
 } from "../../approvals/auto-review.js";
+import { peerApprovalNotice } from "../../approvals/peer-approval-notice.js";
 import { pagePaymentPrecheck, paysWithWallet } from "../../billing/spending-gate.js";
 import { reportBotMessageWait } from "../../messaging/bot-messages.js";
 import { findConnectedModelCredential } from "../../models/model-selection.js";
@@ -818,7 +820,18 @@ async function showApprovalCard(ctx: RunContext, call: ToolCall, card: ApprovalC
     throw new Error("Could not pause this run for approval; try sending again.");
   }
   await enqueueSteeringContinuation(deps, paused.continuationRunId);
-  await reportBotMessageWait(deps, run, bot, `approve ${name}`, ctx.attempt.id);
+  const notice =
+    run.trigger === "bot_message"
+      ? await bestEffort(
+          "peer approval notice",
+          peerApprovalNotice(
+            deps.prisma,
+            { id: runId, threadId: run.threadId, botId: bot.id },
+            applied!.effect.id,
+          ),
+        )
+      : undefined;
+  await reportBotMessageWait(deps, run, bot, `approve ${name}`, ctx.attempt.id, notice);
   await notifyRun(deps, run, {
     kind: "help",
     title: `${displayName(bot.name, "Bot")} needs approval`,

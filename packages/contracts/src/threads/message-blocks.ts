@@ -131,6 +131,20 @@ export const PlanStepSchema = z.object({
 });
 export type PlanStep = z.infer<typeof PlanStepSchema>;
 
+/** An approval card another bot is paused on, shown in the chat of the bot that asked it. */
+export const PeerApprovalNotice = z.object({
+  botId: Id,
+  runId: Id,
+  messageId: Id,
+  title: z.string(),
+  actions: z.array(z.object({ id: z.string(), label: z.string() })),
+  status: z.enum(["pending", "answered"]),
+  /** The chosen action's id once answered. */
+  answer: z.string().optional(),
+  expired: z.literal(true).optional(),
+});
+export type PeerApprovalNotice = z.infer<typeof PeerApprovalNotice>;
+
 export const MessageBlock = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), text: z.string() }),
   z.object({
@@ -468,6 +482,11 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     returnToMessageId: Id.optional(),
     /** Links in a bot-started chain; absent when a person started it. */
     hop: z.number().int().nonnegative().optional(),
+    /**
+     * The approval card the sender is paused on, so the person can answer it from this chat too.
+     * Answering it answers the card in the sender's chat (botId, runId, messageId).
+     */
+    approval: PeerApprovalNotice.optional(),
   }),
 ]);
 export type MessageBlock = z.infer<typeof MessageBlock>;

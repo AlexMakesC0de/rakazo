@@ -6,6 +6,7 @@ import type {
   ComputerReleaseReason,
   LoginFieldInput,
   MessageReaction,
+  PeerApprovalNotice,
   ThreadMessage,
 } from "@rakazo/contracts";
 import type { ChildBotBlock, FoldedTranscript } from "@rakazo/core";
@@ -99,6 +100,7 @@ export const Transcript = memo(function Transcript({
   onLoadOlder,
   onOpenBot,
   onAnswer,
+  onAnswerPeerApproval,
   onReply,
   onMarkUnread,
   markedUnreadMessageId,
@@ -153,6 +155,7 @@ export const Transcript = memo(function Transcript({
     dismiss?: boolean,
     remember?: false,
   ) => Promise<void>;
+  onAnswerPeerApproval?: (approval: PeerApprovalNotice, answer: string) => Promise<void>;
   onReply: (message: ThreadMessage) => void;
   onMarkUnread: (message: ThreadMessage) => void;
   markedUnreadMessageId?: string;
@@ -790,6 +793,7 @@ export const Transcript = memo(function Transcript({
                         peerExchange={exchanges.lines.get(message.id)}
                         hideSenderLabel={continuedSenderIds.has(message.id)}
                         onAnswer={onAnswer}
+                        onAnswerPeerApproval={onAnswerPeerApproval}
                         speakerName={
                           peerReceipt
                             ? undefined

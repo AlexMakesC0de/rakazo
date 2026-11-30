@@ -5,6 +5,7 @@ import type {
   LoginFieldInput,
   Me,
   MessageReaction,
+  PeerApprovalNotice,
   ThreadMessage,
   ThreadSnapshot,
 } from "@rakazo/contracts";
@@ -312,6 +313,14 @@ export function useComposerActions({
     },
     [],
   );
+  const answerPeerApproval = useCallback(async (approval: PeerApprovalNotice, answer: string) => {
+    await rpc.threads.answer({
+      botId: approval.botId,
+      runId: approval.runId,
+      messageId: approval.messageId,
+      answer,
+    });
+  }, []);
   const reactToMessage = useCallback(
     async (message: ThreadMessage, reaction: MessageReaction) => {
       const botId = activeBotId.current;
@@ -744,6 +753,7 @@ export function useComposerActions({
     sendMessage,
     stopRun,
     answerMessage,
+    answerPeerApproval,
     reactToMessage,
     sendError,
     setSendError,
