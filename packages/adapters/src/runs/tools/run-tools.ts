@@ -57,6 +57,22 @@ import {
 const ownComputerResult = (tool: string) =>
   USER_COMPUTER_TOOLS.has(tool) || tool === "user_computer_list";
 
+/**
+ * The owner's own work: another of their bots' answer and the bot's own computer. Like the
+ * owner's computer, it does not stop a hand-off run from using that computer without asking.
+ */
+const OWN_WORK_RESULT_TOOLS = new Set([
+  "message_bot",
+  "shell",
+  "read_file",
+  "write_file",
+  "list_files",
+]);
+const ownSource = (tool: string) => ({
+  ownComputer: ownComputerResult(tool),
+  ownWork: OWN_WORK_RESULT_TOOLS.has(tool),
+});
+
 const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(computerTools),
   ...Object.entries(fileTools),
@@ -296,9 +312,7 @@ async function dispatchTool(
   if ("result" in gate) {
     const ownProfile = name === "update_bot" && !argumentGiven(args.bot_id);
     if (gate.replayed && toolResultTaintsRun(request.name) && !ownProfile) {
-      await markReadOutsideContent(ctx, gate.result, {
-        ownComputer: ownComputerResult(request.name),
-      });
+      await markReadOutsideContent(ctx, gate.result, ownSource(request.name));
     }
     return refuse(gate.result, request.name);
   }
@@ -314,7 +328,7 @@ async function dispatchTool(
       // bot's.
       const ownProfile = name === "update_bot" && !argumentGiven(args.bot_id);
       if (toolResultTaintsRun(name) && !ownProfile)
-        await markReadOutsideContent(ctx, result, { ownComputer: ownComputerResult(name) });
+        await markReadOutsideContent(ctx, result, ownSource(name));
     }
   };
   if (!gate.call.applied) return runHandler();

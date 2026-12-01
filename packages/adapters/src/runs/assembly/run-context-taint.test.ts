@@ -21,3 +21,14 @@ describe("isRunTaintedBeyondOwnComputer", () => {
     expect(await isRunTaintedBeyondOwnComputer(ctx)).toBe(true);
   });
 });
+
+describe("markReadOutsideContent", () => {
+  it("keeps a hand-off run's own work, but not a web page, from counting as read outside", async () => {
+    const ctx = context(() => false);
+    await markReadOutsideContent(ctx, "a teammate's reply", { ownComputer: false, ownWork: true });
+    expect(ctx.state.readOutsideThisRun).toBeUndefined();
+    expect(await isRunTaintedBeyondOwnComputer(ctx)).toBe(true);
+    await markReadOutsideContent(ctx, "a web page", { ownComputer: false });
+    expect(ctx.state.readOutsideThisRun).toBe(true);
+  });
+});

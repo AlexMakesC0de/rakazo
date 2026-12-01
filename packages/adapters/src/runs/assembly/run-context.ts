@@ -227,7 +227,10 @@ export interface RunState {
    * can take several steps there without asking each time (see userComputerGate).
    */
   taintedBeyondOwnComputer?: boolean;
-  /** Outside content entered during this run itself, not replayed or inherited at the start. */
+  /**
+   * Outside content entered during this run itself, not replayed or inherited at the start, and
+   * not from the owner's own computers or bots (see userComputerGate).
+   */
   readOutsideThisRun?: boolean;
   /**
    * The text of the outside content this run read (tool results, the task of a run someone else
@@ -483,12 +486,12 @@ export async function isRunTaintedBeyondOwnComputer(ctx: RunContext) {
 export async function markReadOutsideContent(
   ctx: RunContext,
   content?: unknown,
-  from?: { ownComputer: boolean },
+  from?: { ownComputer: boolean; ownWork?: boolean },
 ) {
   ctx.state.tainted = true;
   if (!from?.ownComputer) {
     ctx.state.taintedBeyondOwnComputer = true;
-    ctx.state.readOutsideThisRun = true;
+    if (!from?.ownWork) ctx.state.readOutsideThisRun = true;
   }
   if (content !== undefined)
     ctx.state.outsideText = appendOutsideText(ctx.state.outsideText, content);
