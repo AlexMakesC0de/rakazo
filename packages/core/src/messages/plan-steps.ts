@@ -13,7 +13,12 @@ export type PlanUpdate = { items: readonly unknown[] } | { advance: true };
 /** An update_plan call's arguments as an update: a new list wins over `advance`. */
 export function planUpdateFromArgs(args: Record<string, unknown>): PlanUpdate {
   if (args.advance === true && args.items === undefined) return { advance: true };
-  return { items: Array.isArray(args.items) ? args.items : [] };
+  // Only a real empty list clears; anything else malformed must not wipe the list.
+  if (!Array.isArray(args.items))
+    throw new Error(
+      `A plan needs 1 to ${PLAN_MAX_STEPS} steps as a list, or an empty list to clear it`,
+    );
+  return { items: args.items };
 }
 
 /** What an update may check beyond the list itself. */

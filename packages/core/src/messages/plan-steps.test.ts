@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextPlan, planBlockFromPayload } from "./plan-steps.js";
+import { nextPlan, planBlockFromPayload, planUpdateFromArgs } from "./plan-steps.js";
 
 const plan = [
   { content: "Look at the code", status: "completed" as const },
@@ -128,6 +128,15 @@ describe("nextPlan", () => {
     expect(() =>
       nextPlan([], { items: [{ content: "a", status: "done" as unknown as "pending" }] }),
     ).toThrow();
+  });
+});
+
+describe("planUpdateFromArgs", () => {
+  it("reads an empty list as a clear, but refuses items that are not a list", () => {
+    expect(planUpdateFromArgs({ items: [] })).toEqual({ items: [] });
+    expect(planUpdateFromArgs({ advance: true })).toEqual({ advance: true });
+    expect(() => planUpdateFromArgs({ items: "a, b" })).toThrow("1 to 12 steps");
+    expect(() => planUpdateFromArgs({})).toThrow("1 to 12 steps");
   });
 });
 
