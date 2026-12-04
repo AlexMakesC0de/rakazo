@@ -8,7 +8,7 @@ import { toHistory } from "../pi/pi-runtime-history.js";
 import { clipToolResultContent } from "../pi/pi-runtime-limits.js";
 import { ContextBudgetError, ContextCacheTracker } from "./context-selection.js";
 import { createRuntimeContextPolicy } from "./runtime-context.js";
-import { fullOutputTrailer } from "./runtime-context.prompt.js";
+import { DIGEST_LABEL, fullOutputTrailer } from "./runtime-context.prompt.js";
 
 const OFFERED = new Set(["shell", "SLACK_FIND_CHANNELS", "read_file"]);
 
@@ -1137,5 +1137,29 @@ describe("full outputs of results shortened after use", () => {
     const shell0 = resultIn(prepared.messages, "shell-0").content as Array<{ text: string }>;
     expect(shell0).toHaveLength(2);
     expect(shell0[0]!.text).toContain("Earlier result shortened after you read it");
+  });
+
+  it("keeps a digest's first label and its trailer when shortening it after use", () => {
+    const { request, context } = fixture(2);
+    const delivered = { id: "out_digest01", lines: 3_000 };
+    const digest = `${DIGEST_LABEL}\n${"L12: error: synthetic failure\n".repeat(120)}`;
+    context.messages.push(call("shell-0", "shell"), {
+      ...result("shell-0", "shell", digest, { fullOutput: delivered }),
+      content: [
+        { type: "text", text: digest },
+        { type: "text", text: fullOutputTrailer(delivered) },
+      ],
+    } as Message);
+    for (const id of ["shell-1", "shell-2", "shell-3", "shell-4"])
+      context.messages.push(call(id, "shell"), result(id, "shell", shellOutput));
+    const policy = createRuntimeContextPolicy({
+      ...request,
+      contextStrategy: DEFAULT_CONTEXT_STRATEGY,
+    });
+    const prepared = policy.prepareContext(context, { ...model, contextWindow: 100_000 });
+    const shell0 = resultIn(prepared.messages, "shell-0").content as Array<{ text: string }>;
+    expect(shell0[0]!.text.startsWith(`${DIGEST_LABEL}\n`)).toBe(true);
+    expect(shell0[0]!.text).toContain("Earlier result shortened after you read it");
+    expect(shell0.at(-1)).toEqual({ type: "text", text: fullOutputTrailer(delivered) });
   });
 });
