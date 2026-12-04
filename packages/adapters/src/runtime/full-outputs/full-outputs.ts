@@ -1,0 +1,117 @@
+import { randomBytes } from "node:crypto";
+import { sliceWellFormed } from "@rakazo/core";
+
+/** A stored output's id and line count; a read_output answer also names the lines it showed. */
+export interface FullOutputRef {
+  id: string;
+  lines: number;
+  from?: number;
+  to?: number;
+}
+
+export interface FullOutput {
+  id: string;
+  toolName: string;
+  /** The namespaced call id when known; absent for a finished background shell. */
+  toolCallId?: string;
+  text: string;
+  lines: number;
+  /** The text passed the entry limit and stops at the last line break before it. */
+  cut: boolean;
+}
+
+/** Characters kept per output (about 2 MB) and per run (about 16 MB). */
+export const FULL_OUTPUT_MAX_CHARS = 2 * 1024 * 1024;
+export const FULL_OUTPUTS_RUN_MAX_CHARS = 16 * 1024 * 1024;
+
+const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+export function randomFullOutputId(): string {
+  return `out_${Array.from(randomBytes(8), (byte) => ID_ALPHABET[byte % ID_ALPHABET.length]).join("")}`;
+}
+
+/** A text's lines, without the empty one after a final line break. */
+export function outputLines(text: string): string[] {
+  if (!text) return [];
+  const lines = text.split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  return lines;
+}
+
+function cutAtLineBreak(text: string, max: number): { text: string; cut: boolean } {
+  if (text.length <= max) return { text, cut: false };
+  const at = text.lastIndexOf("\n", max);
+  return { text: at > 0 ? text.slice(0, at) : sliceWellFormed(text, max), cut: true };
+}
+
+/**
+ * The full text of results this run's model received cut, for read_output. In memory for one
+ * run: a resumed run starts empty, and the oldest entries go once the run's limit is passed.
+ */
+export class FullOutputs {
+  private readonly entries = new Map<string, FullOutput>();
+  private chars = 0;
+
+  constructor(
+    private readonly limits = { entry: FULL_OUTPUT_MAX_CHARS, run: FULL_OUTPUTS_RUN_MAX_CHARS },
+    private readonly newId: () => string = randomFullOutputId,
+  ) {}
+
+  /**
+   * Keeping a tool's same text again returns its entry, so a repeated call's result, and every
+   * context that names it, stays the same.
+   */
+  keep(input: { toolName: string; toolCallId?: string; text: string }): FullOutputRef {
+    const { text, cut } = cutAtLineBreak(input.text, this.limits.entry);
+    for (const entry of this.entries.values())
+      if (entry.toolName === input.toolName && entry.text === text)
+        return { id: entry.id, lines: entry.lines };
+    for (const [id, entry] of this.entries) {
+      if (this.chars + text.length <= this.limits.run) break;
+      this.entries.delete(id);
+      this.chars -= entry.text.length;
+    }
+    let id = this.newId();
+    while (this.entries.has(id)) id = this.newId();
+    const lines = outputLines(text).length;
+    this.entries.set(id, {
+      id,
+      toolName: input.toolName,
+      ...(input.toolCallId ? { toolCallId: input.toolCallId } : {}),
+      text,
+      lines,
+      cut,
+    });
+    this.chars += text.length;
+    return { id, lines };
+  }
+
+  get(id: string): FullOutput | undefined {
+    return this.entries.get(id);
+  }
+}
+
+/** The full output a tool result's details name, if they name one. */
+export function fullOutputOf(details: unknown): FullOutputRef | undefined {
+  const ref =
+    details && typeof details === "object"
+      ? (details as { fullOutput?: unknown }).fullOutput
+      : undefined;
+  if (!ref || typeof ref !== "object") return undefined;
+  const { id, lines, from, to } = ref as Record<string, unknown>;
+  if (typeof id !== "string" || typeof lines !== "number" || !Number.isInteger(lines))
+    return undefined;
+  return typeof from === "number" && typeof to === "number"
+    ? { id, lines, from, to }
+    : { id, lines };
+}
+
+/** A result's details with its full output added; details that are not an object are wrapped. */
+export function withFullOutputDetails(
+  details: unknown,
+  fullOutput: FullOutputRef,
+): Record<string, unknown> {
+  return details && typeof details === "object" && !Array.isArray(details)
+    ? { ...(details as Record<string, unknown>), fullOutput }
+    : { ...(details === undefined ? {} : { result: details }), fullOutput };
+}
