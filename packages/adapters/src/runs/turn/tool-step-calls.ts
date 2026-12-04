@@ -8,7 +8,7 @@ import { redactToolArgsForReview } from "../../approvals/auto-review.js";
 import { sanitizeConnectorError } from "../../integrations/connector-safety.js";
 import { PICTURE_READING_TOOLS } from "../../media/tool-result-image.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
-import { sanitizeSensitiveText } from "../../runtime/pi/pi-runtime-errors.js";
+import { cleanToolText, SECRET_TOOL } from "../../runtime/full-outputs/full-output-text.js";
 import {
   mapTurnTranscript,
   turnTranscriptResults,
@@ -32,28 +32,17 @@ const ARGUMENT_DEPTH_MAX = 8;
 /** Stands in for an image a call returned; replay says what the bot wrote after seeing it. */
 export const IMAGE_NOT_KEPT = "[image not kept]";
 
-/**
- * Text bounded to `max` characters, keeping its start and end (where a command's output usually
- * ends with what matters) and saying how much was left out, so it never reads as unfinished.
- * Secrets are redacted in each kept part, with a margin so one cut at the edge is still caught.
- */
-/** A JSON field whose name says it holds a credential, with its string value. */
-const CREDENTIAL_FIELD =
-  /("[\w-]*(?:api[_-]?key|token|password|passwd|secret|authorization|credential)[\w-]*"\s*:\s*)"(?:[^"\\]|\\.)*"/gi;
-
-function cleanToolText(text: string, secrets: string[]): string {
-  return sanitizeSensitiveText(redactSecrets(text, secrets)).replace(
-    CREDENTIAL_FIELD,
-    '$1"[redacted]"',
-  );
-}
-
 const notKept = (chars: number) => `\n… [${chars} characters not kept] …\n`;
 
 /** The largest a saved result gets: its kept text and the note of what was left out. */
 export const TOOL_CALL_SAVED_TEXT_MAX_CHARS =
   TOOL_CALL_TEXT_MAX_CHARS + notKept(Number.MAX_SAFE_INTEGER).length;
 
+/**
+ * Text bounded to `max` characters, keeping its start and end (where a command's output usually
+ * ends with what matters) and saying how much was left out, so it never reads as unfinished.
+ * Secrets are redacted in each kept part, with a margin so one cut at the edge is still caught.
+ */
 export function bounded(text: string, max: number, secrets: string[] = []): string {
   const clean = (part: string) => cleanToolText(part, secrets);
   if (text.length <= max) return clean(text);
@@ -90,9 +79,6 @@ export function keptToolArguments(args: unknown, secrets: string[]): ToolStepCal
     keptArgument(redactToolArgsForReview(args as Record<string, unknown>, secrets), 0, secrets),
   );
 }
-
-/** Tools whose results carry secret values or their names are not kept. */
-const SECRET_TOOL = /secret/i;
 
 /** What the model read back from a call (or its error), redacted and bounded to `max`. */
 export function keptToolResult(
