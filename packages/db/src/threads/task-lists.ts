@@ -56,6 +56,8 @@ export async function saveTaskList(
   },
 ): Promise<void> {
   const state = taskListState(input.steps);
+  // Two saves for one bot and chat would otherwise both find no open list and both create one.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`task-list:${input.botId}:${input.threadId}`}, 0))`;
   const open = await tx.taskList.findFirst({
     where: { botId: input.botId, threadId: input.threadId, state: "open" },
     select: { id: true },

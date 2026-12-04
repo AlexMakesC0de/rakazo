@@ -114,6 +114,44 @@ describePostgres("run roots and task lists (PostgreSQL)", () => {
     expect(await system.taskList.count({ where: { botId, threadId } })).toBe(1);
   });
 
+  it("keeps one open list when two saves start one at the same time", async () => {
+    await system.taskList.deleteMany({ where: { botId, threadId } });
+    const save = (tx: Prisma.TransactionClient, content: string) =>
+      saveTaskList(tx, {
+        spaceId,
+        botId,
+        threadId,
+        rootMessageId: "root_e",
+        steps: [{ content, status: "pending" }],
+      });
+    let second: Promise<void> | undefined;
+    try {
+      await system.$transaction(
+        async (tx) => {
+          await save(tx, "first");
+          // The second save starts before the first commits and waits on it.
+          second = system.$transaction((other) => save(other, "second"));
+          await expect
+            .poll(async () => {
+              const [row] = await system.$queryRaw<{ waiting: bigint }[]>`
+                SELECT count(*) AS waiting FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                  AND (query LIKE '%pg_advisory_xact_lock%' OR query LIKE '%task_lists%')`;
+              return Number(row?.waiting ?? 0);
+            })
+            .toBeGreaterThan(0);
+        },
+        { timeout: 15_000 },
+      );
+      await expect(second).resolves.toBeUndefined();
+    } finally {
+      await second;
+    }
+    const open = await loadOpenTaskList(system, botId, threadId);
+    expect(open?.steps).toEqual([{ content: "second", status: "pending" }]);
+    expect(await system.taskList.count({ where: { botId, threadId, state: "open" } })).toBe(1);
+  });
+
   it("closes the list when it is done or cleared", async () => {
     await system.$transaction((tx) =>
       saveTaskList(tx, { spaceId, botId, threadId, rootMessageId: "root_b", steps: [] }),
