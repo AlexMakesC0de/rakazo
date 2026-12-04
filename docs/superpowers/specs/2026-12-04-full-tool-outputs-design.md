@@ -35,7 +35,7 @@ A paused and resumed run starts with an empty store. Stored outputs across turns
 
 ### The store
 
-Each run's tool host holds a `FullOutputs` store, in its own module next to the Pi tools (`pi-runtime-tools.ts` is near its 1,000-line limit). The Pi and ACP runtimes share it, because ACP calls the same tool `execute`. It is keyed by a short id (`out_` plus 8 random characters), and each entry records:
+Each run's tool host holds a `FullOutputs` store, in its own module next to the Pi tools (`pi-runtime-tools.ts` is near its 1,000-line limit). The Pi and ACP runtimes share it, because ACP calls the same tool `execute`. It is keyed by a short id (`out_` plus 8 base36 characters of a sha256 of the tool name and the stored text, so the same text kept again, even after it was dropped, gets the same id and already-sent context stays byte-identical; a different text whose id is taken in the run gets more characters of its hash), and each entry records:
 - the tool name;
 - the namespaced tool call id, which part 2 uses to pick a reducer, and which `agentNamespace` keeps unique across helpers;
 - the text, in its line-oriented rendering;

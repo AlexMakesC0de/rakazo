@@ -3,7 +3,7 @@ import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { DEFAULT_CONTEXT_STRATEGY } from "@rakazo/adapter-kit";
 import { getLogger } from "@rakazo/logging";
 import { describe, expect, it, vi } from "vitest";
-import { FullOutputs } from "../full-outputs/full-outputs.js";
+import { FullOutputs, fullOutputDigest } from "../full-outputs/full-outputs.js";
 import { toHistory } from "../pi/pi-runtime-history.js";
 import { clipToolResultContent } from "../pi/pi-runtime-limits.js";
 import { ContextBudgetError, ContextCacheTracker } from "./context-selection.js";
@@ -1052,8 +1052,8 @@ describe("full outputs of results shortened after use", () => {
     const { request, context } = fixture(2);
     for (const id of ["shell-1", "shell-2", "shell-3", "shell-4"])
       context.messages.push(call(id, "shell"), result(id, "shell", `${id} ${shellOutput}`));
-    let n = 0;
-    const store = new FullOutputs(undefined, () => `out_test${String(++n).padStart(4, "0")}`);
+    const store = new FullOutputs();
+    const id = `out_${fullOutputDigest("shell", `shell-1 ${shellOutput}`).slice(0, 8)}`;
     const policy = createRuntimeContextPolicy(
       { ...request, contextStrategy: DEFAULT_CONTEXT_STRATEGY },
       undefined,
@@ -1065,14 +1065,14 @@ describe("full outputs of results shortened after use", () => {
       const shortened = resultIn(prepared.messages, "shell-1");
       expect(shortened.content.at(-1)).toEqual({
         type: "text",
-        text: fullOutputTrailer({ id: "out_test0001", lines: 3_000 }),
+        text: fullOutputTrailer({ id, lines: 3_000 }),
       });
-      expect(shortened.details).toEqual({ fullOutput: { id: "out_test0001", lines: 3_000 } });
+      expect(shortened.details).toEqual({ fullOutput: { id, lines: 3_000 } });
       sent.push(JSON.stringify(shortened.content));
     }
     // Same text, same id, same trailer: the cached prefix holds across calls.
     expect(new Set(sent).size).toBe(1);
-    expect(store.get("out_test0001")?.text).toBe(`shell-1 ${shellOutput}`);
+    expect(store.get(id)?.text).toBe(`shell-1 ${shellOutput}`);
   });
 
   it("adds no trailer to a result that was clipped when delivered and keeps nothing", () => {

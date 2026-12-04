@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { sliceWellFormed } from "@rakazo/core";
 import { READ_OUTPUT } from "./read-output.tool-definition.js";
 
@@ -45,10 +45,13 @@ function wrapLongLines(text: string): string {
   });
 }
 
-const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
+/** Digest characters in an id; a different text whose id is taken gets more of its digest. */
+const ID_CHARS = 8;
 
-export function randomFullOutputId(): string {
-  return `out_${Array.from(randomBytes(8), (byte) => ID_ALPHABET[byte % ID_ALPHABET.length]).join("")}`;
+/** A tool's text as the base36 digits of its sha256, from which its id is cut. */
+export function fullOutputDigest(toolName: string, text: string): string {
+  const hex = createHash("sha256").update(`${toolName}\0${text}`).digest("hex");
+  return BigInt(`0x${hex}`).toString(36).padStart(50, "0");
 }
 
 /** A text's lines, without the empty one after a final line break. */
@@ -75,25 +78,30 @@ export class FullOutputs {
 
   constructor(
     private readonly limits = { entry: FULL_OUTPUT_MAX_CHARS, run: FULL_OUTPUTS_RUN_MAX_CHARS },
-    private readonly newId: () => string = randomFullOutputId,
+    private readonly digest = fullOutputDigest,
   ) {}
 
   /**
-   * Keeping a tool's same text again returns its entry, so a repeated call's result, and every
-   * context that names it, stays the same.
+   * An id comes from the tool and text, so keeping the same text again, even after it was dropped,
+   * names it the same, and every context that names it stays the same.
    */
   keep(input: { toolName: string; toolCallId?: string; text: string }): FullOutputRef {
     const { text, cut } = cutAtLineBreak(wrapLongLines(input.text), this.limits.entry);
-    for (const entry of this.entries.values())
+    const digest = this.digest(input.toolName, text);
+    let id = "";
+    for (let chars = ID_CHARS; ; chars++) {
+      if (chars > digest.length) throw new Error("Two full outputs have the same digest.");
+      id = `out_${digest.slice(0, chars)}`;
+      const entry = this.entries.get(id);
+      if (!entry) break;
       if (entry.toolName === input.toolName && entry.text === text)
-        return { id: entry.id, lines: entry.lines };
-    for (const [id, entry] of this.entries) {
+        return { id, lines: entry.lines };
+    }
+    for (const [dropped, entry] of this.entries) {
       if (this.chars + text.length <= this.limits.run) break;
-      this.entries.delete(id);
+      this.entries.delete(dropped);
       this.chars -= entry.text.length;
     }
-    let id = this.newId();
-    while (this.entries.has(id)) id = this.newId();
     const lines = outputLines(text).length;
     this.entries.set(id, {
       id,

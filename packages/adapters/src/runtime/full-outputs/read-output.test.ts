@@ -12,7 +12,7 @@ import { FullOutputs } from "./full-outputs.js";
 import { readOutput, readOutputResult } from "./read-output.js";
 
 function storeWith(text: string) {
-  const store = new FullOutputs(undefined, () => "out_test0001");
+  const store = new FullOutputs(undefined, () => "test0001".padEnd(50, "0"));
   store.keep({ toolName: "shell", text });
   return store;
 }
@@ -121,7 +121,7 @@ describe("readOutput", () => {
   });
 
   it("says where an output cut for size stops", () => {
-    const store = new FullOutputs({ entry: 8, run: 100 }, () => "out_test0001");
+    const store = new FullOutputs({ entry: 8, run: 100 }, () => "test0001".padEnd(50, "0"));
     store.keep({ toolName: "shell", text: "one\ntwo\nthree\n" });
     expect(readOutput(store, { id: "out_test0001" }).text).toBe(
       `${readOutputLinesHeader(1, 2, 2, true)}\n1:one\n2:two`,

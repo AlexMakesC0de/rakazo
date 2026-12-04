@@ -416,7 +416,7 @@ describe("deliverFinishedShells", () => {
   });
 
   it("names the full stream after a long finished stream, cleaned of secrets", async () => {
-    const store = new FullOutputs(undefined, () => "out_test0001");
+    const store = new FullOutputs(undefined, () => "test0001".padEnd(50, "0"));
     const followUps: string[] = [];
     await deliverFinishedShells(
       (text) => followUps.push(text),
@@ -434,7 +434,7 @@ describe("deliverFinishedShells", () => {
   });
 
   it("still delivers a long finished stream when keeping it fails", async () => {
-    const store = new FullOutputs(undefined, () => "out_test0001");
+    const store = new FullOutputs(undefined, () => "test0001".padEnd(50, "0"));
     store.keep = () => {
       throw new Error("store failed");
     };

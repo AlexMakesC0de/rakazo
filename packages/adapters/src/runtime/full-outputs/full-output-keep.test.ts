@@ -12,23 +12,19 @@ import { keepCutResult, keepShortenedText, withFullOutput } from "./full-output-
 import { renderToolResult } from "./full-output-text.js";
 import { FullOutputs } from "./full-outputs.js";
 
-const counter = () => {
-  let n = 0;
-  return () => `out_test${String(++n).padStart(4, "0")}`;
-};
 const longLog = Array.from({ length: 1_000 }, (_, n) => `step ${n + 1} done`).join("\n");
 
 describe("keepCutResult", () => {
   it("keeps a result the model receives cut, rendered and cleaned", () => {
-    const store = new FullOutputs(undefined, counter());
+    const store = new FullOutputs();
     const result = { stdout: `${longLog}\nusing fake-run-secret-0000`, stderr: "", code: 1 };
     const ref = keepCutResult(
       store,
       { toolName: "shell", toolCallId: "exec-1", secrets: ["fake-run-secret-0000"] },
       result,
     );
-    expect(ref).toEqual({ id: "out_test0001", lines: 1_004 });
-    expect(store.get("out_test0001")).toMatchObject({
+    expect(ref?.lines).toBe(1_004);
+    expect(store.get(ref!.id)).toMatchObject({
       toolCallId: "exec-1",
       text: renderToolResult({ ...result, stdout: `${longLog}\nusing [redacted]` }),
     });
@@ -45,7 +41,7 @@ describe("keepCutResult", () => {
   });
 
   it("keeps an agent result whose text parts together pass the limit", () => {
-    const store = new FullOutputs(undefined, counter());
+    const store = new FullOutputs();
     const half = "line\n".repeat(TOOL_RESULT_TEXT_LIMIT / 10 + 1);
     const ref = keepCutResult(
       store,
@@ -91,7 +87,7 @@ describe("keepCutResult", () => {
 
 describe("keepShortenedText", () => {
   it("keeps context text under the id its delivered result would have had", () => {
-    const store = new FullOutputs(undefined, counter());
+    const store = new FullOutputs();
     const result = { stdout: longLog, stderr: "", code: 0 };
     const delivered = keepCutResult(store, { toolName: "shell" }, result);
     expect(keepShortenedText(store, { toolName: "shell" }, JSON.stringify(result))).toEqual(
@@ -102,7 +98,7 @@ describe("keepShortenedText", () => {
 
 describe("keepShortenedText of text that was already cut", () => {
   const keepsNothing = (text: string, parts?: readonly string[]) => {
-    const store = new FullOutputs(undefined, counter());
+    const store = new FullOutputs();
     const keep = vi.spyOn(store, "keep");
     expect(keepShortenedText(store, { toolName: "shell" }, text, parts)).toBeUndefined();
     expect(keep).not.toHaveBeenCalled();
@@ -157,11 +153,8 @@ describe("keepShortenedText of text that was already cut", () => {
   });
 
   it("still keeps whole text that merely ends with an ellipsis", () => {
-    const store = new FullOutputs(undefined, counter());
-    expect(keepShortenedText(store, { toolName: "shell" }, `${longLog}…`)).toEqual({
-      id: "out_test0001",
-      lines: 1_000,
-    });
+    const store = new FullOutputs();
+    expect(keepShortenedText(store, { toolName: "shell" }, `${longLog}…`)?.lines).toBe(1_000);
   });
 });
 
