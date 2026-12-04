@@ -9,6 +9,8 @@ export const JSON_DIGEST_MAX_DEPTH = 6;
 export const JSON_DIGEST_STRING_CHARS = 300;
 /** Array items tried at each depth, most first; the first count whose JSON fits is shown. */
 const ITEM_COUNTS = [200, 100, 50, 20, 10, 5, 3, 1];
+/** Going a level deeper never costs a list more than this many shown items. */
+const MIN_ITEMS_DEEPER = 5;
 
 /** `value` with strings cut, arrays cut to `items`, and containers at `depth` or below elided. */
 function reduced(value: unknown, level: number, depth: number, items: number): unknown {
@@ -30,7 +32,7 @@ function reduced(value: unknown, level: number, depth: number, items: number): u
 
 /**
  * The value as JSON within `budget` characters: every shown level keeps all its keys, at the
- * deepest level that fits, with as many array items as fit there. Null when even the top level
+ * deepest level that still fits a few items per list, with as many items as fit there. Null when even the top level
  * does not fit, or when the digest is not at most half the rendered text.
  */
 export function jsonDigest(value: unknown, renderedChars: number, budget: number): string | null {
@@ -39,6 +41,7 @@ export function jsonDigest(value: unknown, renderedChars: number, budget: number
   for (let depth = 1; depth <= JSON_DIGEST_MAX_DEPTH; depth++) {
     let fitted: string | undefined;
     for (const items of ITEM_COUNTS) {
+      if (depth > 1 && items < MIN_ITEMS_DEEPER) break;
       const text = JSON.stringify(reduced(value, 0, depth, items));
       if (text.length <= budget) {
         fitted = text;

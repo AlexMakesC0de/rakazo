@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { renderToolResult } from "../full-output-text.js";
 import { jsonDigest } from "./json-digest.js";
 
+const MIN_SHOWN = 5;
+
 describe("jsonDigest", () => {
   it("shows a long connector list's keys, its first items and how many more there are", () => {
     const value = {
@@ -20,6 +22,14 @@ describe("jsonDigest", () => {
     expect(shown.items[0].from).toEqual({ name: "Example Sender", email: "sender@example.com" });
     expect(shown.items[0].body).toBe(`${"x".repeat(300)}... (500 more characters)`);
     expect(shown.items.at(-1)).toMatch(/^\.\.\. \d+ more items$/);
+  });
+
+  it("keeps a few items per list rather than going deeper with one", () => {
+    const value = {
+      events: Array.from({ length: 40 }, (_, n) => ({ id: n, detail: { note: "x".repeat(250) } })),
+    };
+    const shown = JSON.parse(jsonDigest(value, renderToolResult(value).length, 1_200)!);
+    expect(shown.events.length).toBeGreaterThan(MIN_SHOWN);
   });
 
   it("stands in for nesting below six levels", () => {
