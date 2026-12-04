@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({
   appendEventInTransaction: vi.fn(async (_tx: unknown, _input: unknown) => ({ seq: 7 })),
   saveTaskList: vi.fn(async (_tx: unknown, _input: unknown) => {}),
+  loadOpenTaskList: vi.fn(async () => null),
 }));
 vi.mock("@rakazo/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@rakazo/db")>()),

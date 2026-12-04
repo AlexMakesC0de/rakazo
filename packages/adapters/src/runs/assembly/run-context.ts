@@ -165,6 +165,8 @@ export interface ReplyState {
   transcript?: string;
   /** The run's newest task list (see update_plan), redacted; saved with the final reply. */
   plan?: PlanStep[];
+  /** The open list this run picked up from the bot's earlier turns in this chat, shown once in its prompt. */
+  carriedPlan?: PlanStep[];
 }
 
 export interface ApprovalState {

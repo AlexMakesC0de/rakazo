@@ -3,6 +3,7 @@ import type { ToolStepOutcome } from "@rakazo/core";
 import {
   appendTextSegment,
   appendToolCallSegment,
+  BACKGROUND_HELPER_TRIGGER,
   createStreamingRedactor,
   endsSentence,
   isBackgroundRunTrigger,
@@ -13,7 +14,7 @@ import {
   withToolStepOutcomes,
 } from "@rakazo/core";
 import type { Run } from "@rakazo/db";
-import { storedMessageBlocks } from "@rakazo/db";
+import { carryTaskList, loadOpenTaskList, storedMessageBlocks } from "@rakazo/db";
 import { USER_COMPUTER_SCREEN_TOOLS } from "../../computers/host/user-computer-tools.js";
 import { IMAGE_RETURNING_COMPUTER_TOOLS } from "../../models/model-vision.js";
 import type { ReplyState, RunContext } from "../assembly/run-context.js";
@@ -91,6 +92,20 @@ export async function createReplyState(
     reply.midTurnUserTexts.push(text);
     reply.publishedMidTurnUserMessage = true;
     reply.midTurnProgressCount += 1;
+  }
+  // A background helper works in a thread of its own and keeps no list there.
+  if (
+    run.rootMessageId &&
+    run.trigger !== BACKGROUND_HELPER_TRIGGER &&
+    !isBackgroundRunTrigger(run.trigger)
+  ) {
+    const carried = await loadOpenTaskList(deps.prisma, run.botId, run.threadId);
+    if (carried) {
+      reply.plan = carried.steps;
+      reply.carriedPlan = carried.steps;
+      if (carried.rootMessageId !== run.rootMessageId)
+        await carryTaskList(deps.prisma, carried.id, run.rootMessageId);
+    }
   }
   return reply;
 }
