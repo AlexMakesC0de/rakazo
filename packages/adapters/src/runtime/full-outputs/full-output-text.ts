@@ -22,6 +22,24 @@ export const notKeptNote = (chars: number) => `\n… [${chars} characters not ke
 /** Finds a notKeptNote, also inside JSON, where its line breaks are escaped. */
 export const NOT_KEPT_NOTE = /… \[\d+ characters not kept\] …/;
 
+/** Terminal escape sequences: colors and cursor moves (CSI), titles (OSC), and two-byte codes. */
+const TERMINAL_ESCAPE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: removing them is the point
+  /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b\n]*(?:\u0007|\u001b\\)|\u001b[@-Z\\-_]/g;
+const CRLF = /\r\n/g;
+/** A line up to its last carriage return followed by more text: a progress bar's redraws. */
+const REDRAWN = /^[^\n]*\r(?=[^\n])/gm;
+
+/** Text as a terminal would show it: escape codes gone, CRLF as LF, only a line's last redraw. */
+export function cleanTerminalText(text: string): string {
+  if (!text.includes("\u001b") && !text.includes("\r")) return text;
+  return text
+    .replace(TERMINAL_ESCAPE, "")
+    .replace(CRLF, "\n")
+    .replace(REDRAWN, "")
+    .replaceAll("\r", "");
+}
+
 type ContentPart = { type?: unknown; text?: unknown };
 
 /** A runtime-neutral result with content parts (see AgentToolExecutionResult). */
@@ -41,7 +59,7 @@ export function agentResultTexts(result: { content: ContentPart[] }): string[] {
 }
 
 /** A shell command's result: its two streams and its exit code, null while it still runs. */
-function isShellResult(
+export function isShellResult(
   value: unknown,
 ): value is Record<string, unknown> & { stdout: string; stderr: string; code: number | null } {
   if (!value || typeof value !== "object") return false;
@@ -63,8 +81,7 @@ function readableJson(value: unknown): string {
   );
 }
 
-/** A tool result as lines: shell streams and exit code, text parts, or readable JSON. */
-export function renderToolResult(result: unknown): string {
+function renderLines(result: unknown): string {
   if (isAgentToolResult(result)) return agentResultTexts(result).join("\n\n");
   if (typeof result === "string") return result;
   if (isShellResult(result)) {
@@ -79,6 +96,11 @@ export function renderToolResult(result: unknown): string {
     ].join("\n");
   }
   return readableJson(result);
+}
+
+/** A tool result as lines: shell streams and exit code, text parts, or readable JSON, cleaned. */
+export function renderToolResult(result: unknown): string {
+  return cleanTerminalText(renderLines(result));
 }
 
 /** Text from the model's context, rendered as its result would be when the text is JSON. */
