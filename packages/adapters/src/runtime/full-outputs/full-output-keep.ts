@@ -45,8 +45,7 @@ export interface KeptCall {
 
 /**
  * Keeps a text under the call's tool, cleaned of secrets first. A run without a store does not
- * offer read_output, so nothing is kept and no trailer names a tool it cannot call. Keeping is
- * best effort: a failure keeps nothing, so the result goes out as it would without a full output.
+ * offer read_output, so nothing is kept and no trailer names a tool it cannot call.
  */
 function keep(
   store: FullOutputs | undefined,
@@ -54,17 +53,13 @@ function keep(
   text: () => string,
 ): FullOutputRef | undefined {
   if (!store || SECRET_TOOL.test(call.toolName) || NEVER_KEPT.has(call.toolName)) return undefined;
-  try {
-    const clean = cleanToolText(text(), call.secrets ?? []);
-    if (!clean.trim()) return undefined;
-    return store.keep({
-      toolName: call.toolName,
-      ...(call.toolCallId ? { toolCallId: call.toolCallId } : {}),
-      text: clean,
-    });
-  } catch {
-    return undefined;
-  }
+  const clean = cleanToolText(text(), call.secrets ?? []);
+  if (!clean.trim()) return undefined;
+  return store.keep({
+    toolName: call.toolName,
+    ...(call.toolCallId ? { toolCallId: call.toolCallId } : {}),
+    text: clean,
+  });
 }
 
 /** The length of the text the model is sent for a result before it is clipped. */

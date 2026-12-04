@@ -75,13 +75,14 @@ describe("keepCutResult", () => {
       expect(keepCutResult(store, { toolName }, cut), toolName).toBeUndefined();
   });
 
-  it("answers nothing rather than failing the call when keeping fails", () => {
-    const store = new FullOutputs(undefined, () => {
-      throw new Error("no ids left");
+  it("lets a failure to keep reach the caller", () => {
+    const store = new FullOutputs();
+    vi.spyOn(store, "keep").mockImplementation(() => {
+      throw new Error("store failed");
     });
-    expect(
+    expect(() =>
       keepCutResult(store, { toolName: "shell" }, { stdout: longLog, stderr: "", code: 0 }),
-    ).toBeUndefined();
+    ).toThrow("store failed");
   });
 });
 

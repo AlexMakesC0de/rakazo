@@ -87,16 +87,11 @@ export function formatFinishedShellCommand(
 }
 
 // Build and install failures print last, so keep the tail as well as the head. A cut stream is
-// kept whole and named after the cut text; keeping is best effort and never stops delivery.
+// kept whole and named after the cut text.
 function keepHeadAndTail(text: string, keep?: KeepShellStream): string {
   if (text.length <= TOOL_RESULT_TEXT_LIMIT) return text;
   const shortened = shortenPlainText(text, TOOL_RESULT_TEXT_LIMIT);
-  let fullOutput: FullOutputRef | undefined;
-  try {
-    fullOutput = keep?.(text);
-  } catch {
-    fullOutput = undefined;
-  }
+  const fullOutput = keep?.(text);
   return fullOutput ? `${shortened}\n${fullOutputTrailer(fullOutput)}` : shortened;
 }
 

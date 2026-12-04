@@ -433,22 +433,22 @@ describe("deliverFinishedShells", () => {
     expect(kept).not.toContain("sk-shell-secret");
   });
 
-  it("still delivers a long finished stream when keeping it fails", async () => {
-    const store = new FullOutputs(undefined, () => "test0001".padEnd(50, "0"));
+  it("lets a failure to keep a long finished stream reach the caller", async () => {
+    const store = new FullOutputs();
     store.keep = () => {
       throw new Error("store failed");
     };
     const followUps: string[] = [];
-    await deliverFinishedShells(
-      (text) => followUps.push(text),
-      [Promise.resolve({ stdout: LONG_OUTPUT, stderr: "", code: 1 })],
-      { toolResults: [] },
-      undefined,
-      shellStreamKeeper(store),
-    );
-    expect(followUps).toHaveLength(1);
-    expect(followUps[0]).toContain("ERROR: build failed\n");
-    expect(followUps[0]).not.toContain("[Full output:");
+    await expect(
+      deliverFinishedShells(
+        (text) => followUps.push(text),
+        [Promise.resolve({ stdout: LONG_OUTPUT, stderr: "", code: 1 })],
+        { toolResults: [] },
+        undefined,
+        shellStreamKeeper(store),
+      ),
+    ).rejects.toThrow("store failed");
+    expect(followUps).toHaveLength(0);
   });
 
   it("does not wait on the turn that first received the live output", async () => {
