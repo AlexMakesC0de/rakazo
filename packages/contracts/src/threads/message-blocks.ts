@@ -123,12 +123,29 @@ export type RoutineUpdateApproval = z.infer<typeof RoutineUpdateApproval>;
 /** A task list a bot keeps while it works through several steps (see update_plan). */
 export const PLAN_MAX_STEPS = 12;
 export const PLAN_STEP_MAX_LENGTH = 200;
-export const PlanStepStatus = z.enum(["pending", "in_progress", "completed"]);
+export const PLAN_BLOCKED_REASON_MAX_LENGTH = 120;
+export const PlanStepStatus = z.enum(["pending", "in_progress", "completed", "blocked"]);
 export type PlanStepStatus = z.infer<typeof PlanStepStatus>;
-export const PlanStepSchema = z.object({
-  content: z.string().max(PLAN_STEP_MAX_LENGTH),
-  status: PlanStepStatus,
-});
+/** Who a blocked step waits on: the user, or another bot in the same space. */
+export const PlanWaitingOn = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("user") }),
+  z.object({ kind: z.literal("bot"), botId: z.string().min(1) }),
+]);
+export type PlanWaitingOn = z.infer<typeof PlanWaitingOn>;
+export const PlanStepSchema = z
+  .object({
+    content: z.string().max(PLAN_STEP_MAX_LENGTH),
+    status: PlanStepStatus,
+    waitingOn: PlanWaitingOn.optional(),
+    reason: z.string().min(1).max(PLAN_BLOCKED_REASON_MAX_LENGTH).optional(),
+  })
+  .refine(
+    (step) =>
+      step.status === "blocked"
+        ? step.waitingOn !== undefined && step.reason !== undefined
+        : step.waitingOn === undefined && step.reason === undefined,
+    { message: "A blocked step needs waitingOn and reason; other steps carry neither" },
+  );
 export type PlanStep = z.infer<typeof PlanStepSchema>;
 
 /** An approval card another bot is paused on, shown in the chat of the bot that asked it. */
