@@ -3,6 +3,7 @@ import type { Prisma, PrismaClient } from "../database/client.js";
 import { createDb } from "../database/client.js";
 import { asSystem, runAsSystem } from "../database/row-security.js";
 import { provisionMessagingIdentity } from "../messaging/messaging.js";
+import { loadOpenTaskList, saveTaskList } from "./task-lists.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describePostgres =
@@ -85,5 +86,53 @@ describePostgres("run roots and task lists (PostgreSQL)", () => {
     const result = await createRun({ trigger: "helper_result", delegatedFromRunId: helper.id });
     expect(helper.rootMessageId).toBeNull();
     expect(result.rootMessageId).toBe("root_2");
+  });
+
+  it("keeps one open list per bot and chat, replaced on each save", async () => {
+    await system.$transaction((tx) =>
+      saveTaskList(tx, {
+        spaceId,
+        botId,
+        threadId,
+        rootMessageId: "root_a",
+        steps: [{ content: "a", status: "pending" }],
+      }),
+    );
+    await system.$transaction((tx) =>
+      saveTaskList(tx, {
+        spaceId,
+        botId,
+        threadId,
+        rootMessageId: "root_b",
+        steps: [{ content: "b", status: "in_progress" }],
+      }),
+    );
+    const open = await loadOpenTaskList(system, botId, threadId);
+    expect(open?.steps).toEqual([{ content: "b", status: "in_progress" }]);
+    expect(open?.rootMessageId).toBe("root_b");
+    expect(await system.taskList.count({ where: { botId, threadId } })).toBe(1);
+  });
+
+  it("closes the list when it is done or cleared", async () => {
+    await system.$transaction((tx) =>
+      saveTaskList(tx, { spaceId, botId, threadId, rootMessageId: "root_b", steps: [] }),
+    );
+    expect(await loadOpenTaskList(system, botId, threadId)).toBeNull();
+  });
+
+  it("stores the steps sealed", async () => {
+    await system.$transaction((tx) =>
+      saveTaskList(tx, {
+        spaceId,
+        botId,
+        threadId,
+        rootMessageId: "root_c",
+        steps: [{ content: "secret plan", status: "pending" }],
+      }),
+    );
+    const raw = await system.$queryRaw<
+      Array<{ steps: unknown }>
+    >`SELECT steps FROM task_lists WHERE "botId" = ${botId} AND state = 'open'`;
+    expect(JSON.stringify(raw[0]?.steps)).not.toContain("secret plan");
   });
 });
