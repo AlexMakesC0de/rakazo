@@ -106,3 +106,5 @@ export const digestErrorLine = (line: number, text: string) => `L${line}: ${text
 export const digestErrorsLeftOut = (errors: number) =>
   `(${formatCount(errors)} more ${errors === 1 ? "error" : "errors"} left out)`;
 export const digestLocations = (locations: number) => `Locations (${formatCount(locations)}):`;
+export const digestLocationsLeftOut = (locations: number) =>
+  `(${formatCount(locations)} more ${locations === 1 ? "location" : "locations"} left out)`;

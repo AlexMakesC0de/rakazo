@@ -4,6 +4,7 @@ import {
   digestErrorLine,
   digestErrors,
   digestLocations,
+  digestLocationsLeftOut,
 } from "../../context/runtime-context.prompt.js";
 import { LOG_DIGEST_MAX_CHARS, logDigest } from "./log-digest.js";
 
@@ -72,6 +73,28 @@ describe("logDigest", () => {
       digestErrorLine(1, "error: cannot find value `value_0` in this scope"),
     );
     expect(digest).toMatch(/^\(\d+ more errors left out\)$/m);
+  });
+
+  it("shows the first error and truthful counts when the summary and locations are long", () => {
+    const location = (n: number) =>
+      `/home/runner/work/app/${"nested/".repeat(20)}file_${n}.ts:${n}:1`;
+    const log = [
+      "error: the first build step broke",
+      "error: the second build step broke",
+      "error: the third build step broke",
+      ...Array.from({ length: 25 }, (_, n) => `    at ${location(n + 1)}`),
+      ...Array.from({ length: 10 }, (_, n) => `Tests ${n + 1}: ${"case passed, ".repeat(10)}`),
+    ].join("\n");
+    const digest = logDigest(log, 1)!;
+    expect(digest.length).toBeLessThanOrEqual(LOG_DIGEST_MAX_CHARS);
+    expect(digest).toContain(
+      `${digestErrors(3)}\n${digestErrorLine(1, "error: the first build step broke")}`,
+    );
+    const errorsLeftOut = Number(digest.match(/^\((\d+) more errors? left out\)$/m)?.[1] ?? 0);
+    expect(digest.match(/^L\d+: /gm)!.length + errorsLeftOut).toBe(3);
+    expect(digest).toContain(digestLocations(25));
+    const locationsShown = digest.split("\n").filter((line) => line.startsWith("/home/")).length;
+    expect(digest).toContain(digestLocationsLeftOut(25 - locationsShown));
   });
 
   it("keeps consecutive error lines that differ only in their numbers", () => {
