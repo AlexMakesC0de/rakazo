@@ -526,7 +526,11 @@ import {
 import { toolCompletionAuditPayload } from "../../../runs/turn/tool-completion-audit.js";
 import { serializeTurnCheckpoint } from "../../../runs/turn/turn-checkpoint.js";
 import { CATALOG_EXECUTE, lazyCatalogTools } from "../../../tools/lazy-tool-catalog.js";
-import { FULL_OUTPUT_GONE, fullOutputTrailer } from "../../context/runtime-context.prompt.js";
+import {
+  DIGEST_LABEL,
+  FULL_OUTPUT_GONE,
+  fullOutputTrailer,
+} from "../../context/runtime-context.prompt.js";
 import { FULL_OUTPUT_LINE_MAX_CHARS } from "../../full-outputs/full-outputs.js";
 import { readOutputTool } from "../../full-outputs/read-output.tool-definition.js";
 import { MISSING_TOOL_FINAL_RESPONSE_ERROR, PiAgentRuntime } from "../pi-runtime.js";
@@ -2676,6 +2680,11 @@ describe("Pi connector tool dispatch", () => {
     expect(() => new PiAgentRuntime()).toThrow(/MAX_TOOL_CALLS_PER_TURN/);
   });
 
+  it("refuses to construct the runtime when OUTPUT_DIGESTS is neither on nor off", () => {
+    vi.stubEnv("OUTPUT_DIGESTS", "maybe");
+    expect(() => new PiAgentRuntime()).toThrow(/OUTPUT_DIGESTS/);
+  });
+
   it("lets a parallel tool batch finish before the optional fuse aborts", async () => {
     process.env.MAX_TOOL_CALLS_PER_TURN = "2";
     fakeAgentState.mode = "parent-parallel";
@@ -2853,6 +2862,8 @@ describe("Pi connector tool dispatch", () => {
   });
 
   it("clips structured tool results to one aggregate text budget", async () => {
+    // Pins part 1's delivered text; this synthetic output would otherwise get a digest.
+    vi.stubEnv("OUTPUT_DIGESTS", "off");
     const first = "a".repeat(TOOL_RESULT_TEXT_LIMIT - 5);
     const image = {
       type: "image" as const,
@@ -2914,6 +2925,8 @@ describe("Pi connector tool dispatch", () => {
   });
 
   it("names a cut result's full output after its text and in its details", async () => {
+    // Pins part 1's delivered text; this synthetic output would otherwise get a digest.
+    vi.stubEnv("OUTPUT_DIGESTS", "off");
     const log = Array.from(
       { length: 2_000 },
       (_, line) => `line ${line + 1}: build step finished`,
@@ -2991,6 +3004,62 @@ describe("Pi connector tool dispatch", () => {
     // The kept text is cleaned before it is stored, and the run reads it back.
     expect(read!.content[0]!.text).toContain("using [redacted]");
     expect(read!.content[0]!.text).not.toContain("fake-run-secret-0000");
+  });
+
+  it("hands the model a digest of a cut shell log while hooks and the loop guard see the tool's result", async () => {
+    const letter = (n: number) => "abcdefghijklmnopqrstuvwxyz"[n % 26]!;
+    const log = [
+      ...Array.from({ length: 1_000 }, (_, n) => `  ✓ case ${letter(n)} passes`),
+      "FAIL src/invoice.test.ts > rounds tax",
+      ...Array.from({ length: 300 }, (_, n) => `  ✓ later ${letter(n)} passes`),
+    ].join("\n");
+    const raw = { stdout: "", stderr: log, code: 1 };
+    fakeAgentState.invoke = { name: "shell", args: { command: "npm test" } };
+    const completions: AgentToolCompletion[] = [];
+
+    for await (const _event of new PiAgentRuntime().run(
+      {
+        botId: "b",
+        threadId: "t",
+        runId: "digest",
+        prompt: "test it",
+        instructions: "Use the shell.",
+        history: [],
+        tools: [shellTool, readOutputTool],
+        model: { provider: "test", id: "dispatch-test-model" },
+        executeTool: vi.fn(async () => raw),
+        onToolCompleted: (completion) => {
+          completions.push(completion);
+        },
+      },
+      {
+        operationId: "digest",
+        traceId: "digest",
+        spaceId: "w",
+        userId: "u",
+        signal: new AbortController().signal,
+      },
+    )) {
+      // Exhaust so the fake agent executes the tool.
+    }
+
+    const result = fakeAgentState.toolResult as {
+      content: Array<{ type: string; text: string }>;
+      details: { fullOutput: { id: string; lines: number } };
+    };
+    expect(result.content).toHaveLength(2);
+    expect(result.content[0]!.text.startsWith(`${DIGEST_LABEL}\n`)).toBe(true);
+    expect(result.content[0]!.text).toContain("FAIL src/invoice.test.ts > rounds tax");
+    expect(result.content[1]).toEqual({
+      type: "text",
+      text: fullOutputTrailer(result.details.fullOutput),
+    });
+    // toolResultFingerprint hashes completion.result, which never holds the digest, so two
+    // identical calls still count as identical.
+    expect(completions[0]!.result).toEqual({
+      content: [{ type: "text", text: expect.not.stringContaining(DIGEST_LABEL) }],
+      details: raw,
+    });
   });
 
   it("keeps nothing and names no full output when the run does not offer read_output", async () => {

@@ -38,8 +38,13 @@ import { SCHEDULE_TOOL_NAMES } from "../../../tools/schedule-tools.js";
 import { positiveIntegerArg } from "../../../tools/workspace-file-tools.js";
 import { shortenToolResultText } from "../../context/context-selection.js";
 import { VERBATIM_TOOL_RESULTS } from "../../context/runtime-context.js";
-import { keepCutResult, withFullOutput } from "../../full-outputs/full-output-keep.js";
-import type { FullOutputRef, FullOutputs } from "../../full-outputs/full-outputs.js";
+import type { KeptCut } from "../../full-outputs/full-output-keep.js";
+import {
+  keepCutResult,
+  withFullOutput,
+  withOutputDigest,
+} from "../../full-outputs/full-output-keep.js";
+import type { FullOutputs } from "../../full-outputs/full-outputs.js";
 import { readOutputResult } from "../../full-outputs/read-output.js";
 import { READ_OUTPUT } from "../../full-outputs/read-output.tool-definition.js";
 import type { PiAgentRuntimeOptions } from "../pi-runtime.js";
@@ -546,7 +551,7 @@ function toAgentTool(
           const startedAt = Date.now();
           let result: unknown;
           let failure: unknown;
-          let fullOutput: FullOutputRef | undefined;
+          let keptOutput: KeptCut | undefined;
           try {
             result = await (async () => {
               if (tool.name === "request_takeover") {
@@ -672,12 +677,12 @@ function toAgentTool(
                 if (isAgentToolExecutionResult(result)) {
                   if (isToolPauseResult(result)) host.pausePending = true;
                   if (keepToolResultWhole(tool.name, args)) return result;
-                  fullOutput = keepCutResult(host.fullOutputs, kept, result);
+                  keptOutput = keepCutResult(host.fullOutputs, kept, result);
                   return boundAgentToolResult(result);
                 }
                 const lifted = liftMcpResultImages(result);
                 if (!keepToolResultWhole(tool.name, args))
-                  fullOutput = keepCutResult(host.fullOutputs, kept, lifted.result);
+                  keptOutput = keepCutResult(host.fullOutputs, kept, lifted.result);
                 return {
                   content: [
                     {
@@ -706,9 +711,15 @@ function toAgentTool(
               };
             })();
             if (keepToolResultWhole(tool.name, args)) return result as AgentToolResult<unknown>;
+            // The digest goes on the delivered copy only: `result` is what the loop guard hashes.
             return withFullOutput(
-              boundAgentToolResult(result as AgentToolResult<unknown>),
-              fullOutput,
+              withOutputDigest(
+                boundAgentToolResult(result as AgentToolResult<unknown>),
+                tool.name,
+                keptOutput,
+                host.fullOutputs,
+              ),
+              keptOutput?.fullOutput,
             );
           } catch (error) {
             failure = error;

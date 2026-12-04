@@ -56,7 +56,7 @@ import { neutralizeSpeakerLabels } from "../context/history-speakers.js";
 import type { RuntimeContextDecision } from "../context/runtime-context.js";
 import { createRuntimeContextPolicy } from "../context/runtime-context.js";
 import { shellStreamKeeper } from "../full-outputs/full-output-keep.js";
-import { fullOutputsFor } from "../full-outputs/full-outputs.js";
+import { fullOutputsFor, outputDigestsEnabled } from "../full-outputs/full-outputs.js";
 import type { RejectedProviderRequest } from "../provider-request-shape.js";
 import { attachRejectedRequests, rejectedRequestsOf } from "../provider-request-shape.js";
 import { fallbackSystemPrompt } from "../runtime.prompt.js";
@@ -165,8 +165,9 @@ export class PiAgentRuntime implements AgentRuntime {
   private readonly onContextDecision?: PiAgentRuntimeOptions["onContextDecision"];
 
   constructor(options: PiAgentRuntimeOptions = {}) {
-    // A mistyped cap fails when the worker or API starts, not on the first tool call.
+    // A mistyped cap or digest switch fails at worker or API start, not on the first tool call.
     maxToolCallsPerTurn();
+    outputDigestsEnabled();
     this.modelFetch = options.modelFetch;
     this.modelCallObserver = options.modelCallObserver;
     this.onContextDecision = options.onContextDecision;
