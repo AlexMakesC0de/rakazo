@@ -1,5 +1,6 @@
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import {
+  FULL_OUTPUT_TRAILER,
   fullOutputTrailer,
   OMITTED_AFTER_USE,
   OMITTED_BEFORE_USE,
@@ -92,11 +93,16 @@ const OMISSION_MARKERS = [OMITTED_BEFORE_USE, OMITTED_TEXT_BEFORE_USE, OMITTED_A
 
 /**
  * Whether context text is already missing part of its result: shortened to fit context, bounded
- * for later turns, or clipped on delivery. The clip leaves no marker but "…" ending the last text
- * part, once the parts reach the limit; a whole text of that length ending in "…" is not kept.
+ * for later turns, clipped on delivery, or named by a trailer (a cut result replayed without the
+ * details that name it). The clip leaves no marker but "…" ending the last text part, once the
+ * parts reach the limit; a whole text of that length ending in "…" is still kept.
  */
 function alreadyCut(text: string, parts: readonly string[]): boolean {
-  if (OMISSION_MARKERS.some((marker) => text.includes(marker)) || NOT_KEPT_NOTE.test(text))
+  if (
+    OMISSION_MARKERS.some((marker) => text.includes(marker)) ||
+    NOT_KEPT_NOTE.test(text) ||
+    FULL_OUTPUT_TRAILER.test(text)
+  )
     return true;
   const chars = parts.reduce((total, part) => total + part.length, 0);
   return (

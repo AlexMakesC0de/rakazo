@@ -144,6 +144,18 @@ describe("keepShortenedText of text that was already cut", () => {
     );
   });
 
+  it("keeps nothing from a cut result replayed in a later turn without its details", () => {
+    const delivered = withFullOutput(
+      {
+        content: clipToolResultContent([{ type: "text", text: `${longLog}\n${longLog}` }]),
+        details: {},
+      },
+      { id: "out_test0001", lines: 2_000 },
+    );
+    const parts = (delivered.content as Array<{ text: string }>).map((part) => part.text);
+    keepsNothing(parts.join("\n"), parts);
+  });
+
   it("still keeps whole text that merely ends with an ellipsis", () => {
     const store = new FullOutputs(undefined, counter());
     expect(keepShortenedText(store, { toolName: "shell" }, `${longLog}…`)).toEqual({

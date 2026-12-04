@@ -62,11 +62,27 @@ export const readOutputPastEnd = (from: number, lines: number) =>
 
 export const READ_OUTPUT_REVERSED = "to must not come before from.";
 
+const lineCount = (lines: number | string) => `${lines} ${lines === 1 ? "line" : "lines"}`;
+const shownLines = (from: number | string, to: number | string) =>
+  `; this read showed lines ${from}-${to}`;
+const trailer = (id: string, lines: string, shown: string) =>
+  `[Full output: ${id}, ${lines}${shown}. Read any part with read_output.]`;
+
 /** Names a cut result's full text, which read_output reads back within the run. */
 export function fullOutputTrailer(ref: FullOutputRef): string {
-  const shown =
-    ref.from === undefined || ref.to === undefined
-      ? ""
-      : `; this read showed lines ${ref.from}-${ref.to}`;
-  return `[Full output: ${ref.id}, ${ref.lines} ${ref.lines === 1 ? "line" : "lines"}${shown}. Read any part with read_output.]`;
+  const shown = ref.from === undefined || ref.to === undefined ? "" : shownLines(ref.from, ref.to);
+  return trailer(ref.id, lineCount(ref.lines), shown);
 }
+
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const NUMBER = "\u0000";
+
+/** Finds a line that is a fullOutputTrailer, for any id, line count and lines shown. */
+export const FULL_OUTPUT_TRAILER = new RegExp(
+  `^${literal(trailer("\u0001", "\u0002", "\u0003"))
+    .replace("\u0001", "out_[a-z0-9]+")
+    .replace("\u0002", `(?:${literal(lineCount(1))}|${literal(lineCount(NUMBER))})`)
+    .replace("\u0003", `(?:${literal(shownLines(NUMBER, NUMBER))})?`)
+    .replaceAll(NUMBER, "\\d+")}$`,
+  "m",
+);
