@@ -89,6 +89,18 @@ describe("a reply saved with a handed-back turn", () => {
     expect(after.turnStartedAtMs).toBe(Date.parse("2026-01-01T00:00:00Z"));
   });
 
+  it("does not show the resumed turn's own list as one carried from earlier turns", async () => {
+    const before = await freshReply();
+    before.plan = [{ content: "Book the table", status: "in_progress" }];
+    const after = await freshReply();
+    after.plan = [{ content: "Book the table", status: "pending" }];
+    after.carriedPlan = after.plan;
+    restoreReply(after, JSON.parse(JSON.stringify(snapshotReply(before))), "run-1");
+
+    expect(after.plan).toEqual(before.plan);
+    expect(after.carriedPlan).toBeUndefined();
+  });
+
   it("starts the reply empty when the saved turn has none", async () => {
     const empty = await freshReply();
     const reply = await freshReply();

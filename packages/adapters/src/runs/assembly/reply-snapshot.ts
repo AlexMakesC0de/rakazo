@@ -95,6 +95,8 @@ export function snapshotReply(reply: ReplyState): ReplySnapshot {
  */
 export function restoreReply(reply: ReplyState, saved: unknown, runId: string): void {
   if (saved === undefined) return;
+  // The paused turn already showed any carried list; what the reply holds now is its own.
+  reply.carriedPlan = undefined;
   const parsed = ReplySnapshotSchema.safeParse(saved);
   if (!parsed.success) {
     reportJsonColumnOnce(
