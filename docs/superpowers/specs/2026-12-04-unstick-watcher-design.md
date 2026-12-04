@@ -32,7 +32,7 @@ New nullable column `Run.rootMessageId`:
 - `user` run, or `follow_up` the owner typed (including a held-steering continuation, `thread-steering.ts`), whose source message has `authorUserId === Run.userId` and no `bot_message_received` block: the root is its source message.
 - `bot_message` run (`messaging/bot-messages.ts`, sender run in scope at creation): copy the sender run's root. The received message has role `user` and its `runId` points at the receiving run, so it is never itself a root.
 - `follow_up` from a group hand-off (`bots/group-handoff.ts`, handing-off run in scope): copy that run's root.
-- Continuations of the same request: a retry (`thread-retry.ts`) copies the failed run's root; a connection follow-up (`queueConnectionFollowUp` in `mcp-approval.ts` and `onboarding.ts`) copies the root of the run that raised the card.
+- Continuations of the same request: a retry (`thread-retry.ts`) copies the failed run's root. The app-connection follow-up in `onboarding.ts` already points at the owner's message, so the first bullet covers it. The MCP-connection follow-up in `mcp-approval.ts` has no source message and gets no root.
 - `helper_result` run: copy the parent run's root. Background helper runs get no root (see Part 1, "Helpers").
 - `watcher_nudge` run: copy the stalled run's root.
 - Every other trigger (`routine`, `webhook`, `messaging`, `tickets`, `call_end`, `reaction`, `resume`, `spawn`, `skill`, `cloud_agent`, `purchase`, `media`, `created`, `helper`, and any added later): null.
