@@ -23,7 +23,8 @@ interface TableSpec {
     | "meetingSession"
     | "nativeCalendarRequest"
     | "pageReaderState"
-    | "task";
+    | "task"
+    | "taskList";
   /** Scans return them in this order as `values`. */
   columns: string[];
   json: boolean;
@@ -115,6 +116,17 @@ const TABLES: TableSpec[] = [
       WHERE id > ${cursor} ORDER BY id LIMIT ${limit}`,
     writePlaintext: (id, row) =>
       Prisma.sql`UPDATE events SET payload = ${JSON.stringify(row.payload)}::jsonb WHERE id = ${id}`,
+  },
+  {
+    model: "TaskList",
+    delegate: "taskList",
+    columns: ["steps"],
+    json: true,
+    scan: (cursor, limit) => Prisma.sql`
+      SELECT id, jsonb_build_array(steps) AS values, "spaceId", "threadId" AS owner FROM task_lists
+      WHERE id > ${cursor} ORDER BY id LIMIT ${limit}`,
+    writePlaintext: (id, row) =>
+      Prisma.sql`UPDATE task_lists SET steps = ${JSON.stringify(row.steps)}::jsonb WHERE id = ${id}`,
   },
   {
     model: "MemoryDocument",
@@ -406,6 +418,9 @@ export async function contentEncryptionStatus(
       WHEN 'object' THEN jsonb_exists(payload, '$sealed')
       WHEN 'array' THEN jsonb_array_length(payload) = 0 OR jsonb_exists(payload->0, '$sealed')
       ELSE false END) FROM events
+    UNION ALL
+    SELECT 'task_lists', count(*), count(*) FILTER (WHERE jsonb_array_length(steps) > 0
+      AND NOT jsonb_exists(steps->0, '$sealed')) FROM task_lists
     UNION ALL
     SELECT 'memory_documents', count(*), count(*) FILTER (WHERE content NOT LIKE 'rkz1:%') FROM memory_documents
     UNION ALL

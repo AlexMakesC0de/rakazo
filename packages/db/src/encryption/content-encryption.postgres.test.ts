@@ -419,6 +419,34 @@ describePostgres("content encryption (PostgreSQL)", () => {
       await prisma.task.deleteMany({ where: { id: { in: [task.id, legacy] } } });
     }));
 
+  it("migrates a task list's steps both ways and reports plaintext ones", () =>
+    runAsSystem("test fixture", async () => {
+      const id = `enc-task-list-${suffix}`;
+      const stored = async () =>
+        JSON.stringify(
+          (await raw.query<{ steps: unknown }>(`SELECT steps FROM task_lists WHERE id = $1`, [id]))
+            .rows[0]!.steps,
+        );
+      const steps = [{ content: "Call the HERON desk", status: "pending" }];
+      // As the previous release would store it: plaintext.
+      await raw.query(
+        `INSERT INTO task_lists (id, "spaceId", "botId", "threadId", "rootMessageId", steps, state, "updatedAt")
+         VALUES ($1, $2, $3, $4, 'root', $5::jsonb, 'done', now())`,
+        [id, spaceId, botId, threadId, JSON.stringify(steps)],
+      );
+      const plaintext = async () =>
+        (await contentEncryptionStatus(prisma)).tables.find((t) => t.table === "task_lists")!
+          .plaintext;
+      expect(await plaintext()).toBeGreaterThan(0);
+      await migrateContent(prisma, { mode: "encrypt" });
+      expect(await stored()).not.toContain("HERON");
+      expect((await prisma.taskList.findUnique({ where: { id } }))?.steps).toEqual(steps);
+      await migrateContent(prisma, { mode: "decrypt" });
+      expect(await stored()).toContain("HERON");
+      await migrateContent(prisma, { mode: "encrypt" });
+      await prisma.taskList.delete({ where: { id }, select: { id: true } });
+    }));
+
   it("encrypts memory, revisions, event payloads and thread summaries", () =>
     runAsSystem("test fixture", async () => {
       const doc = await prisma.memoryDocument.create({
