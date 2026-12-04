@@ -66,9 +66,10 @@ export function redactBlocks(blocks: MessageBlock[], secrets: string[]): Message
     }
     if (block.kind === "page") return { ...block, title: redactSecrets(block.title, secrets) };
     if (block.kind === "steps") {
+      const historySteps: readonly HistoryToolStep[] = block.steps;
       return {
         ...block,
-        steps: (block.steps as HistoryToolStep[]).map((step) => ({
+        steps: historySteps.map((step) => ({
           ...step,
           label: redactSecrets(step.label, secrets),
           ...(step.note === undefined ? {} : { note: redactSecrets(step.note, secrets) }),
