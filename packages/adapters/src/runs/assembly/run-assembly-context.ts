@@ -24,6 +24,7 @@ import { buildApprovalContinuation } from "../lifecycle/run-effects.js";
 import { createReplyState } from "../lifecycle/run-progress.js";
 import { withLatestStepScreenshot, withRecentTurnImages } from "../turn/run-turn-images.js";
 import { missingTurnImagesInstruction } from "../turn/run-turn-images.prompt.js";
+import { carriedPlanInstruction } from "./carried-plan.prompt.js";
 import { checkpointAnswerHistory } from "./checkpoint-answer-history.js";
 import { formatCurrentTimeInstruction } from "./current-time.prompt.js";
 import { loadReplyContext } from "./reply-context.js";
@@ -405,6 +406,9 @@ export async function buildTurnPrompt(
     run.trigger === "reaction" && replyContext ? undefined : basePrompt,
     takeoverResume?.promptNote,
     approvalContinuation,
+    ctx.state.reply.carriedPlan?.length
+      ? carriedPlanInstruction(ctx.state.reply.carriedPlan)
+      : undefined,
     // A hang-up turn is read, not heard: no spoken-reply constraint.
     voiceCall && !callEndRun ? voiceCallInstruction(disabledBuiltinTools) : undefined,
     // Per-turn, not in the system prompt: the timestamp changes every call and would break the cacheable prefix.
