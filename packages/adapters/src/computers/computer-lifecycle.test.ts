@@ -2788,6 +2788,7 @@ describe("computer execution leases", () => {
         updateMany: vi.fn(async () => ({ count: 0 })),
       },
       externalEffect: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+      taskList: { deleteMany: vi.fn(async () => ({ count: 0 })) },
       thread: {
         findMany: vi.fn(async () => []),
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
