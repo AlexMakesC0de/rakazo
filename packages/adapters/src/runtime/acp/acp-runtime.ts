@@ -826,6 +826,7 @@ function toolHost(
     signal,
     pausePending: false,
     plan: request.plan ? request.plan.map((step) => ({ ...step })) : [],
+    planBotIds: request.planBotIds ? new Set(request.planBotIds) : undefined,
     pendingShells: [],
     modelResponses: 0,
   };

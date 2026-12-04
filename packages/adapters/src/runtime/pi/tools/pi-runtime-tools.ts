@@ -835,6 +835,8 @@ export interface ToolHost {
   pausePending: boolean;
   /** The run's task list so far (see update_plan); a resumed turn starts from the saved one. */
   plan: PlanStep[];
+  /** The bots a blocked step may wait on (see AgentRunRequest.planBotIds). */
+  planBotIds?: ReadonlySet<string>;
   captureCheckpoint?: (toolCallId: string, executionId: string) => Promise<void>;
   /** Shell commands that returned output and are still running. */
   pendingShells: Array<Promise<FinishedShellCommand>>;

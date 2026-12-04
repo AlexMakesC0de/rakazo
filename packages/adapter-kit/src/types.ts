@@ -783,6 +783,8 @@ export interface AgentRunRequest {
   turnCheckpoint?: string;
   /** The task list the paused turn left (see update_plan), so a resumed turn can advance it. */
   plan?: readonly PlanStep[];
+  /** The other unarchived bots in the space, which a blocked task list step may wait on. */
+  planBotIds?: readonly string[];
   /** Cheap per-call capture; serialize only when persisting that call’s human pause. */
   onCheckpoint?: (capture: () => string, executionId: string) => Promise<void>;
   /**

@@ -103,7 +103,9 @@ export class ScriptedAgentRuntime implements AgentRuntime {
         }
         for (const call of turn.toolCalls ?? []) {
           if (call.name === "update_plan") {
-            plan = nextPlan(plan, planUpdateFromArgs(call.args));
+            plan = nextPlan(plan, planUpdateFromArgs(call.args), {
+              botIds: request.planBotIds ? new Set(request.planBotIds) : undefined,
+            });
             yield { type: "plan", steps: plan };
             continue;
           }

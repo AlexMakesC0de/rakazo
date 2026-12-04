@@ -82,7 +82,9 @@ const runRequest = {
   model: { provider: "test", id: "plan-pi-model" },
 };
 
-async function run(request: Partial<typeof runRequest> & { plan?: unknown[] } = {}) {
+async function run(
+  request: Partial<typeof runRequest> & { plan?: unknown[]; planBotIds?: string[] } = {},
+) {
   const events: AgentRuntimeEvent[] = [];
   for await (const event of new PiAgentRuntime().run(
     { ...runRequest, ...request } as typeof runRequest,
@@ -126,5 +128,20 @@ describe("update_plan through the Pi runtime", () => {
     };
     expect(await run()).toEqual([]);
     expect(fakeAgentState.outcome?.error).toBe("A plan can have only one step in progress");
+  });
+
+  it("rejects a step waiting on a bot outside the space", async () => {
+    fakeAgentState.args = {
+      items: [
+        {
+          content: "Compare",
+          status: "blocked",
+          waitingOn: { kind: "bot", botId: "other" },
+          reason: "r",
+        },
+      ],
+    };
+    expect(await run({ planBotIds: ["b2"] })).toEqual([]);
+    expect(fakeAgentState.outcome?.error).toContain("another bot in this space");
   });
 });

@@ -64,7 +64,13 @@ export async function runModelTurn(
         }),
       )
       .catch((error: unknown) => getLogger().warn("run.prompt_version_failed", { error }));
-    const runtimeEvents = deps.runtime.run(modelTurnRequest(services, hold, turn), {
+    const planBotIds = (
+      await deps.prisma.bot.findMany({
+        where: { spaceId: hold.run.spaceId, archivedAt: null, id: { not: hold.run.botId } },
+        select: { id: true },
+      })
+    ).map((bot) => bot.id);
+    const runtimeEvents = deps.runtime.run(modelTurnRequest(services, hold, turn, planBotIds), {
       ...context,
       signal: AbortSignal.any([context.signal, ctx.runtimeAbortController.signal]),
     });
@@ -97,6 +103,7 @@ function modelTurnRequest(
   services: RunExecutorServices,
   hold: RunHold,
   turn: AssembledTurn,
+  planBotIds: readonly string[],
 ): AgentRunRequest {
   const { contextStrategy, resolveConnectedModel } = services;
   const { deps, run, runId, workerId, fence, secrets: runSecrets } = hold;
@@ -328,6 +335,7 @@ function modelTurnRequest(
     turnCheckpoint,
     // A turn resumed after a pause goes on with the task list it saved with its reply.
     ...(state.reply.plan?.length ? { plan: state.reply.plan } : {}),
+    planBotIds,
     yieldSignal: deps.stoppingSignal,
     onCheckpoint: async (capture, executionId) => {
       effects.pendingTurnCheckpoints.set(executionId, capture);
