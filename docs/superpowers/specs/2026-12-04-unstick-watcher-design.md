@@ -1,108 +1,126 @@
 # Unstick watcher
 
-Date: 2026-12-04. Branch: `custom`.
+Date: 2026-12-04. Branch: `custom`. Revised the same day after two reviews (see "Review changes").
 
 ## Goal
 
-Keep the user's work moving without the user stepping in. When a bot's work on something the user asked for stalls, the watcher sends that bot one short nudge so it continues. It does not report to the user, and it does not keep bots running when there is nothing useful to do.
+Keep the user's work moving without the user stepping in. When a bot stops partway through something the user asked for, the watcher sends that bot one short nudge so it continues. It does not report to the user, and it does not keep bots running when there is nothing useful to do.
 
-Background: the "System 1 + System 2" idea (a cheap layer makes routine decisions, the main model does the real work). Here the cheap layer is plain code, and the watcher makes no model calls: the nudged bot's own model does the work.
+Background: the "System 1 + System 2" idea (a cheap layer makes routine decisions, the main model does the real work). Here the cheap layer is plain code. The watcher makes no model calls; the nudged bot's own model does the work.
 
 ## Non-goals
 
-- No reports, digests or "bot was stuck" notices to the user.
-- No trial or shadow mode. The watcher acts from the start, behind a switch (see Settings).
-- No separate goal object. The goal is the user's original message (see "Root message").
-- It never answers questions, approves cards, pays, or works around anything that waits for the user.
+- No reports, digests, notifications or "bot was stuck" notices to the user.
+- No status-update nudges for long-running work.
+- No separate goal object. The goal is the user's original message (see "Root").
+- It never answers questions, approves or re-raises cards, pays, or works around anything that waits for the user.
+- It does not duplicate what Rakazo already does: a failed or cancelled bot-to-bot request already reports back to the sender (`run-complete.ts`, `run-fail.ts`, the reconciler's stuck-work pass). Repeated identical failing calls within a run are already handled by the tool-loop guard (`runs/turn/tool-loop.ts`).
 
-## How it runs
+## Root
 
-Checks are scheduled by the events that make them due, following the repository's rule that work starts at once and the queue is the durable backup:
+The root is the user's message that the work ultimately serves. It is stored on the run when the run is created, so nothing has to be traced later.
 
-- When a run ends `completed` or `failed`, the transaction that records it adds a Graphile job `watcher-check` (job key `watcher:<runId>`) with a run-at of 10 minutes later for `completed` and 15 minutes for `failed`. A newer run for the same bot and thread makes the job a no-op when it fires.
-- When a run starts, the same job is added with a run-at of 45 minutes later for `long_silence`. When it fires and the run is still `running`, the check runs, and it re-arms itself for another 45 minutes.
-- `repeated_failure` is checked in the run's own process right after each shell tool result. No job is needed.
-- `handoff_died` is checked when the receiving run ends (the same `watcher-check` job) and when an approval card expires (in `expireApprovalCard`).
+New nullable column `Run.rootMessageId`:
 
-The existing job reconciler (`packages/adapters/src/runs/wakeups/job-reconciler.ts`) gets a slow safety net next to `reconcileStuckWork`: every 10 minutes it re-adds missing `watcher-check` jobs for runs that ended or started without one (for example after a crash). It does not run the rules itself.
+- `user` run whose source message was written by the run's owner (`Message.authorUserId === Run.userId`) and has no `bot_message_received` block: the root is its source message.
+- `bot_message` run (`messaging/bot-messages.ts`): copy the sender run's `rootMessageId`. The sender run is in scope where the run is created.
+- `follow_up` run from a group hand-off (`bots/group-handoff.ts`): copy the handing-off run's `rootMessageId`. The same applies to a `follow_up` the owner typed, which takes its own source message as for `user`.
+- Background helper and `helper_result` runs: copy the parent run's `rootMessageId`.
+- `watcher_nudge` run: copy the stalled run's `rootMessageId`.
+- Every other trigger (`routine`, `webhook`, `messaging`, `tickets`, `call_end`, `reaction`, `resume`, `spawn`, `skill`, `cloud_agent`, `purchase`, `media`, `created` and any added later): null. A run with no root is never nudged.
 
-## Root message
+A root older than 3 days is treated as null. A newer message from the owner in the same thread closes every older root in that thread: the user has moved on.
 
-Every candidate run is traced back to the message that started the work:
-
-- `user` or `follow_up` run whose source message has role `user`: that message is the root.
-- `bot_message` or `follow_up` run whose source message was written by a bot: follow `Message.runId` to the sender's run and repeat, at most 5 hops.
-- Background helpers: follow `delegatedFromRunId`, as `loadRunOrigin` does.
-- Anything else (`routine`, `webhook`, `messaging`, `tickets`, `call_end`, `reaction`, a chain that leaves the space or owner, or one longer than 5 hops) has no root and is never nudged.
-
-The root must be a message from the run's owner (`Run.userId`), in the same space, less than 3 days old. Work that the user brings up again gets a new root.
+Runs created before this change have a null root and are ignored.
 
 ## Rules
 
-A rule fires on a run (the "stalled run") and names the bot to nudge. The rules below are checked in this order and at most one fires per root per check.
+Two rules, both checked a fixed time after a run ends.
 
-| Rule | Fires when | Nudged bot | Nudge content |
-|---|---|---|---|
-| `unfinished_plan` | The bot's latest run on the root is `completed`, its last task list (`plan` block) has unticked steps, nothing for that bot and thread is `queued`, `leased`, `running` or waiting, and 10 minutes have passed since it finished. | Same bot | Resume at the first unticked step. |
-| `repeated_failure` | Within one `running` or finished run, the last two shell calls (`shell`, `user_computer_shell`) ran the same command and both exited non-zero with the same last error line. | Same bot | Stop repeating; try a different fix or ask its chief. Quotes the error line. |
-| `failed_no_retry` | The bot's latest run on the root is `failed` (not `cancelled`), nothing newer exists for that bot and thread, and 15 minutes have passed. | Same bot | Retry from where it stopped. Quotes `Run.error`. |
-| `handoff_died` | A run started by another bot's hand-off (`bot_message`, or `follow_up` from a group hand-off) ended `failed` or `cancelled`, or its approval card expired, and the sending bot has not been told. | Sending bot | Its hand-off to the other bot died; re-send it or change the plan. |
-| `long_silence` | A run has been `running` for 45 minutes with no message to the user and no bot message sent. | Same bot, delivered as a steering message to the live run | Send its chief (or the user, if it has no chief) a one-line progress update, then continue. |
+| Rule | Fires when | Nudge |
+|---|---|---|
+| `unfinished_plan` | The run ended `completed`. Its last task-list update (the run's latest `thread.plan` event) has a step that is `pending` or `in_progress`. Its final text is not a loop-guard stop (`isLoopGuardStopText`). | Continue from the first unfinished step, or tell your chief what blocks you. |
+| `failed_no_retry` | The run ended `failed` with an error kind of `output`, a transient error, or no kind (`normalizeRunError`). Kinds that are the user's key, credit, plan or model never fire. | Retry from where you stopped. |
 
-Never fires on a run that is `waiting_input` or `waiting_takeover`, or that holds an open approval card, payment or purchase. Those wait for the user, and the existing stuck-work reminders already cover them.
+Both rules also require all of these:
+
+- The run has a root, and the root is not closed (see "Root").
+- No newer run exists for the same bot and thread, in any status.
+- No run for that bot and thread is waiting for the user, and none holds an open approval card, payment or purchase.
+- The bot is not archived.
+
+`cancelled` runs never fire: a cancel is the user's or the system's decision to stop.
+
+## Scheduling
+
+A Postgres trigger on `runs`, following the existing `runs_schedule_reply_delivery` migration (`20261214120000_run_reply_delivery_job`): `AFTER UPDATE OF status`, when the new status differs and is `completed` or `failed`, and `root_message_id` is not null. It calls `graphile_worker.add_job('watcher_check', ...)` with job key `watcher:<runId>`, run-at 10 minutes later for `completed` and 15 minutes for `failed`. Because the job is added in the same transaction as the status change, no sweep or reconciler pass is needed.
+
+The job runs the rules for that run once. Every check reads current state, so a run that was resumed or superseded in the meantime simply doesn't fire.
 
 ## Stopping pointless runs
 
-1. **Root required.** No root, no nudge.
-2. **Done means done.** No nudge when the last task list is fully ticked, or the run's final reply has no task list and the run `completed` (it is treated as finished; only `failed_no_retry`, `handoff_died` and `long_silence` can apply).
-3. **Progress check.** A second nudge for the same root needs a change since the first: another step ticked, a different error line, or a newer bot message. With no change, the watcher stops nudging that root and sends one escalation instead (below).
-4. **Caps.** At most 2 nudges per root, plus one escalation. At most 3 nudges per bot per calendar day in the space's time zone.
-5. **Hands off approvals.** See the last paragraph under Rules.
+1. **Root required**, as above.
+2. **Done means done.** A completed run with no task list, or with every step completed, never fires.
+3. **Progress check.** A root's second nudge needs progress since its first: more task-list steps completed, or a different error kind or message. Watcher messages and bot replies don't count as progress. With no progress, the watcher escalates once instead (below).
+4. **Caps**, checked in this order: at most 2 nudges per root; at most 3 nudges per bot in any rolling 24 hours; at most 1 escalation per root. A nudge blocked by a cap is not sent and nothing replaces it, except that hitting the per-root cap or failing the progress check leads to the escalation.
 
 ### Escalation
 
-When a root runs out of nudges without progress, the watcher sends one message to the stalled bot's chief, meaning the bot that handed it the work (the next hop up the root chain). If the stalled bot is at the top of the chain (the user wrote to it directly), the escalation is a single push notification to the user instead. It says which bot, which request (the root message's first line) and the last error or unticked step. One escalation per root, ever.
+When a root needs a third nudge, or its second nudge would show no progress, the watcher sends one message to the bot that handed this bot the work: the sender run's bot for `bot_message`, the handing-off bot for a group `follow_up`. It names the stalled bot, the first line of the root message and the first unfinished step or the error kind. That bot decides what to do, for example re-plan or hand the work to someone else. When the user wrote to the stalled bot directly, there is no one to escalate to and the watcher stops quietly.
 
-## Writing the nudge
+## The nudge
 
-A rule produces structured evidence: rule, the bot's chief (if any), the root message's first line, the next unticked step or last error line, and how long ago it stalled. A fixed template per rule turns it into at most three sentences, kept in `watcher-nudge.prompt.ts` because the bot reads it. Evidence is quoted and marked as data. Example for `unfinished_plan`:
+A fixed template per rule (and one for escalation), in `packages/core/src/runs/watcher-nudge.prompt.ts`. It contains only the rule's own words, the first unfinished step (the bot's own task-list text, cut to 120 characters), and the root's first line (cut to 120 characters). No shell output, error text or web content is quoted. Example for `unfinished_plan`:
 
-> Your work on "Fix the login redirect" stopped 12 minutes ago with steps left. Next unticked step: "Run the auth tests". Continue from there, or tell your chief what blocks you.
+> You stopped with steps left on "Fix the login redirect". Next step: "Run the auth tests". Continue from there, or tell your chief what blocks you.
 
-The watcher makes no model call. The nudged bot's own model reads the nudge, so a model-written text would add cost and a failure point without adding information.
+### Delivery
 
-## Delivering the nudge
+- A thread message with role `system` and an `automated()` label (`messaging/automated-messages.prompt.ts`), as `routine-watch.ts` writes, so history never shows it as the bot's or the user's words.
+- A new task and a queued run with trigger `watcher_nudge`, its source message being that system message, started with `wakeRun`.
 
-- While the stalled run is still `running` (`long_silence`, and `repeated_failure` caught mid-run): a `SteeringMessage` on the live run, the same way a person's message during a run is delivered.
-- Otherwise: a thread message with role `bot`, marked as automated and labelled "Rakazo watcher" in the chat, then a new task and a queued run with a new trigger, `watcher_nudge`, whose `sourceMessageId` is the nudge.
+### Authority
 
-A `watcher_nudge` run keeps exactly the computer and tool access its root allows. `userComputerOwner` treats it like the stalled run: allowed when the root is the owner's own message, otherwise not. The approval checker treats the nudge text as coming from the system, not from a peer bot or the user. It never counts as the user's approval of anything.
+A nudge never carries the user's authority:
+
+- The approval checker and the runtime treat it as an automated system message: never a user message, never a peer bot, never approval of anything.
+- Computer access: `userComputerOwner` gives a `watcher_nudge` run the answer the stalled run got (re-evaluated with the stalled run's trigger and source role), never more.
+- If the stalled run had read outside content (`isRunTaintedBeyondOwnComputer` on the stalled run), the nudge run starts marked as having read outside content, so computer calls ask the user as they would have in the stalled run.
+- Approval cards raised in a `watcher_nudge` run expire like other unattended runs' cards (`approvalCardExpires`).
+
+### Trigger behavior
+
+`watcher_nudge` is added to `RUN_TRIGGERS`. Where code branches on trigger, it behaves like `follow_up` from a non-user source, with these explicit decisions: it is not owner-started (`isOwnerStartedRun` false); it keeps the conversation turn (`retainsConversationTurn` true); finishing it sends no push notification unless the bot messages the user; and its system message shows in the thread like other automated notes. The implementation plan lists every file that switches on trigger and records the decision for each.
 
 ## Storage
 
-New table `watcher_nudges`: `id`, `spaceId`, `botId`, `rootMessageId`, `stalledRunId`, `rule`, `kind` (`nudge` or `escalation`), `progressKey` (hash of ticked steps, last error line and latest bot message id), `text`, `dedupeKey`, `createdAt`. `dedupeKey` is unique: `<stalledRunId>:<rule>:<n>`, where `n` counts that rule's earlier nudges for the run, so a retried job or a crash cannot send the same nudge twice, while `long_silence` can still fire again later on the same long run (within the caps). The caps and the progress check read this table.
+- `Run.rootMessageId` (nullable, indexed with `botId` and `threadId`).
+- Table `watcher_nudges`: `id`, `spaceId`, `botId`, `rootMessageId`, `stalledRunId`, `rule`, `kind` (`nudge` or `escalation`), `progressKey` (completed-step count plus error kind and message hash), `createdAt`. A unique index on (`stalledRunId`, `kind`) means a retried job never sends twice for one run. The caps and the progress check read this table.
 
 ## Settings
 
-- `WATCHER_MODE` env: `off` or `on`, default `off`, so self-hosters opt in. The user's deployment sets `on`.
-- Per bot: a "Let the watcher nudge this bot" switch, on by default, in the bot's Advanced settings on web (and so desktop) and mobile. Stored as a `Bot` column `watcherNudges Boolean @default(true)`. When it's off, the bot is never nudged and is skipped as an escalation target (the escalation goes one hop further up).
-- Time limits (`10`, `15`, `45` minutes, `3` days) and caps are constants with env overrides in the range one minute to seven days, like `STUCK_WORK_*`.
+- One env switch, `WATCHER_MODE`: `off` (default, so self-hosters opt in) or `on`.
+- The time limits (10 and 15 minutes, 3 days) and caps are constants.
 
 ## Error handling
 
-- A `watcher-check` job that throws is retried by the queue with its usual backoff. The unique index prevents doubles.
-- A root that can't be resolved (deleted message, archived group) is skipped.
-- When the database is down, the queue and the reconciler's existing outage back-off apply.
+- A `watcher_check` job that throws is retried by the queue with its usual backoff. The unique index prevents doubles.
+- A JSON column that fails its schema (a plan event, message blocks) skips that run, following the repository's `readJsonColumn` and `storedMessageBlocks` rules.
 
 ## Testing
 
-- Unit tests per rule in `packages/core`. Each fires on fixed run, plan and tool-history fixtures and stays quiet on near misses: a fully ticked list, a waiting run, a routine root, a different error line, an open approval.
-- Unit tests for root tracing: user, a two-bot chain, a helper, a routine, a chain from another owner, more than 5 hops, older than 3 days.
-- Unit tests for caps, the progress check and the escalation target.
-- A real-Postgres test: a finished run adds its `watcher-check` job in the same transaction, running the job writes the right row and queues a `watcher_nudge` run, and running it twice writes nothing more.
-- A test that `userComputerOwner` grants or denies `watcher_nudge` exactly as for the stalled run.
-- A test per template that evidence containing instructions is quoted, not followed as text outside the quote.
+- Unit tests in `packages/core` for each rule: it fires on a matching run and stays quiet when a step is missing or done, on a loop-guard stop, on a user-caused error kind, on a cancelled run, with a newer run, with a closed root, and with a waiting run.
+- Unit tests for root assignment at run creation: an owner's message, a two-bot `bot_message` chain, a group hand-off, a helper, a nudge, and a routine (null).
+- Unit tests for the caps, the progress check and the escalation target, including stopping quietly at the top.
+- A real-Postgres test: a status change to `completed` adds the job, the job writes one row and queues one `watcher_nudge` run, and running it twice adds nothing.
+- Tests that `userComputerOwner` and the outside-content mark for `watcher_nudge` match the stalled run.
 
 ## Rollout
 
-Build on `custom`, rebuild `rakazo-app:custom`, and set `WATCHER_MODE=on`. For the first days, check the nudges in the chats by hand and tune the time limits if bots get pushed too early or too late. Keep a known-good image tag for rollback, as with earlier releases.
+`RunTriggerSchema` is a zod enum, so the previous release can't read a `watcher_nudge` run. For the user's single deployment, `rakazo stop` followed by `rakazo` with the new image avoids any overlap. Then set `WATCHER_MODE=on`. Keep a known-good image tag for rollback. In upstream terms, the trigger and column would ship one release before the switch is turned on.
+
+## Review changes
+
+Removed, because Rakazo already does it or it went against the goal: `handoff_died` (failed and cancelled hand-offs already report back; an expired card already wakes the run with a deny), `repeated_failure` (the tool-loop guard already handles it), `long_silence` (a status report; it also can't reach a hung run), steering-message nudges (read as the user), escalation to the user, the per-bot switch, env overrides for constants, and the 5-minute sweep (replaced by a database trigger).
+
+Fixed: root tracing now stores the root at run creation, because a received bot message has role `user` and points at the receiving run. Rules now never resume cancelled work or work the user moved on from, never quote outside text, and give a nudge run no more computer access than the stalled run had.
