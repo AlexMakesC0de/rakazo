@@ -86,3 +86,23 @@ export const FULL_OUTPUT_TRAILER = new RegExp(
     .replaceAll(NUMBER, "\\d+")}$`,
   "m",
 );
+
+/** Opens a digest that stands in for a cut result's text; shortening after use keeps it first. */
+export const DIGEST_LABEL = "[Digest of the full output]";
+export const DIGEST_FIRST_LINES = "[First lines]";
+export const DIGEST_LAST_LINES = "[Last lines]";
+/** Stands in for JSON nested deeper than a digest shows. */
+export const DIGEST_DEEPER = "...";
+
+const formatCount = (count: number) => count.toLocaleString("en-US");
+
+export const digestRepeated = (times: number) => ` (x${formatCount(times)})`;
+export const digestMoreItems = (items: number) => `... ${formatCount(items)} more items`;
+export const digestMoreCharacters = (chars: number) =>
+  `... (${formatCount(chars)} more characters)`;
+export const digestExitCode = (code: number) => `exit code: ${code}`;
+export const digestErrors = (errors: number) => `Errors (${formatCount(errors)}):`;
+export const digestErrorLine = (line: number, text: string) => `L${line}: ${text}`;
+export const digestErrorsLeftOut = (errors: number) =>
+  `(${formatCount(errors)} more ${errors === 1 ? "error" : "errors"} left out)`;
+export const digestLocations = (locations: number) => `Locations (${formatCount(locations)}):`;
