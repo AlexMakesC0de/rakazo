@@ -1,5 +1,11 @@
 import type { PlanStep } from "@rakazo/contracts";
-import { PLAN_MAX_STEPS, PLAN_STEP_MAX_LENGTH, PlanStepStatus } from "@rakazo/contracts";
+import {
+  PLAN_BLOCKED_REASON_MAX_LENGTH,
+  PLAN_MAX_STEPS,
+  PLAN_STEP_MAX_LENGTH,
+  PlanStepSchema,
+  PlanStepStatus,
+} from "@rakazo/contracts";
 
 /** One update_plan call. Steps are checked here, since some runtimes pass arguments unchecked. */
 export type PlanUpdate = { items: readonly unknown[] } | { advance: true };
@@ -10,19 +16,34 @@ export function planUpdateFromArgs(args: Record<string, unknown>): PlanUpdate {
   return { items: Array.isArray(args.items) ? args.items : [] };
 }
 
+/** What an update may check beyond the list itself. */
+export type PlanOptions = {
+  /** The other bots in the space a step may wait on; unchecked when absent (scripted runs). */
+  botIds?: ReadonlySet<string>;
+};
+
 /**
- * The task list after one update_plan call. A new list replaces the old one whole; `advance`
- * completes the step in progress and starts the next pending one. A list the box cannot show
- * throws, and the message is what the model reads back.
+ * The task list after one update_plan call. A new list replaces the old one whole, and an empty
+ * one clears it; `advance` completes the step in progress and starts the next pending one. A list
+ * the box cannot show throws, and the message is what the model reads back.
  */
-export function nextPlan(current: readonly PlanStep[], update: PlanUpdate): PlanStep[] {
+export function nextPlan(
+  current: readonly PlanStep[],
+  update: PlanUpdate,
+  options: PlanOptions = {},
+): PlanStep[] {
   if ("items" in update) {
+    if (update.items.length === 0) return [];
     const items = update.items.map((step) => {
-      const { content, status } = (step ?? {}) as Record<string, unknown>;
-      return { content: typeof content === "string" ? content.trim() : "", status };
+      const { content, status, waitingOn, reason } = (step ?? {}) as Record<string, unknown>;
+      return {
+        content: typeof content === "string" ? content.trim() : "",
+        status,
+        ...(waitingOn === undefined ? {} : { waitingOn }),
+        ...(typeof reason === "string" ? { reason: reason.trim() } : {}),
+      };
     });
-    if (items.length === 0 || items.length > PLAN_MAX_STEPS)
-      throw new Error(`A plan needs 1 to ${PLAN_MAX_STEPS} steps`);
+    if (items.length > PLAN_MAX_STEPS) throw new Error(`A plan needs 1 to ${PLAN_MAX_STEPS} steps`);
     if (items.some((step) => !step.content || step.content.length > PLAN_STEP_MAX_LENGTH))
       throw new Error(
         `Every plan step needs a description of at most ${PLAN_STEP_MAX_LENGTH} characters`,
@@ -31,7 +52,23 @@ export function nextPlan(current: readonly PlanStep[], update: PlanUpdate): Plan
       throw new Error(`Each plan step's status is one of ${PlanStepStatus.options.join(", ")}`);
     if (items.filter((step) => step.status === "in_progress").length > 1)
       throw new Error("A plan can have only one step in progress");
-    return items as PlanStep[];
+    const steps = items.map((step) => {
+      const parsed = PlanStepSchema.safeParse(step);
+      if (!parsed.success)
+        throw new Error(
+          `A blocked step needs waitingOn ({"kind":"user"} or {"kind":"bot","botId":"..."}) and a reason of at most ${PLAN_BLOCKED_REASON_MAX_LENGTH} characters; other steps carry neither`,
+        );
+      return parsed.data;
+    });
+    for (const step of steps) {
+      if (
+        step.waitingOn?.kind === "bot" &&
+        options.botIds &&
+        !options.botIds.has(step.waitingOn.botId)
+      )
+        throw new Error("waitingOn.botId must be another bot in this space");
+    }
+    return steps;
   }
   if (current.length === 0)
     throw new Error("There is no plan to advance yet; send the whole plan as items first");
@@ -57,11 +94,8 @@ export function planBlockFromPayload(payload: Record<string, unknown>): {
   return {
     kind: "plan",
     steps: steps.flatMap((step: unknown) => {
-      const { content, status } = (step ?? {}) as Record<string, unknown>;
-      const parsed = PlanStepStatus.safeParse(status);
-      return typeof content === "string" && parsed.success
-        ? [{ content, status: parsed.data }]
-        : [];
+      const parsed = PlanStepSchema.safeParse(step);
+      return parsed.success ? [parsed.data] : [];
     }),
   };
 }

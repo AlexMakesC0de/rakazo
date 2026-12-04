@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextPlan } from "./plan-steps.js";
+import { nextPlan, planBlockFromPayload } from "./plan-steps.js";
 
 const plan = [
   { content: "Look at the code", status: "completed" as const },
@@ -42,8 +42,11 @@ describe("nextPlan", () => {
     ).toThrow("one step in progress");
   });
 
-  it("rejects an empty or oversized plan", () => {
-    expect(() => nextPlan([], { items: [] })).toThrow();
+  it("an empty list clears the plan", () => {
+    expect(nextPlan(plan, { items: [] })).toEqual([]);
+  });
+
+  it("rejects an oversized plan", () => {
     expect(() =>
       nextPlan([], {
         items: Array.from({ length: 13 }, (_, i) => ({
@@ -54,6 +57,69 @@ describe("nextPlan", () => {
     ).toThrow();
   });
 
+  it("keeps who a blocked step waits on and why", () => {
+    const next = nextPlan(
+      [],
+      {
+        items: [
+          {
+            content: "Compare prices",
+            status: "blocked",
+            waitingOn: { kind: "bot", botId: "b2" },
+            reason: "Scout is researching",
+          },
+        ],
+      },
+      { botIds: new Set(["b2"]) },
+    );
+    expect(next).toEqual([
+      {
+        content: "Compare prices",
+        status: "blocked",
+        waitingOn: { kind: "bot", botId: "b2" },
+        reason: "Scout is researching",
+      },
+    ]);
+  });
+
+  it("rejects a blocked step without a reason", () => {
+    expect(() =>
+      nextPlan([], { items: [{ content: "x", status: "blocked", waitingOn: { kind: "user" } }] }),
+    ).toThrow("waitingOn");
+  });
+
+  it("rejects waiting on a bot that is not another bot in the space", () => {
+    expect(() =>
+      nextPlan(
+        [],
+        {
+          items: [
+            {
+              content: "x",
+              status: "blocked",
+              waitingOn: { kind: "bot", botId: "nope" },
+              reason: "r",
+            },
+          ],
+        },
+        { botIds: new Set(["b2"]) },
+      ),
+    ).toThrow("another bot in this space");
+  });
+
+  it("advance leaves a blocked step as it is", () => {
+    const blocked = [
+      {
+        content: "Ask the user",
+        status: "blocked" as const,
+        waitingOn: { kind: "user" as const },
+        reason: "Needs a date",
+      },
+      { content: "Book it", status: "pending" as const },
+    ];
+    expect(nextPlan(blocked, { advance: true })[0]).toEqual(blocked[0]);
+  });
+
   it("rejects a blank, overlong or unknown step", () => {
     expect(() => nextPlan([], { items: [{ content: "  ", status: "pending" }] })).toThrow();
     expect(() =>
@@ -62,5 +128,12 @@ describe("nextPlan", () => {
     expect(() =>
       nextPlan([], { items: [{ content: "a", status: "done" as unknown as "pending" }] }),
     ).toThrow();
+  });
+});
+
+describe("planBlockFromPayload", () => {
+  it("keeps a blocked step's waitingOn and reason", () => {
+    const step = { content: "x", status: "blocked", waitingOn: { kind: "user" }, reason: "r" };
+    expect(planBlockFromPayload({ steps: [step] }).steps).toEqual([step]);
   });
 });
