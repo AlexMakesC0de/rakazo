@@ -1,7 +1,7 @@
 import { Plural, useLingui } from "@lingui/react/macro";
 import type { PlanStep } from "@rakazo/contracts";
 import { cn } from "@rakazo/ui-web";
-import { Check, Circle, LoaderCircle } from "lucide-react";
+import { Check, Circle, Hourglass, LoaderCircle } from "lucide-react";
 
 /**
  * The task list a bot keeps while it works: each step with a mark for where it stands. Only the
@@ -20,6 +20,7 @@ export function PlanBox({
   live: boolean;
 }) {
   const { t } = useLingui();
+  if (steps.length === 0) return null;
   return (
     <div className="w-full rounded-xl border border-border px-4 py-3" data-testid="plan-box">
       <ol className="space-y-2">
@@ -32,9 +33,11 @@ export function PlanBox({
               ? t`Done`
               : step.status === "pending"
                 ? t`Pending`
-                : live
-                  ? t`In progress`
-                  : t`Stopped`;
+                : step.status === "blocked"
+                  ? t`Blocked`
+                  : live
+                    ? t`In progress`
+                    : t`Stopped`;
           return (
             <li
               // Steps carry no ids, and a new list replaces the old one whole.
@@ -51,6 +54,8 @@ export function PlanBox({
                     size={16}
                     className="text-foreground motion-safe:animate-spin"
                   />
+                ) : step.status === "blocked" ? (
+                  <Hourglass aria-hidden size={16} className="text-muted-foreground" />
                 ) : (
                   <Circle
                     aria-hidden
@@ -70,6 +75,11 @@ export function PlanBox({
                 >
                   {content}
                 </p>
+                {step.status === "blocked" && step.reason ? (
+                  <p dir="auto" className="text-body-sm text-muted-foreground wrap-anywhere">
+                    {step.reason}
+                  </p>
+                ) : null}
                 {active && runningHelpers > 0 ? (
                   <p className="text-body-sm text-foreground">
                     <Plural

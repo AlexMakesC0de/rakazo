@@ -46,4 +46,28 @@ describe("PlanBox", () => {
     expect(html).not.toContain("animate-spin");
     expect(html).not.toContain("subagents working");
   });
+
+  it("labels a blocked step and shows why", () => {
+    const html = renderToStaticMarkup(
+      <PlanBox
+        steps={[
+          {
+            content: "Run the auth tests",
+            status: "blocked",
+            waitingOn: { kind: "user" },
+            reason: "Needs the test login",
+          },
+        ]}
+        runningHelpers={0}
+        live
+      />,
+    );
+    expect(html).toContain('data-status="blocked"');
+    expect(html).toContain('role="img" aria-label="Blocked"');
+    expect(html).toContain("Needs the test login");
+  });
+
+  it("shows nothing for a cleared list", () => {
+    expect(renderToStaticMarkup(<PlanBox steps={[]} runningHelpers={0} live />)).toBe("");
+  });
 });
