@@ -71,6 +71,13 @@ export const ENCRYPTED_MODELS: Record<string, ModelSpec> = {
     space: { column: "spaceId" },
     ownerRelation: "thread",
   },
+  /** A bot's carried task list: its own notes on the user's request. */
+  TaskList: {
+    table: "task_lists",
+    fields: { steps: { plainKeys: NO_PLAINTEXT_KEYS } },
+    space: { column: "spaceId" },
+    ownerRelation: "thread",
+  },
   NativeCalendarRequest: {
     table: "native_calendar_requests",
     fields: {
