@@ -54,9 +54,10 @@ export interface KeptOutput {
   text: string;
 }
 
-/** A cut result kept when delivered, with the result itself for its digest. */
+/** A cut result kept when delivered, with the result itself and the call's secrets for its digest. */
 export interface KeptCut extends KeptOutput {
   value: unknown;
+  secrets: readonly string[];
 }
 
 /**
@@ -99,7 +100,7 @@ export function keepCutResult(
 ): KeptCut | undefined {
   if (deliveredLength(result) <= TOOL_RESULT_TEXT_LIMIT) return undefined;
   const kept = keep(store, call, () => renderToolResult(result));
-  return kept && { ...kept, value: result };
+  return kept && { ...kept, value: result, secrets: call.secrets ?? [] };
 }
 
 const OMISSION_MARKERS = [OMITTED_BEFORE_USE, OMITTED_TEXT_BEFORE_USE, OMITTED_AFTER_USE];
@@ -228,7 +229,12 @@ export function withOutputDigest<T extends { content: unknown[] }>(
   store: FullOutputs | undefined,
 ): T {
   if (!kept || !store?.outputDigests || !Array.isArray(result?.content)) return result;
-  const digest = digestOutput({ toolName, text: kept.text, value: kept.value });
+  const digest = digestOutput({
+    toolName,
+    text: kept.text,
+    value: kept.value,
+    secrets: kept.secrets,
+  });
   if (!digest) return result;
   const replaced = result.content
     .filter(isTextPart)

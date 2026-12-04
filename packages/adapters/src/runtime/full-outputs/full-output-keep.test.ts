@@ -241,6 +241,40 @@ describe("withOutputDigest", () => {
     );
   });
 
+  it.each([
+    ["a JSON value", (value: unknown) => value],
+    [
+      "an agent result's JSON text part",
+      (value: unknown) => ({
+        kind: "agent_tool_result",
+        content: [{ type: "text", text: JSON.stringify(value) }],
+        details: {},
+      }),
+    ],
+  ])("builds the JSON digest of %s only from cleaned data", (_shape, wrap) => {
+    const secret = "fake-run-secret-0000";
+    const value = {
+      notes: "n".repeat(TOOL_RESULT_TEXT_LIMIT + 1_000),
+      api_token: "tok-live-0000",
+      deploy: `${"d".repeat(290)}${secret}`,
+    };
+    const store = new FullOutputs();
+    const kept = keepCutResult(
+      store,
+      { toolName: "mcp__ci__deploy", secrets: [secret] },
+      wrap(value),
+    );
+    const result = { content: [{ type: "text", text: "cut…" }] };
+    const text = (
+      withOutputDigest(result, "mcp__ci__deploy", kept, store).content[0] as { text: string }
+    ).text;
+    expect(store.get(kept!.fullOutput.id)?.digest).toBe("json");
+    expect(text).toContain('"api_token":"[redacted]"');
+    expect(text).toContain(`${"d".repeat(290)}[redacted]`);
+    expect(text).not.toContain("tok-live");
+    expect(text).not.toContain("fake-run");
+  });
+
   it("leaves the result exactly as part 1 made it when digests are off", () => {
     const store = new FullOutputs(undefined, undefined, false);
     const kept = keepCutResult(store, { toolName: "shell" }, failing);
