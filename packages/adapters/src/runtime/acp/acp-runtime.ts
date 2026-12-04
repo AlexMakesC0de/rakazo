@@ -19,6 +19,7 @@ import { cliEnv, privateFolder } from "../../cli-models/cli-process.js";
 import type { PersonalCliAccessCheck } from "../../cli-models/personal-access.js";
 import { deliverFinishedShells } from "../../computers/sandbox/shell-command-stream.js";
 import { agentCliModelSeesImages } from "../../models/model-vision.js";
+import { FullOutputs } from "../full-outputs/full-outputs.js";
 import { sanitizeSensitiveText } from "../pi/pi-runtime-errors.js";
 import { modelStreamIdleTimeoutMs } from "../pi/pi-runtime-limits.js";
 import { createRuntimeModels } from "../pi/pi-runtime-models.js";
@@ -828,6 +829,7 @@ function toolHost(
     plan: request.plan ? request.plan.map((step) => ({ ...step })) : [],
     planBotIds: request.planBotIds ? new Set(request.planBotIds) : undefined,
     pendingShells: [],
+    fullOutputs: new FullOutputs(),
     modelResponses: 0,
   };
 }

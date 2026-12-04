@@ -526,6 +526,8 @@ import {
 import { toolCompletionAuditPayload } from "../../../runs/turn/tool-completion-audit.js";
 import { serializeTurnCheckpoint } from "../../../runs/turn/turn-checkpoint.js";
 import { CATALOG_EXECUTE, lazyCatalogTools } from "../../../tools/lazy-tool-catalog.js";
+import { FULL_OUTPUT_GONE, fullOutputTrailer } from "../../context/runtime-context.prompt.js";
+import { readOutputTool } from "../../full-outputs/read-output.tool-definition.js";
 import { MISSING_TOOL_FINAL_RESPONSE_ERROR, PiAgentRuntime } from "../pi-runtime.js";
 import { providerFailureText } from "../pi-runtime-errors.js";
 import { TOOL_RESULT_TEXT_LIMIT } from "../pi-runtime-limits.js";
@@ -2898,10 +2900,129 @@ describe("Pi connector tool dispatch", () => {
     const result = fakeAgentState.toolResult as {
       content: Array<{ type: string; text?: string }>;
     };
-    expect(result.content).toHaveLength(3);
+    expect(result.content).toHaveLength(4);
     expect(result.content[0]).toEqual({ type: "text", text: first });
     expect(result.content[1]).toEqual(image);
     expect(result.content[2]).toEqual({ type: "text", text: "bbbbb…" });
+    const { fullOutput } = (
+      fakeAgentState.toolResult as { details: { fullOutput: { id: string; lines: number } } }
+    ).details;
+    expect(fullOutput.lines).toBe(5);
+    expect(result.content[3]).toEqual({ type: "text", text: fullOutputTrailer(fullOutput) });
+  });
+
+  it("names a cut result's full output after its text and in its details", async () => {
+    const log = Array.from(
+      { length: 2_000 },
+      (_, line) => `line ${line + 1}: build step finished`,
+    ).join("\n");
+    const raw = { stdout: `${log}\nusing fake-run-secret-0000`, stderr: "", code: 1 };
+    fakeAgentState.invoke = {
+      name: "destination_write",
+      args: { collection: "notes", title: "Result", body: "Done" },
+    };
+    const executeTool = vi.fn(async () => raw);
+    const completions: AgentToolCompletion[] = [];
+    type ReadTool = {
+      name: string;
+      execute: (id: string, args: unknown) => Promise<{ content: Array<{ text: string }> }>;
+    };
+    let read: { content: Array<{ text: string }> } | undefined;
+
+    for await (const _event of new PiAgentRuntime().run(
+      {
+        botId: "b",
+        threadId: "t",
+        runId: "full-output",
+        prompt: "build it",
+        instructions: "Use the destination.",
+        history: [],
+        tools: [destinationTool, readOutputTool],
+        model: { provider: "test", id: "dispatch-test-model" },
+        executeTool,
+        secrets: ["fake-run-secret-0000"],
+        onToolCompleted: (completion) => {
+          completions.push(completion);
+        },
+      },
+      {
+        operationId: "full-output",
+        traceId: "full-output",
+        spaceId: "w",
+        userId: "u",
+        signal: new AbortController().signal,
+      },
+    )) {
+      // Read the kept text back while the run is live, as the model would.
+      const id = (fakeAgentState.toolResult as { details?: { fullOutput?: { id: string } } })
+        ?.details?.fullOutput?.id;
+      if (id && !read)
+        read = await (fakeAgentState.tools as ReadTool[])
+          .find((tool) => tool.name === "read_output")!
+          .execute("call-2", { id, find: "using" });
+    }
+
+    const result = fakeAgentState.toolResult as {
+      content: Array<{ type: string; text: string }>;
+      details: { fullOutput: { id: string; lines: number } };
+    };
+    expect(result.details.fullOutput).toEqual({
+      id: expect.stringMatching(/^out_[a-z0-9]{8}$/),
+      lines: 2_004,
+    });
+    expect(result.content).toHaveLength(2);
+    expect(result.content[0]!.text.length).toBeLessThanOrEqual(TOOL_RESULT_TEXT_LIMIT + 1);
+    expect(result.content[1]).toEqual({
+      type: "text",
+      text: fullOutputTrailer(result.details.fullOutput),
+    });
+    // Audit hooks, history and the loop guard still see the result without the trailer.
+    expect(completions.map((completion) => completion.name)).toEqual([
+      "destination.write",
+      "read_output",
+    ]);
+    expect(completions[0]!.result).toEqual({
+      content: [{ type: "text", text: result.content[0]!.text }],
+      details: raw,
+    });
+
+    // The kept text is cleaned before it is stored, and the run reads it back.
+    expect(read?.content[0]!.text).toContain("using [redacted]");
+    expect(read?.content[0]!.text).not.toContain("fake-run-secret-0000");
+  });
+
+  it("answers read_output inside the runtime without the executor", async () => {
+    fakeAgentState.invoke = { name: "read_output", args: { id: "out_missing0" } };
+    const executeTool = vi.fn();
+
+    for await (const _event of new PiAgentRuntime().run(
+      {
+        botId: "b",
+        threadId: "t",
+        runId: "read-output",
+        prompt: "read it",
+        instructions: "Read the output.",
+        history: [],
+        tools: [readOutputTool],
+        model: { provider: "test", id: "dispatch-test-model" },
+        executeTool,
+      },
+      {
+        operationId: "read-output",
+        traceId: "read-output",
+        spaceId: "w",
+        userId: "u",
+        signal: new AbortController().signal,
+      },
+    )) {
+      // Exhaust so the fake agent executes the tool.
+    }
+
+    expect(executeTool).not.toHaveBeenCalled();
+    expect(fakeAgentState.toolResult).toEqual({
+      content: [{ type: "text", text: FULL_OUTPUT_GONE }],
+      details: {},
+    });
   });
 
   it("gives an MCP tool's image to the model as an image instead of cutting it into the text", async () => {

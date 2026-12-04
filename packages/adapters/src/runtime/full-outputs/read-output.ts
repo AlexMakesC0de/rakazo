@@ -128,8 +128,7 @@ export function readOutput(
   const context = args.context ?? READ_OUTPUT_DEFAULT_CONTEXT;
   let rendered = numberedLines(lines, around(picked, context, total), matched, room);
   // Context lines long enough to fill the room before the first match: show the matches alone.
-  if (rendered.shown.at(-1)! < picked[0]!)
-    rendered = numberedLines(lines, picked, matched, room);
+  if (rendered.shown.at(-1)! < picked[0]!) rendered = numberedLines(lines, picked, matched, room);
   const last = rendered.shown.at(-1)!;
   const shownCount = picked.filter((n) => n <= last).length;
   const before = matches.filter((n) => n < from).length;

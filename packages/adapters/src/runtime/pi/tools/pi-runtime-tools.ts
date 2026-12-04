@@ -38,6 +38,10 @@ import { SCHEDULE_TOOL_NAMES } from "../../../tools/schedule-tools.js";
 import { positiveIntegerArg } from "../../../tools/workspace-file-tools.js";
 import { shortenToolResultText } from "../../context/context-selection.js";
 import { VERBATIM_TOOL_RESULTS } from "../../context/runtime-context.js";
+import { keepCutResult, withFullOutput } from "../../full-outputs/full-output-keep.js";
+import type { FullOutputRef, FullOutputs } from "../../full-outputs/full-outputs.js";
+import { readOutputResult } from "../../full-outputs/read-output.js";
+import { READ_OUTPUT } from "../../full-outputs/read-output.tool-definition.js";
 import type { PiAgentRuntimeOptions } from "../pi-runtime.js";
 import { sanitizeSensitiveText } from "../pi-runtime-errors.js";
 import {
@@ -541,6 +545,7 @@ function toAgentTool(
           const startedAt = Date.now();
           let result: unknown;
           let failure: unknown;
+          let fullOutput: FullOutputRef | undefined;
           try {
             result = await (async () => {
               if (tool.name === "request_takeover") {
@@ -595,6 +600,7 @@ function toAgentTool(
                 };
               }
               if (tool.name === "update_plan") return runUpdatePlan(host, args);
+              if (tool.name === READ_OUTPUT) return readOutputResult(host.fullOutputs, args);
               if (tool.name === "request_secret") {
                 if (host.request.executeTool) {
                   const result = await host.request.executeTool(tool.name, args, executionId);
@@ -657,13 +663,20 @@ function toAgentTool(
                     },
                   },
                 );
+                const kept = {
+                  toolName: tool.name,
+                  toolCallId: executionId,
+                  secrets: host.request.secrets,
+                };
                 if (isAgentToolExecutionResult(result)) {
                   if (isToolPauseResult(result)) host.pausePending = true;
-                  return keepToolResultWhole(tool.name, args)
-                    ? result
-                    : boundAgentToolResult(result);
+                  if (keepToolResultWhole(tool.name, args)) return result;
+                  fullOutput = keepCutResult(host.fullOutputs, kept, result);
+                  return boundAgentToolResult(result);
                 }
                 const lifted = liftMcpResultImages(result);
+                if (!keepToolResultWhole(tool.name, args))
+                  fullOutput = keepCutResult(host.fullOutputs, kept, lifted.result);
                 return {
                   content: [
                     {
@@ -692,7 +705,10 @@ function toAgentTool(
               };
             })();
             if (keepToolResultWhole(tool.name, args)) return result as AgentToolResult<unknown>;
-            return boundAgentToolResult(result as AgentToolResult<unknown>);
+            return withFullOutput(
+              boundAgentToolResult(result as AgentToolResult<unknown>),
+              fullOutput,
+            );
           } catch (error) {
             failure = error;
             throw error;
@@ -840,6 +856,8 @@ export interface ToolHost {
   captureCheckpoint?: (toolCallId: string, executionId: string) => Promise<void>;
   /** Shell commands that returned output and are still running. */
   pendingShells: Array<Promise<FinishedShellCommand>>;
+  /** The full text of results this run's model received cut, for read_output. */
+  fullOutputs: FullOutputs;
   /** Model responses started by the main agent. Helpers reset it, so each of their calls counts. */
   modelResponses?: number;
   /** Connector tools find_tool found this turn, by id, for use_tool to run. */

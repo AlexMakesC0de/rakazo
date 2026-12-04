@@ -1,0 +1,113 @@
+import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
+import { fullOutputTrailer } from "../context/runtime-context.prompt.js";
+import { TOOL_RESULT_TEXT_LIMIT } from "../pi/pi-runtime-limits.js";
+import {
+  agentResultTexts,
+  cleanToolText,
+  isAgentToolResult,
+  renderContextText,
+  renderToolResult,
+  SECRET_TOOL,
+} from "./full-output-text.js";
+import type { FullOutputRef, FullOutputs } from "./full-outputs.js";
+import { withFullOutputDetails } from "./full-outputs.js";
+import { READ_OUTPUT } from "./read-output.tool-definition.js";
+
+/**
+ * Results never kept besides the secret tools: meeting transcripts, re-read through their access
+ * policy; tools that page or can look again themselves; and read_output. Results kept whole
+ * (verbatim and unshortened tools) are never cut, so their callers never ask.
+ */
+const NEVER_KEPT: ReadonlySet<string> = new Set([
+  READ_MEETING_TRANSCRIPT,
+  "read_file",
+  "web_fetch",
+  "browser_snapshot",
+  "computer_observe",
+  "read_history",
+  "search_history",
+  READ_OUTPUT,
+]);
+
+export interface KeptCall {
+  toolName: string;
+  /** The namespaced call id where the runtime has it; the wire id for a result kept from context. */
+  toolCallId?: string;
+  secrets?: readonly string[];
+}
+
+/**
+ * Keeps a text under the call's tool, cleaned of secrets first. Keeping is best effort: a failure
+ * keeps nothing, so the result goes out as it would without a full output.
+ */
+function keep(store: FullOutputs, call: KeptCall, text: () => string): FullOutputRef | undefined {
+  if (SECRET_TOOL.test(call.toolName) || NEVER_KEPT.has(call.toolName)) return undefined;
+  try {
+    const clean = cleanToolText(text(), call.secrets ?? []);
+    if (!clean.trim()) return undefined;
+    return store.keep({
+      toolName: call.toolName,
+      ...(call.toolCallId ? { toolCallId: call.toolCallId } : {}),
+      text: clean,
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+/** The length of the text the model is sent for a result before it is clipped. */
+function deliveredLength(result: unknown): number {
+  if (isAgentToolResult(result))
+    return agentResultTexts(result).reduce((total, text) => total + text.length, 0);
+  try {
+    return JSON.stringify(result)?.length ?? 0;
+  } catch {
+    // serializeToolResult answers "ok" for a result JSON cannot encode.
+    return 0;
+  }
+}
+
+/** Keeps a result the model receives cut. Callers pass no result they keep whole. */
+export function keepCutResult(
+  store: FullOutputs,
+  call: KeptCall,
+  result: unknown,
+): FullOutputRef | undefined {
+  if (deliveredLength(result) <= TOOL_RESULT_TEXT_LIMIT) return undefined;
+  return keep(store, call, () => renderToolResult(result));
+}
+
+/** Keeps a result shortened in context that was not kept when delivered, from its context text. */
+export function keepShortenedText(
+  store: FullOutputs,
+  call: KeptCall,
+  text: string,
+): FullOutputRef | undefined {
+  return keep(store, call, () => renderContextText(text));
+}
+
+/** Keeps a finished background shell's long stream, which has no tool call of its own. */
+export function shellStreamKeeper(store: FullOutputs, secrets?: readonly string[]) {
+  return (text: string) =>
+    keep(store, { toolName: "shell", ...(secrets ? { secrets } : {}) }, () => text);
+}
+
+export function trailerContent(fullOutput: FullOutputRef | undefined) {
+  return fullOutput ? [{ type: "text" as const, text: fullOutputTrailer(fullOutput) }] : [];
+}
+
+/**
+ * A delivered result with the trailer after its own text and the full output in its details. The
+ * trailer is its own last part, added after clipping, so no clip drops it.
+ */
+export function withFullOutput<T extends { content: unknown[]; details?: unknown }>(
+  result: T,
+  fullOutput: FullOutputRef | undefined,
+): T {
+  if (!fullOutput || !Array.isArray(result?.content)) return result;
+  return {
+    ...result,
+    content: [...result.content, ...trailerContent(fullOutput)],
+    details: withFullOutputDetails(result.details, fullOutput),
+  } as T;
+}

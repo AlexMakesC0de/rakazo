@@ -1,4 +1,5 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
+import type { FullOutputRef } from "../full-outputs/full-outputs.js";
 
 /** Opens the recalled-memory history message, which context trimming keeps. */
 export const RECALLED_MEMORY_LEAD = "Memory recalled from earlier conversations.";
@@ -60,3 +61,12 @@ export const readOutputPastEnd = (from: number, lines: number) =>
   `Line ${from} is past the end: the output has ${lines} lines.`;
 
 export const READ_OUTPUT_REVERSED = "to must not come before from.";
+
+/** Names a cut result's full text, which read_output reads back within the run. */
+export function fullOutputTrailer(ref: FullOutputRef): string {
+  const shown =
+    ref.from === undefined || ref.to === undefined
+      ? ""
+      : `; this read showed lines ${ref.from}-${ref.to}`;
+  return `[Full output: ${ref.id}, ${ref.lines} ${ref.lines === 1 ? "line" : "lines"}${shown}. Read any part with read_output.]`;
+}
