@@ -8,6 +8,7 @@ import {
   MEMORY_INDEX_PATH,
   PAGE_ICON_COLORS,
   PAGE_LIST_MAX_LIMIT,
+  PLAN_BLOCKED_REASON_MAX_LENGTH,
   PLAN_MAX_STEPS,
   PLAN_STEP_MAX_LENGTH,
   PlanStepStatus,
@@ -172,19 +173,27 @@ export const conversationTools: ConnectorTool[] = [
   {
     name: "update_plan",
     description:
-      "Show the user a short task list for work that takes several steps, and keep it current. Send the whole plan as `items` when you start or when it changes, then `advance` as each step finishes. Keep exactly one step in progress while working and none when done.",
+      "Show the user a short task list for work that takes several steps, and keep it current. Send the whole plan as `items` when you start or when it changes, then `advance` as each step finishes. Keep exactly one step in progress while working and none when done. Mark a step `blocked` when it waits on the user or another bot, with `waitingOn` and a short `reason`; when you end a turn with a question, block the step that needs the answer on the user. Send an empty `items` list to drop the plan when the user says to stop.",
     inputSchema: {
       type: "object",
       properties: {
         items: {
           type: "array",
-          minItems: 1,
           maxItems: PLAN_MAX_STEPS,
           items: {
             type: "object",
             properties: {
               content: { type: "string", minLength: 1, maxLength: PLAN_STEP_MAX_LENGTH },
               status: { type: "string", enum: PlanStepStatus.options },
+              waitingOn: {
+                type: "object",
+                properties: {
+                  kind: { type: "string", enum: ["user", "bot"] },
+                  botId: { type: "string" },
+                },
+                required: ["kind"],
+              },
+              reason: { type: "string", minLength: 1, maxLength: PLAN_BLOCKED_REASON_MAX_LENGTH },
             },
             required: ["content", "status"],
           },
