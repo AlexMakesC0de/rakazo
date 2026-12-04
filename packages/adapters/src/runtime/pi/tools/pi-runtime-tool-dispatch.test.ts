@@ -2883,7 +2883,7 @@ describe("Pi connector tool dispatch", () => {
         prompt: "write it",
         instructions: "Use the destination.",
         history: [],
-        tools: [destinationTool],
+        tools: [destinationTool, readOutputTool],
         model: { provider: "test", id: "dispatch-test-model" },
         executeTool,
       },
@@ -2991,6 +2991,41 @@ describe("Pi connector tool dispatch", () => {
     // The kept text is cleaned before it is stored, and the run reads it back.
     expect(read?.content[0]!.text).toContain("using [redacted]");
     expect(read?.content[0]!.text).not.toContain("fake-run-secret-0000");
+  });
+
+  it("keeps nothing and names no full output when the run does not offer read_output", async () => {
+    const log = Array.from({ length: 2_000 }, (_, line) => `line ${line + 1}: done`).join("\n");
+    fakeAgentState.invoke = {
+      name: "destination_write",
+      args: { collection: "notes", title: "Result", body: "Done" },
+    };
+
+    for await (const _event of new PiAgentRuntime().run(
+      {
+        botId: "b",
+        threadId: "t",
+        runId: "no-read-output",
+        prompt: "build it",
+        instructions: "Use the destination.",
+        history: [],
+        tools: [destinationTool],
+        model: { provider: "test", id: "dispatch-test-model" },
+        executeTool: vi.fn(async () => ({ stdout: log, stderr: "", code: 0 })),
+      },
+      {
+        operationId: "no-read-output",
+        traceId: "no-read-output",
+        spaceId: "w",
+        userId: "u",
+        signal: new AbortController().signal,
+      },
+    )) {
+      // Exhaust so the fake agent executes the tool.
+    }
+
+    const result = fakeAgentState.toolResult as { content: unknown[]; details: unknown };
+    expect(result.content).toHaveLength(1);
+    expect(result.details).not.toHaveProperty("fullOutput");
   });
 
   it("answers read_output inside the runtime without the executor", async () => {

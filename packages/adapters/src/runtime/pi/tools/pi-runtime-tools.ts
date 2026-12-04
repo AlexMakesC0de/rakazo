@@ -857,8 +857,8 @@ export interface ToolHost {
   captureCheckpoint?: (toolCallId: string, executionId: string) => Promise<void>;
   /** Shell commands that returned output and are still running. */
   pendingShells: Array<Promise<FinishedShellCommand>>;
-  /** The full text of results this run's model received cut, for read_output. */
-  fullOutputs: FullOutputs;
+  /** The full text of results this run's model received cut, when it offers read_output. */
+  fullOutputs?: FullOutputs;
   /** Model responses started by the main agent. Helpers reset it, so each of their calls counts. */
   modelResponses?: number;
   /** Connector tools find_tool found this turn, by id, for use_tool to run. */

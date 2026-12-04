@@ -48,6 +48,8 @@ Limits:
 
 A dropped or unknown id reads back as gone.
 
+A run whose tools do not include `read_output` (a bot that disabled it, or a run it is not offered in) gets no store: nothing is kept and no trailer names a tool the model cannot call.
+
 ### What is rendered and kept
 
 Text is rendered line-oriented before anything is cut:

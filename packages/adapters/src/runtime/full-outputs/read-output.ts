@@ -86,10 +86,10 @@ function around(matches: readonly number[], context: number, total: number): num
 }
 
 export function readOutput(
-  store: FullOutputs,
+  store: FullOutputs | undefined,
   args: ReadOutputArgs,
 ): { text: string; fullOutput?: FullOutputRef } {
-  const entry = store.get(args.id);
+  const entry = store?.get(args.id);
   if (!entry) return { text: FULL_OUTPUT_GONE };
   const lines = outputLines(entry.text);
   const total = lines.length;
@@ -144,7 +144,7 @@ export function readOutput(
 }
 
 /** read_output's answer from this run's own full outputs; details name the lines it showed. */
-export function readOutputResult(store: FullOutputs, args: Record<string, unknown>) {
+export function readOutputResult(store: FullOutputs | undefined, args: Record<string, unknown>) {
   const { text, fullOutput } = readOutput(store, readOutputArgs(args));
   return {
     content: [{ type: "text" as const, text }],

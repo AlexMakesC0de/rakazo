@@ -43,11 +43,16 @@ export interface KeptCall {
 }
 
 /**
- * Keeps a text under the call's tool, cleaned of secrets first. Keeping is best effort: a failure
- * keeps nothing, so the result goes out as it would without a full output.
+ * Keeps a text under the call's tool, cleaned of secrets first. A run without a store does not
+ * offer read_output, so nothing is kept and no trailer names a tool it cannot call. Keeping is
+ * best effort: a failure keeps nothing, so the result goes out as it would without a full output.
  */
-function keep(store: FullOutputs, call: KeptCall, text: () => string): FullOutputRef | undefined {
-  if (SECRET_TOOL.test(call.toolName) || NEVER_KEPT.has(call.toolName)) return undefined;
+function keep(
+  store: FullOutputs | undefined,
+  call: KeptCall,
+  text: () => string,
+): FullOutputRef | undefined {
+  if (!store || SECRET_TOOL.test(call.toolName) || NEVER_KEPT.has(call.toolName)) return undefined;
   try {
     const clean = cleanToolText(text(), call.secrets ?? []);
     if (!clean.trim()) return undefined;
@@ -75,7 +80,7 @@ function deliveredLength(result: unknown): number {
 
 /** Keeps a result the model receives cut. Callers pass no result they keep whole. */
 export function keepCutResult(
-  store: FullOutputs,
+  store: FullOutputs | undefined,
   call: KeptCall,
   result: unknown,
 ): FullOutputRef | undefined {
@@ -128,9 +133,11 @@ export function keepShortenedText(
 }
 
 /** Keeps a finished background shell's long stream, which has no tool call of its own. */
-export function shellStreamKeeper(store: FullOutputs, secrets?: readonly string[]) {
-  return (text: string) =>
-    keep(store, { toolName: "shell", ...(secrets ? { secrets } : {}) }, () => text);
+export function shellStreamKeeper(store: FullOutputs | undefined, secrets?: readonly string[]) {
+  return store
+    ? (text: string) =>
+        keep(store, { toolName: "shell", ...(secrets ? { secrets } : {}) }, () => text)
+    : undefined;
 }
 
 export function trailerContent(fullOutput: FullOutputRef | undefined) {

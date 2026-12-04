@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { sliceWellFormed } from "@rakazo/core";
+import { READ_OUTPUT } from "./read-output.tool-definition.js";
 
 /** A stored output's id and line count; a read_output answer also names the lines it showed. */
 export interface FullOutputRef {
@@ -109,6 +110,11 @@ export class FullOutputs {
   get(id: string): FullOutput | undefined {
     return this.entries.get(id);
   }
+}
+
+/** A run's full outputs, kept only when the run offers read_output to read them back. */
+export function fullOutputsFor(tools: readonly { name: string }[]): FullOutputs | undefined {
+  return tools.some((tool) => tool.name === READ_OUTPUT) ? new FullOutputs() : undefined;
 }
 
 /** The full output a tool result's details name, if they name one. */
