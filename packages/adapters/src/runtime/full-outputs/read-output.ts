@@ -1,3 +1,4 @@
+import { getLogger } from "@rakazo/logging";
 import {
   FULL_OUTPUT_GONE,
   READ_OUTPUT_REVERSED,
@@ -145,7 +146,15 @@ export function readOutput(
 
 /** read_output's answer from this run's own full outputs; details name the lines it showed. */
 export function readOutputResult(store: FullOutputs | undefined, args: Record<string, unknown>) {
-  const { text, fullOutput } = readOutput(store, readOutputArgs(args));
+  const parsed = readOutputArgs(args);
+  const digest = store?.get(parsed.id)?.digest;
+  // Reading an output the model had a digest for counts against that reducer.
+  if (digest)
+    getLogger().info("full_output.read_back", {
+      "full_output.id": parsed.id,
+      "digest.reducer": digest,
+    });
+  const { text, fullOutput } = readOutput(store, parsed);
   return {
     content: [{ type: "text" as const, text }],
     details: fullOutput ? { fullOutput } : {},

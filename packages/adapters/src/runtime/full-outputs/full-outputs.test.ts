@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { FULL_OUTPUT_LINE_MAX_CHARS, FullOutputs, fullOutputDigest } from "./full-outputs.js";
+import {
+  FULL_OUTPUT_LINE_MAX_CHARS,
+  FullOutputs,
+  fullOutputDigest,
+  outputDigestsEnabled,
+} from "./full-outputs.js";
 
 describe("FullOutputs", () => {
   it("gives each output an out_ id from its tool and text and counts its lines", () => {
@@ -67,5 +72,15 @@ describe("FullOutputs", () => {
     const first = store.keep({ toolName: "shell", text: "same log" });
     expect(store.keep({ toolName: "shell", text: "same log" })).toEqual(first);
     expect(store.keep({ toolName: "web_search", text: "same log" }).id).not.toBe(first.id);
+  });
+});
+
+describe("outputDigestsEnabled", () => {
+  it("is on unless OUTPUT_DIGESTS says off, and refuses any other value", () => {
+    expect(outputDigestsEnabled({})).toBe(true);
+    expect(outputDigestsEnabled({ OUTPUT_DIGESTS: " Off " })).toBe(false);
+    expect(() => outputDigestsEnabled({ OUTPUT_DIGESTS: "sometimes" })).toThrow(
+      'OUTPUT_DIGESTS must be on or off, got "sometimes"',
+    );
   });
 });

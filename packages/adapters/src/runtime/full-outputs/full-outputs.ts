@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { sliceWellFormed } from "@rakazo/core";
+import type { DigestReducer } from "./digests/output-digest.js";
 import { READ_OUTPUT } from "./read-output.tool-definition.js";
 
 /** A stored output's id and line count; a read_output answer also names the lines it showed. */
@@ -19,6 +20,8 @@ export interface FullOutput {
   lines: number;
   /** The text passed the entry limit and stops at the last line break before it. */
   cut: boolean;
+  /** The reducer whose digest the model received in place of the cut text, if any. */
+  digest?: DigestReducer;
 }
 
 /** Characters kept per output (about 2 MB) and per run (about 16 MB). */
@@ -30,7 +33,7 @@ export const FULL_OUTPUT_LINE_MAX_CHARS = 2_000;
 const LONG_LINE = new RegExp(`[^\\n]{${FULL_OUTPUT_LINE_MAX_CHARS + 1},}`, "g");
 
 /** The text with each long line split into lines of at most the line width, never inside a pair. */
-function wrapLongLines(text: string): string {
+export function wrapLongLines(text: string): string {
   return text.replace(LONG_LINE, (line) => {
     const rows: string[] = [];
     for (let start = 0; start < line.length; ) {
@@ -79,6 +82,8 @@ export class FullOutputs {
   constructor(
     private readonly limits = { entry: FULL_OUTPUT_MAX_CHARS, run: FULL_OUTPUTS_RUN_MAX_CHARS },
     private readonly digest = fullOutputDigest,
+    /** Whether cut results get digests (see outputDigestsEnabled). */
+    readonly outputDigests = true,
   ) {}
 
   /**
@@ -118,11 +123,30 @@ export class FullOutputs {
   get(id: string): FullOutput | undefined {
     return this.entries.get(id);
   }
+
+  /** Records that the model received a digest for this output, so a later read can be counted. */
+  noteDigest(id: string, reducer: DigestReducer): void {
+    const entry = this.entries.get(id);
+    if (entry) entry.digest = reducer;
+  }
+}
+
+/** Whether cut results get digests: `OUTPUT_DIGESTS` unset or `on` keeps them, `off` turns them off. */
+export function outputDigestsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const raw = env.OUTPUT_DIGESTS?.trim().toLowerCase();
+  if (!raw || raw === "on") return true;
+  if (raw === "off") return false;
+  throw new Error(`OUTPUT_DIGESTS must be on or off, got "${raw}"`);
 }
 
 /** A run's full outputs, kept only when the run offers read_output to read them back. */
-export function fullOutputsFor(tools: readonly { name: string }[]): FullOutputs | undefined {
-  return tools.some((tool) => tool.name === READ_OUTPUT) ? new FullOutputs() : undefined;
+export function fullOutputsFor(
+  tools: readonly { name: string }[],
+  env: NodeJS.ProcessEnv = process.env,
+): FullOutputs | undefined {
+  return tools.some((tool) => tool.name === READ_OUTPUT)
+    ? new FullOutputs(undefined, undefined, outputDigestsEnabled(env))
+    : undefined;
 }
 
 /** The full output a tool result's details name, if they name one. */

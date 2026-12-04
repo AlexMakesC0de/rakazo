@@ -1,3 +1,4 @@
+import { getLogger } from "@rakazo/logging";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import {
   FULL_OUTPUT_TRAILER,
@@ -7,8 +8,11 @@ import {
   OMITTED_TEXT_BEFORE_USE,
 } from "../context/runtime-context.prompt.js";
 import { TOOL_RESULT_TEXT_LIMIT } from "../pi/pi-runtime-limits.js";
+import type { OutputDigest } from "./digests/output-digest.js";
+import { digestOutput } from "./digests/output-digest.js";
 import {
   agentResultTexts,
+  cleanTerminalText,
   cleanToolText,
   isAgentToolResult,
   NOT_KEPT_NOTE,
@@ -17,7 +21,7 @@ import {
   SECRET_TOOL,
 } from "./full-output-text.js";
 import type { FullOutputRef, FullOutputs } from "./full-outputs.js";
-import { fullOutputOf, withFullOutputDetails } from "./full-outputs.js";
+import { fullOutputOf, withFullOutputDetails, wrapLongLines } from "./full-outputs.js";
 import { READ_OUTPUT } from "./read-output.tool-definition.js";
 
 /**
@@ -43,6 +47,18 @@ export interface KeptCall {
   secrets?: readonly string[];
 }
 
+/** A kept output and the text it was kept from. */
+export interface KeptOutput {
+  fullOutput: FullOutputRef;
+  /** Cleaned, long lines wrapped as stored, and not yet cut at the store's entry limit. */
+  text: string;
+}
+
+/** A cut result kept when delivered, with the result itself for its digest. */
+export interface KeptCut extends KeptOutput {
+  value: unknown;
+}
+
 /**
  * Keeps a text under the call's tool, cleaned of secrets first. A run without a store does not
  * offer read_output, so nothing is kept and no trailer names a tool it cannot call.
@@ -51,15 +67,16 @@ function keep(
   store: FullOutputs | undefined,
   call: KeptCall,
   text: () => string,
-): FullOutputRef | undefined {
+): KeptOutput | undefined {
   if (!store || SECRET_TOOL.test(call.toolName) || NEVER_KEPT.has(call.toolName)) return undefined;
-  const clean = cleanToolText(text(), call.secrets ?? []);
+  const clean = wrapLongLines(cleanToolText(text(), call.secrets ?? []));
   if (!clean.trim()) return undefined;
-  return store.keep({
+  const fullOutput = store.keep({
     toolName: call.toolName,
     ...(call.toolCallId ? { toolCallId: call.toolCallId } : {}),
     text: clean,
   });
+  return { fullOutput, text: clean };
 }
 
 /** The length of the text the model is sent for a result before it is clipped. */
@@ -79,9 +96,10 @@ export function keepCutResult(
   store: FullOutputs | undefined,
   call: KeptCall,
   result: unknown,
-): FullOutputRef | undefined {
+): KeptCut | undefined {
   if (deliveredLength(result) <= TOOL_RESULT_TEXT_LIMIT) return undefined;
-  return keep(store, call, () => renderToolResult(result));
+  const kept = keep(store, call, () => renderToolResult(result));
+  return kept && { ...kept, value: result };
 }
 
 const OMISSION_MARKERS = [OMITTED_BEFORE_USE, OMITTED_TEXT_BEFORE_USE, OMITTED_AFTER_USE];
@@ -130,15 +148,45 @@ export function keepShortenedText(
   parts: readonly string[] = [text],
 ): FullOutputRef | undefined {
   if (alreadyCut(text, parts)) return undefined;
-  return keep(store, call, () => renderContextText(text));
+  return keep(store, call, () => renderContextText(text))?.fullOutput;
 }
 
-/** Keeps a finished background shell's long stream, which has no tool call of its own. */
+/** Marks the output as digested and logs one line, to measure what each reducer saves. */
+function recordDigest(
+  store: FullOutputs,
+  toolName: string,
+  fullOutput: FullOutputRef,
+  digest: OutputDigest,
+  charsBefore: number,
+) {
+  store.noteDigest(fullOutput.id, digest.reducer);
+  getLogger().info("full_output.digest", {
+    "tool.name": toolName,
+    "digest.reducer": digest.reducer,
+    "digest.chars_before": charsBefore,
+    "digest.chars_after": digest.text.length,
+    "full_output.id": fullOutput.id,
+  });
+}
+
+/**
+ * Keeps a finished background shell's long stream, which has no tool call of its own, and makes
+ * its digest when one applies.
+ */
 export function shellStreamKeeper(store: FullOutputs | undefined, secrets?: readonly string[]) {
-  return store
-    ? (text: string) =>
-        keep(store, { toolName: "shell", ...(secrets ? { secrets } : {}) }, () => text)
-    : undefined;
+  if (!store) return undefined;
+  return (text: string, stream: { exitCode: number; deliveredChars: number }) => {
+    const kept = keep(store, { toolName: "shell", ...(secrets ? { secrets } : {}) }, () =>
+      cleanTerminalText(text),
+    );
+    if (!kept) return undefined;
+    const digest = store.outputDigests
+      ? digestOutput({ toolName: "shell", text: kept.text, exitCode: stream.exitCode })
+      : null;
+    if (!digest) return { fullOutput: kept.fullOutput };
+    recordDigest(store, "shell", kept.fullOutput, digest, stream.deliveredChars);
+    return { fullOutput: kept.fullOutput, digest: digest.text };
+  };
 }
 
 export function trailerContent(fullOutput: FullOutputRef | undefined) {
@@ -158,6 +206,40 @@ export function withFullOutput<T extends { content: unknown[]; details?: unknown
     ...result,
     content: [...result.content, ...trailerContent(fullOutput)],
     details: withFullOutputDetails(result.details, fullOutput),
+  } as T;
+}
+
+const isTextPart = (part: unknown): part is { type: "text"; text: string } =>
+  !!part &&
+  typeof part === "object" &&
+  (part as { type?: unknown }).type === "text" &&
+  typeof (part as { text?: unknown }).text === "string";
+
+/**
+ * A delivered result whose text parts give way to one digest of its full output, images kept.
+ * Applied where the result is delivered, never to the tool's own result, so the loop guard and
+ * audit hooks see what the tool returned. Without a digest, or with digests off, the result is
+ * returned as it is.
+ */
+export function withOutputDigest<T extends { content: unknown[] }>(
+  result: T,
+  toolName: string,
+  kept: KeptCut | undefined,
+  store: FullOutputs | undefined,
+): T {
+  if (!kept || !store?.outputDigests || !Array.isArray(result?.content)) return result;
+  const digest = digestOutput({ toolName, text: kept.text, value: kept.value });
+  if (!digest) return result;
+  const replaced = result.content
+    .filter(isTextPart)
+    .reduce((chars, part) => chars + part.text.length, 0);
+  recordDigest(store, toolName, kept.fullOutput, digest, replaced);
+  return {
+    ...result,
+    content: [
+      { type: "text" as const, text: digest.text },
+      ...result.content.filter((part) => !isTextPart(part)),
+    ],
   } as T;
 }
 

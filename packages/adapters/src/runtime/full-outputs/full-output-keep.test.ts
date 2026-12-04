@@ -1,14 +1,21 @@
-import { describe, expect, it, vi } from "vitest";
+import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { bounded } from "../../runs/turn/tool-step-calls.js";
 import { shortenToolResultText } from "../context/context-selection.js";
 import {
+  DIGEST_LABEL,
   fullOutputTrailer,
   OMITTED_AFTER_USE,
   OMITTED_BEFORE_USE,
   OMITTED_TEXT_BEFORE_USE,
 } from "../context/runtime-context.prompt.js";
 import { clipToolResultContent, TOOL_RESULT_TEXT_LIMIT } from "../pi/pi-runtime-limits.js";
-import { keepCutResult, keepShortenedText, withFullOutput } from "./full-output-keep.js";
+import {
+  keepCutResult,
+  keepShortenedText,
+  withFullOutput,
+  withOutputDigest,
+} from "./full-output-keep.js";
 import { renderToolResult } from "./full-output-text.js";
 import { FullOutputs } from "./full-outputs.js";
 
@@ -18,13 +25,13 @@ describe("keepCutResult", () => {
   it("keeps a result the model receives cut, rendered and cleaned", () => {
     const store = new FullOutputs();
     const result = { stdout: `${longLog}\nusing fake-run-secret-0000`, stderr: "", code: 1 };
-    const ref = keepCutResult(
+    const kept = keepCutResult(
       store,
       { toolName: "shell", toolCallId: "exec-1", secrets: ["fake-run-secret-0000"] },
       result,
     );
-    expect(ref?.lines).toBe(1_004);
-    expect(store.get(ref!.id)).toMatchObject({
+    expect(kept?.fullOutput.lines).toBe(1_004);
+    expect(store.get(kept!.fullOutput.id)).toMatchObject({
       toolCallId: "exec-1",
       text: renderToolResult({ ...result, stdout: `${longLog}\nusing [redacted]` }),
     });
@@ -43,7 +50,7 @@ describe("keepCutResult", () => {
   it("keeps an agent result whose text parts together pass the limit", () => {
     const store = new FullOutputs();
     const half = "line\n".repeat(TOOL_RESULT_TEXT_LIMIT / 10 + 1);
-    const ref = keepCutResult(
+    const kept = keepCutResult(
       store,
       { toolName: "mcp__docs__fetch" },
       {
@@ -55,7 +62,7 @@ describe("keepCutResult", () => {
         details: {},
       },
     );
-    expect(store.get(ref!.id)?.text).toBe(`${half}\n\n${half}`);
+    expect(store.get(kept!.fullOutput.id)?.text).toBe(`${half}\n\n${half}`);
   });
 
   it("never keeps the secret tools or tools that page or look again", () => {
@@ -75,6 +82,15 @@ describe("keepCutResult", () => {
       expect(keepCutResult(store, { toolName }, cut), toolName).toBeUndefined();
   });
 
+  it("returns the text before the store's entry limit, so a digest reads the output's real end", () => {
+    const store = new FullOutputs({ entry: 1_000, run: 1_000_000 });
+    const result = { stdout: longLog, stderr: "", code: 1 };
+    const kept = keepCutResult(store, { toolName: "shell" }, result);
+    expect(store.get(kept!.fullOutput.id)?.cut).toBe(true);
+    expect(kept!.text.endsWith("exit code: 1")).toBe(true);
+    expect(kept!.value).toBe(result);
+  });
+
   it("lets a failure to keep reach the caller", () => {
     const store = new FullOutputs();
     vi.spyOn(store, "keep").mockImplementation(() => {
@@ -92,7 +108,7 @@ describe("keepShortenedText", () => {
     const result = { stdout: longLog, stderr: "", code: 0 };
     const delivered = keepCutResult(store, { toolName: "shell" }, result);
     expect(keepShortenedText(store, { toolName: "shell" }, JSON.stringify(result))).toEqual(
-      delivered,
+      delivered?.fullOutput,
     );
   });
 });
@@ -178,5 +194,56 @@ describe("withFullOutput", () => {
       result: ["row"],
       fullOutput,
     });
+  });
+});
+
+describe("withOutputDigest", () => {
+  const letter = (n: number) => "abcdefghijklmnopqrstuvwxyz"[n % 26]!;
+  const failing = {
+    stdout: "",
+    stderr: [
+      ...Array.from({ length: 700 }, (_, n) => `  ✓ case ${letter(n)} passes`),
+      "FAIL src/invoice.test.ts > rounds tax",
+      ...Array.from({ length: 300 }, (_, n) => `  ✓ later ${letter(n)} passes`),
+    ].join("\n"),
+    code: 1,
+  };
+  const image = { type: "image", data: "aW1n", mimeType: "image/png" };
+  const delivered = { content: [{ type: "text", text: "cut…" }, image], details: failing };
+
+  afterEach(() => installLogger(createLogger({ service: "rakazo", level: "off", sinks: [] })));
+
+  it("replaces the text parts with the digest, keeps images and logs what it saved", () => {
+    const sink = createTestSink();
+    installLogger(createLogger({ service: "test", sinks: [sink] }));
+    const store = new FullOutputs();
+    const kept = keepCutResult(store, { toolName: "shell" }, failing)!;
+    const digested = withOutputDigest(delivered, "shell", kept, store);
+    expect(digested.content).toHaveLength(2);
+    expect((digested.content[0] as { text: string }).text.startsWith(`${DIGEST_LABEL}\n`)).toBe(
+      true,
+    );
+    expect(digested.content[1]).toEqual(image);
+    expect(withFullOutput(digested, kept.fullOutput).content.at(-1)).toEqual({
+      type: "text",
+      text: fullOutputTrailer(kept.fullOutput),
+    });
+    expect(store.get(kept.fullOutput.id)?.digest).toBe("log");
+    expect(sink.events).toContainEqual(
+      expect.objectContaining({
+        message: "full_output.digest",
+        "tool.name": "shell",
+        "digest.reducer": "log",
+        "digest.chars_before": 4,
+        "digest.chars_after": (digested.content[0] as { text: string }).text.length,
+        "full_output.id": kept.fullOutput.id,
+      }),
+    );
+  });
+
+  it("leaves the result exactly as part 1 made it when digests are off", () => {
+    const store = new FullOutputs(undefined, undefined, false);
+    const kept = keepCutResult(store, { toolName: "shell" }, failing);
+    expect(withOutputDigest(delivered, "shell", kept, store)).toBe(delivered);
   });
 });

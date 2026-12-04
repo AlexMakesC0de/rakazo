@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   FULL_OUTPUT_GONE,
   READ_OUTPUT_REVERSED,
@@ -130,10 +131,27 @@ describe("readOutput", () => {
 });
 
 describe("readOutputResult", () => {
+  afterEach(() => installLogger(createLogger({ service: "rakazo", level: "off", sinks: [] })));
+
   it("answers with the text and records the lines it showed in details", () => {
     expect(readOutputResult(storeWith("only"), { id: "out_test0001" })).toEqual({
       content: [{ type: "text", text: `${readOutputLinesHeader(1, 1, 1, false)}\n1:only` }],
       details: { fullOutput: { id: "out_test0001", lines: 1, from: 1, to: 1 } },
     });
+  });
+
+  it("logs a read of an output that had a digest", () => {
+    const sink = createTestSink();
+    installLogger(createLogger({ service: "test", sinks: [sink] }));
+    const store = storeWith("only");
+    store.noteDigest("out_test0001", "log");
+    readOutputResult(store, { id: "out_test0001" });
+    expect(sink.events).toContainEqual(
+      expect.objectContaining({
+        message: "full_output.read_back",
+        "full_output.id": "out_test0001",
+        "digest.reducer": "log",
+      }),
+    );
   });
 });
