@@ -63,6 +63,8 @@ import {
 import {
   FULL_OUTPUT_EVAL_CASES,
   FULL_OUTPUT_FIXTURE_VERSION,
+  FULL_OUTPUT_JUDGE_CALIBRATION,
+  FULL_OUTPUT_JUDGE_VERSION,
 } from "../evals/suites/full-outputs.js";
 import {
   GROUP_EVAL_CASES,
@@ -259,7 +261,11 @@ async function main() {
     "bot-files": { cases: BOT_FILES_EVAL_CASES, fixtureVersion: BOT_FILES_FIXTURE_VERSION },
     pages: { cases: PAGES_EVAL_CASES, fixtureVersion: PAGES_FIXTURE_VERSION },
     plans: { cases: PLAN_EVAL_CASES, fixtureVersion: PLAN_FIXTURE_VERSION },
-    "full-outputs": { cases: FULL_OUTPUT_EVAL_CASES, fixtureVersion: FULL_OUTPUT_FIXTURE_VERSION },
+    "full-outputs": {
+      cases: FULL_OUTPUT_EVAL_CASES,
+      fixtureVersion: FULL_OUTPUT_FIXTURE_VERSION,
+      judge: { version: FULL_OUTPUT_JUDGE_VERSION, calibration: FULL_OUTPUT_JUDGE_CALIBRATION },
+    },
     apps: {
       cases: APPS_EVAL_CASES,
       fixtureVersion: APPS_FIXTURE_VERSION,
