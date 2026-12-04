@@ -33,3 +33,30 @@ export const OMITTED_TEXT_BEFORE_USE =
   "[Tool result truncated to fit context; inspect original evidence before claiming omitted details.]";
 export const OMITTED_AFTER_USE =
   "[Earlier result shortened after you read it; statements made from it stand. Re-run the tool only if you need the omitted text.]";
+
+export const FULL_OUTPUT_GONE =
+  "That output is gone (it was from an earlier turn or was dropped for space); run the tool again.";
+
+const cutNote = (cut: boolean, lines: number) =>
+  cut ? ` (kept up to line ${lines}; the rest was over the size limit)` : "";
+
+export const readOutputLinesHeader = (from: number, to: number, lines: number, cut: boolean) =>
+  `Lines ${from}-${to} of ${lines}${cutNote(cut, lines)}`;
+
+export const readOutputMatchesHeader = (
+  first: number,
+  last: number,
+  matches: number,
+  lines: number,
+  cut: boolean,
+) => `Matches ${first}-${last} of ${matches}${cutNote(cut, lines)}`;
+
+export const readOutputNext = (from: number) => `More remains: read again with from: ${from}.`;
+
+export const readOutputNoMatches = (find: string, from: number, to: number, lines: number) =>
+  `No line from ${from} to ${to} of ${lines} contains "${find}".`;
+
+export const readOutputPastEnd = (from: number, lines: number) =>
+  `Line ${from} is past the end: the output has ${lines} lines.`;
+
+export const READ_OUTPUT_REVERSED = "to must not come before from.";
