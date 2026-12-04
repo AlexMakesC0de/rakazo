@@ -1,7 +1,13 @@
 import type { AgentRuntimeEvent } from "@rakazo/adapter-kit";
-import { PLAN_STEP_MAX_LENGTH } from "@rakazo/contracts";
+import { PLAN_BLOCKED_REASON_MAX_LENGTH, PLAN_STEP_MAX_LENGTH } from "@rakazo/contracts";
 import { isBackgroundRunTrigger, redactSecrets, redactSecretsAfter } from "@rakazo/core";
-import { RunHistoryWriteError, recordUsage, runLeaseTopic } from "@rakazo/db";
+import {
+  appendEventInTransaction,
+  RunHistoryWriteError,
+  recordUsage,
+  runLeaseTopic,
+  saveTaskList,
+} from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import { withRuntimeCleanup } from "../../runtime/runtime-stream.js";
@@ -385,25 +391,61 @@ async function handBackBetweenSteps(ctx: RunContext, checkpoint: string): Promis
   return ended ?? false;
 }
 
-/** The bot's task list changed: show the new one under the reply and keep it for the saved one. */
+/**
+ * The bot's task list changed: show the new one under the reply, keep it for the saved one, and,
+ * when the run serves an owner's message, save the bot's list for this chat with its event.
+ */
 async function publishPlan(ctx: RunContext, event: RuntimeEvent<"plan">) {
   const { deps, run, runId, bot, thread } = ctx;
   const steps = event.steps.map((step) => ({
+    ...step,
     // Redacted first, so the cap cannot leave part of a secret behind.
     content: redactSecrets(step.content, ctx.secrets).slice(0, PLAN_STEP_MAX_LENGTH),
-    status: step.status,
+    ...(step.reason === undefined
+      ? {}
+      : {
+          reason: redactSecrets(step.reason, ctx.secrets).slice(0, PLAN_BLOCKED_REASON_MAX_LENGTH),
+        }),
   }));
   ctx.state.reply.plan = steps;
   // A background run's chat rows stay hidden, so its list would show nowhere.
   if (isBackgroundRunTrigger(run.trigger)) return;
-  await deps.events.append({
+  const planEvent = {
     spaceId: run.spaceId,
     threadId: thread.id,
     botId: bot.id,
-    type: "thread.plan",
+    type: "thread.plan" as const,
     runId,
     payload: { steps },
-  });
+  };
+  const { rootMessageId } = run;
+  if (!rootMessageId) {
+    await deps.events.append(planEvent);
+    return;
+  }
+  let seq: number;
+  try {
+    seq = await deps.prisma.$transaction(async (tx) => {
+      // The event checks the lease first, so an attempt that lost the run saves no list.
+      const appended = await appendEventInTransaction(tx, {
+        ...planEvent,
+        lease: { owner: ctx.workerId, fence: ctx.fence },
+      });
+      await saveTaskList(tx, {
+        spaceId: run.spaceId,
+        botId: bot.id,
+        threadId: thread.id,
+        rootMessageId,
+        steps,
+      });
+      return appended.seq;
+    });
+  } catch (error) {
+    // A Stop or a newer attempt took the run first; finalizing decides what this attempt may still write.
+    if (error instanceof RunHistoryWriteError) return;
+    throw error;
+  }
+  await deps.events.notify(thread.id, seq);
 }
 
 async function publishSubagent(ctx: RunContext, event: RuntimeEvent<"subagent">) {
