@@ -1,7 +1,7 @@
 import { deferred } from "@rakazo/core/test-async";
 import { describe, expect, it } from "vitest";
 import { automated } from "../../messaging/automated-messages.prompt.js";
-import { fullOutputTrailer } from "../../runtime/context/runtime-context.prompt.js";
+import { DIGEST_LABEL, fullOutputTrailer } from "../../runtime/context/runtime-context.prompt.js";
 import { shellStreamKeeper } from "../../runtime/full-outputs/full-output-keep.js";
 import { FullOutputs } from "../../runtime/full-outputs/full-outputs.js";
 import { TOOL_RESULT_TEXT_LIMIT } from "../../runtime/pi/pi-runtime-limits.js";
@@ -431,6 +431,19 @@ describe("deliverFinishedShells", () => {
     const kept = store.get("out_test0001")?.text;
     expect(kept?.startsWith(LONG_OUTPUT)).toBe(true);
     expect(kept).not.toContain("sk-shell-secret");
+  });
+
+  it("gives a long finished stream a digest in place of its cut text", async () => {
+    const followUps: string[] = [];
+    await deliverFinishedShells(
+      (text) => followUps.push(text),
+      [Promise.resolve({ stdout: LONG_OUTPUT, stderr: "", code: 1 })],
+      { toolResults: [] },
+      undefined,
+      shellStreamKeeper(new FullOutputs()),
+    );
+    expect(followUps[0]).toContain(`stdout:\n${DIGEST_LABEL}\nexit code: 1\n`);
+    expect(followUps[0]).toContain("L3002: ERROR: build failed");
   });
 
   it("lets a failure to keep a long finished stream reach the caller", async () => {

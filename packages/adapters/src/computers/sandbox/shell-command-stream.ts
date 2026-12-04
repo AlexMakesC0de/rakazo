@@ -71,8 +71,14 @@ export function isRunningShellCommand(result: unknown): result is RunningShellCo
   );
 }
 
-/** Keeps a long finished stream's full text and names it (see shellStreamKeeper). */
-export type KeepShellStream = (text: string) => FullOutputRef | undefined;
+/**
+ * Keeps a long finished stream's full text and names it, with the digest that stands in for its
+ * cut text when one is made (see shellStreamKeeper).
+ */
+export type KeepShellStream = (
+  text: string,
+  stream: { exitCode: number; deliveredChars: number },
+) => { fullOutput: FullOutputRef; digest?: string } | undefined;
 
 export function formatFinishedShellCommand(
   result: FinishedShellCommand,
@@ -81,18 +87,18 @@ export function formatFinishedShellCommand(
   // Delivered in the user's role after the turn, so marked as automated: models took
   // finished console output for the user replying.
   const parts = [automated("Shell command finished."), `exit code: ${result.code}`];
-  if (result.stdout) parts.push(`stdout:\n${keepHeadAndTail(result.stdout, keep)}`);
-  if (result.stderr) parts.push(`stderr:\n${keepHeadAndTail(result.stderr, keep)}`);
+  if (result.stdout) parts.push(`stdout:\n${keepHeadAndTail(result.stdout, result.code, keep)}`);
+  if (result.stderr) parts.push(`stderr:\n${keepHeadAndTail(result.stderr, result.code, keep)}`);
   return parts.join("\n");
 }
 
 // Build and install failures print last, so keep the tail as well as the head. A cut stream is
-// kept whole and named after the cut text.
-function keepHeadAndTail(text: string, keep?: KeepShellStream): string {
+// kept whole and named after the cut text, or after its digest when one is made.
+function keepHeadAndTail(text: string, exitCode: number, keep?: KeepShellStream): string {
   if (text.length <= TOOL_RESULT_TEXT_LIMIT) return text;
   const shortened = shortenPlainText(text, TOOL_RESULT_TEXT_LIMIT);
-  const fullOutput = keep?.(text);
-  return fullOutput ? `${shortened}\n${fullOutputTrailer(fullOutput)}` : shortened;
+  const kept = keep?.(text, { exitCode, deliveredChars: shortened.length });
+  return kept ? `${kept.digest ?? shortened}\n${fullOutputTrailer(kept.fullOutput)}` : shortened;
 }
 
 /**
