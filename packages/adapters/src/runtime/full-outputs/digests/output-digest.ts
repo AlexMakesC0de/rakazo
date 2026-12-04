@@ -1,0 +1,98 @@
+import {
+  DIGEST_FIRST_LINES,
+  DIGEST_LABEL,
+  DIGEST_LAST_LINES,
+} from "../../context/runtime-context.prompt.js";
+import { agentResultTexts, isShellResult } from "../full-output-text.js";
+import { headLines, tailLines } from "./digest-text.js";
+import { jsonDigest } from "./json-digest.js";
+import { logDigest } from "./log-digest.js";
+import { collapseRepeats, repetitionDigest } from "./repetition.js";
+
+export type DigestReducer = "json" | "log" | "repetition";
+
+export interface OutputDigest {
+  reducer: DigestReducer;
+  /** The one text part that replaces the result's text parts. */
+  text: string;
+}
+
+export interface DigestInput {
+  toolName: string;
+  /** The kept text before the store's entry limit cuts it, so its end is the output's real end. */
+  text: string;
+  /** The result as the tool returned it, for JSON and a shell result's exit code. */
+  value?: unknown;
+  /** A finished background stream's exit code, which its text does not carry. */
+  exitCode?: number | null;
+}
+
+export const LOG_DIGEST_PART_MAX_CHARS = 4_000;
+export const JSON_DIGEST_PART_MAX_CHARS = 6_000;
+const FIRST_LINES_MAX_CHARS = 1_000;
+const LAST_LINES_MAX_CHARS = 2_000;
+/** Build and test logs come from shells; prose with "Error:" in it is not a log. */
+const LOG_TOOLS: ReadonlySet<string> = new Set(["shell", "user_computer_shell"]);
+
+function parsedJson(text: string): unknown {
+  const start = text.trimStart()[0];
+  if (start !== "{" && start !== "[") return undefined;
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+}
+
+/** The JSON a result holds: the value itself, or its single text part parsed. A shell result is a log. */
+function jsonValue(value: unknown): unknown {
+  if (typeof value === "string") return parsedJson(value);
+  if (!value || typeof value !== "object" || isShellResult(value)) return undefined;
+  const content = (value as { content?: unknown }).content;
+  if (!Array.isArray(content)) return value;
+  const texts = agentResultTexts({ content });
+  return texts.length === 1 ? parsedJson(texts[0]!) : undefined;
+}
+
+function exitCodeOf(input: DigestInput): number | null | undefined {
+  if (input.exitCode !== undefined) return input.exitCode;
+  return isShellResult(input.value) ? input.value.code : undefined;
+}
+
+/** The digest under its label, then the first and last lines it does not already hold. */
+function withEnds(digest: string, text: string): string {
+  const head = `${DIGEST_LABEL}\n${digest}`;
+  const collapsed = collapseRepeats(text);
+  if (collapsed === digest) return head;
+  const room =
+    LOG_DIGEST_PART_MAX_CHARS -
+    head.length -
+    DIGEST_FIRST_LINES.length -
+    DIGEST_LAST_LINES.length -
+    6;
+  const first = headLines(collapsed, Math.min(FIRST_LINES_MAX_CHARS, Math.floor(room / 3)));
+  const rest = collapsed.slice(first.length + (collapsed[first.length] === "\n" ? 1 : 0));
+  const last = tailLines(rest, Math.min(LAST_LINES_MAX_CHARS, room - first.length));
+  return [
+    head,
+    `${DIGEST_FIRST_LINES}\n${first}`,
+    ...(last.trim() ? [`${DIGEST_LAST_LINES}\n${last}`] : []),
+  ].join("\n\n");
+}
+
+/** The first digest a reducer makes, in order JSON, log, repetition; null when none applies. */
+export function digestOutput(input: DigestInput): OutputDigest | null {
+  const json = jsonDigest(
+    jsonValue(input.value),
+    input.text.length,
+    JSON_DIGEST_PART_MAX_CHARS - DIGEST_LABEL.length - 1,
+  );
+  if (json !== null) return { reducer: "json", text: `${DIGEST_LABEL}\n${json}` };
+  if (LOG_TOOLS.has(input.toolName)) {
+    const log = logDigest(input.text, exitCodeOf(input));
+    if (log !== null) return { reducer: "log", text: withEnds(log, input.text) };
+  }
+  const repeated = repetitionDigest(input.text);
+  return repeated === null ? null : { reducer: "repetition", text: withEnds(repeated, input.text) };
+}
