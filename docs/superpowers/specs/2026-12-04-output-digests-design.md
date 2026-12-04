@@ -1,24 +1,23 @@
 # Output digests (efficient context, part 2)
 
-Status: approved design, 2026-12-04. Branch `custom`. Builds on part 1, `2026-12-04-full-tool-outputs-design.md`.
+Status: approved design, 2026-12-04, revised the same day after two reviews (one against the code, one on the design). Branch `custom`. Builds on part 1, `2026-12-04-full-tool-outputs-design.md`.
 
 ## Why
 
-Part 1 keeps the full text of a cut tool result for the run, and the model can read any part back with `read_output`. The model still receives the first 12,000 characters of every cut result, about 3,000 tokens. Every later model call in the run sends them again, until the result is shortened after use. Most of that is noise: progress lines, passing tests, repeated warnings, long JSON lists.
+Part 1 keeps the full text of a cut tool result for the run, and the model can read any part back with `read_output`. The model still receives the first 12,000 characters of every cut result, about 3,000 tokens. Every later model call in the run sends them again, until the result is shortened after use. Much of that is noise: progress lines, passing tests, repeated warnings, long JSON lists.
 
-Part 2 replaces the cut text with a short digest when one can be made reliably. A digest is the errors, outcome and key values, plus a little of the start and end. The full output stays one `read_output` call away. The target is 3 to 4 times fewer characters for a cut result.
+Part 2 replaces the cut text with a short digest when one can be made reliably. A digest is the errors, outcome and key values, plus a little of the start and end. The full output stays one `read_output` call away.
 
-The work follows the System 1 pattern:
-- Plain code makes the digest when it reliably can.
-- A small extraction model, behind a new provider-neutral model role, handles the rest, and only for work output.
-- The main model gets the compact view, with the original recoverable.
+Two things limit the saving, so it is measured rather than assumed:
+- Later model calls send earlier results from the prompt cache, at about a tenth of the price. The full saving applies once, on the turn the result arrives, and the cached share after that.
+- Each time the model has to open the full output, it costs an extra turn. A digest that is often opened costs more than it saves.
+
+The work follows the System 1 pattern: plain code makes the digest when it reliably can, the main model gets the compact view, and the original stays recoverable.
 
 ## Scope
 
-- **2a, code digests:** reducers for build and test logs and for JSON, and a repetition collapse. Nothing leaves the deployment, and there is no setting.
-- **2b, model digests:** a new `extract` model role and protocol, the first adapter, the settings block on web and mobile, and usage recording.
-
-2a ships first. Each half gets its own plan.
+- **2a, code digests (this design):** terminal cleaning, reducers for build and test logs and for JSON, a repetition collapse, logging to measure them, and a switch to turn them off. Nothing leaves the deployment.
+- **2b, model digests (deferred):** a small extraction model behind a new model role. The reviews showed it has little to work on once private data is kept out (see "2b: deferred" below), and it needs a lot of new plumbing. It waits until 2a's measurements show what code digests miss. Its revised requirements are kept below so nothing found in review is lost.
 
 Not in scope:
 - results that are not cut (12,000 characters or fewer);
@@ -26,28 +25,50 @@ Not in scope:
 - recipes (part 3);
 - decision models (part 4).
 
+## Terminal cleaning (part 1 rendering)
+
+`renderToolResult` and the background shell stream get one more cleaning step, before keeping and before any digest:
+- CRLF becomes LF;
+- within a line, only the text after the last bare `\r` is kept (progress bars redraw with `\r`);
+- ANSI escape sequences are removed.
+
+This helps every kept result, with or without a digest. Each pattern is linear-time and tested with `expectLinearTime`.
+
 ## When a digest is made
 
-A digest is made only for a result that part 1 keeps: a cut result from a tool that is not in `NEVER_KEPT`, in a run that offers `read_output`. It is made once, in the tool execute path, right after the result is kept and before it is returned to the model. It never changes after that, so the cached prefix stays stable.
+A digest is made only for a result that part 1 keeps: a cut result from a tool that is not in `NEVER_KEPT`, in a run that offers `read_output`. Context-shortened results (`keepShortenedText`) get no digest.
 
-Context-shortened results (`keepShortenedText`) get no digest.
+It is made once, in the Pi tool execute path where `withFullOutput` wraps `boundAgentToolResult` (`runtime/pi/tools/pi-runtime-tools.ts`), after the result is bounded and before the trailer is added. It is never made inside the inner tool closure: the loop guard fingerprints the inner result, and a digest there would change what it compares. The ACP host shares this path through `tool.execute`.
 
-The digest is built from the kept text, which part 1 has already rendered as lines and cleaned of secrets and credentials.
+A finished background shell's stream, kept through `shellStreamKeeper`, gets the same digest where it is delivered. Long builds often run in the background.
+
+Once made, a digest never changes, so the cached prefix stays stable.
+
+### Inputs
+
+Reducers get:
+- the tool name;
+- the rendered, cleaned text before the store cuts it, so "last lines" and test summaries of an output over the store's 2 MB entry limit still come from its real end;
+- for the JSON reducer, the parsed result value (the lifted result, or the single text part parsed as JSON), not the rendered text. Rendering turns `\n` escapes in strings into real line breaks, so the rendered text of JSON with multi-line strings no longer parses.
+
+Line numbers in a digest are the line numbers of the kept text, the same ones `read_output` uses.
 
 ## What the model sees
 
-When a digest exists, the result's text parts are replaced by one text part:
+When a digest exists, the result's text parts are replaced by one text part. For a log digest or repetition digest:
 
 ```
 [Digest of the full output]
 <digest>
 
 [First lines]
-<the first 20 lines>
+<up to 1,000 characters from the start>
 
 [Last lines]
-<the last 20 lines>
+<up to 2,000 characters from the end>
 ```
+
+For a JSON digest, the reduced JSON alone, under the same first label, since its own structure already shows the start and the shape.
 
 It is followed by part 1's unchanged trailer part:
 
@@ -55,120 +76,67 @@ It is followed by part 1's unchanged trailer part:
 [Full output: out_..., N lines. Read any part with read_output.]
 ```
 
-Limits and rules:
-- The first-lines and last-lines sections share a 3,000-character budget.
-- The whole part is capped at 4,000 characters.
+Rules:
+- First and last lines are cut at line breaks and have repeated lines collapsed (see Repetition).
+- The whole part is capped at 4,000 characters for log and repetition digests and 6,000 for JSON.
 - Images in the result are kept.
 - `details.fullOutput` is recorded as in part 1.
-- The section labels are model-facing wording and live in `runtime/context/runtime-context.prompt.ts`.
+- Shortening after use keeps the digest's first label and the trailer.
+- The labels are model-facing wording and live in `runtime/context/runtime-context.prompt.ts`.
 
 When no digest is made, the result is exactly as in part 1.
 
 ## 2a: code digests
 
-Reducers are pure functions that take the kept text and the tool name and return a digest or null. The first that returns a digest wins, in this order.
+Reducers are pure functions. They run in this order, and the first that returns a digest wins:
 
-### 1. Build and test logs
+### 1. JSON
 
-It applies when the text has at least one error line. An error line matches one of a fixed set of patterns: `FAIL`, `✗`/`×` at a line start, `Error:`/`error:`, `error TS\d+`, `Traceback (most recent call last)`, `npm ERR!`, `panicked at`, `FAILED`, `AssertionError`, `Exception`. Plain substring or anchored-literal matching only, with no backtracking regular expressions over long lines.
-
-The digest has:
-- each error line with up to 6 following lines, stopping at a blank line or the next error line;
-- each distinct `path:line[:col]` reference;
-- the summary lines: lines matching `Tests?:`, `Test Files`, `passed`/`failed` counts, `exit code`.
-
-Repeated identical lines are collapsed into one line plus ` (x40)`. The digest is capped at 2,500 characters, keeping the first error blocks whole.
-
-### 2. JSON
-
-It applies when the text parses as JSON (part 1 renders JSON results pretty-printed). The digest is the same JSON, reduced:
-- arrays keep their first 5 items and add a string `"... 312 more items"`;
+Applies to any kept tool whose result is JSON (input as above). The digest is the same JSON, reduced breadth-first within a 6,000-character budget:
+- every level shows its keys before any level is cut deeper;
+- arrays show as many items as fit, then a string `"... 312 more items"`;
 - strings over 300 characters keep their first 300 and add `"... (1,240 more characters)"`;
-- nesting is cut below depth 6.
+- nesting below depth 6 becomes `"..."`.
 
-It is rendered pretty-printed and capped at 2,500 characters. If the reduced JSON is still over the cap, the reducer returns null.
+It is used only when it is at most half the length of the rendered text. Otherwise it returns null.
+
+### 2. Build and test logs
+
+Applies only to `shell`, `user_computer_shell` and finished background shells. Email, connector and other results never go through it, since prose with "Error:" in it is not a log.
+
+An error line matches a fixed set of anchored patterns, checked with plain string tests at the line start (after leading spaces) or as whole tokens, never a substring anywhere in prose:
+- test runners: `FAIL`, `✗`, `×`, `--- FAIL`, Jest's `●`, mocha's `N failing`, pytest's `FAILED` and `ERROR` at a line start;
+- compilers and tools: `error TS\d+`, `error[E\d+]`, `error:`, `Error:`, `ERROR`, `fatal:`, `npm ERR!`, `make: *** ... Error N`;
+- crashes: `Traceback (most recent call last)`, `panicked at`, `Segmentation fault`, `Killed`, `command not found`, a line starting with a `...Error:` or `...Exception:` class name.
+
+The digest, in this order, with neutral labels and counts:
+1. the exit code line, and the summary lines (`Tests:`, `Test Files`, counts of passed and failed, at most 10);
+2. `Errors (N):` each error line with its line number (`L412: ...`) and up to 6 following lines, stopping at a blank line or the next error line;
+3. `Locations (N):` each distinct `path:line[:col]` reference, at most 20.
+
+Capped at 2,500 characters, keeping the first error blocks whole and saying how many were left out.
+
+It returns null when the exit code is 0 and no error line matched, so a clean run shows the usual first and last lines rather than a digest claiming nothing.
 
 ### 3. Repetition
 
-It applies when collapsing consecutive identical or near-identical lines (equal after removing digits) saves at least half the text. The digest is the collapsed text, capped at 2,500 characters. Otherwise it returns null.
+A preprocessing step and a fallback reducer. Consecutive lines that are identical, or identical after removing digits, collapse into the first plus ` (x40)`. It is applied to the text before the log reducer reads it and to the first and last lines. As a reducer, it applies to any kept tool when collapsing alone saves at least half the text, and its digest is the collapsed text capped at 2,500 characters.
 
-The reducers live in `packages/adapters/src/runtime/full-outputs/digests/`, one file each, each with tests on real-shaped samples: vitest, jest, tsc, eslint, pytest, npm, cargo and go test output, and connector-style JSON.
+### Code rules
 
-## 2b: model digests
+- The reducers live in `packages/adapters/src/runtime/full-outputs/digests/`, one file each.
+- Every pattern is linear-time, tested with `expectLinearTime`.
+- Each reducer has tests on real-shaped samples (vitest, jest, tsc, eslint, pytest, npm, cargo, go test, mocha, make, and connector-style JSON), including the null cases: a clean exit, prose containing "Error:", JSON that does not shrink enough.
 
-### Which outputs may go to the extraction model
+## Measuring and switching off
 
-Only work output, an explicit allow-list by tool name:
-- `shell`, `user_computer_shell`
-- `web_search`, `browser_navigate`, `browser_act`
-- `run_subagent` results
-
-Anything not on the list never goes to the model. That includes:
-- email, calendar and messaging tools;
-- connector and MCP results (`use_tool`);
-- memory and history;
-- other bots (`message_bot`);
-- every tool added later, until it is put on the list.
-
-The list lives next to the reducers with a test that pins it.
-
-A model digest is attempted only when the tool is on the list, no code reducer produced a digest, and the run's `extract` role has a model.
-
-### The `extract` role and protocol
-
-- `ModelRoleSchema` gains `"extract"` (`packages/contracts/src/models/model-roles.ts`).
-- `ModelCatalogEntry.protocol` gains `"extract"`.
-- `modelSupportsRole` allows only `extract`-protocol models for the `extract` role, and refuses them for every other role.
-- `deploymentModelRole` returns null for `extract`, so a deployment has no default and digests stay code-only until a member picks a model.
-- Role choices are plain strings in the database, so no migration is needed.
-
-`packages/adapter-kit` gets an `ExtractProvider` interface beside `decisions.ts`:
-- `extract(request, context)` takes `{ model, text, fields }`.
-- It returns `{ answers, usage }`.
-- It has the same options shape as `DecisionProviderOptions`: `apiKey`, `zeroDataRetention`, `fetch`, `callObserver`, `onUsage`.
-- It has an `ExtractProviderError` with the same kinds.
-
-The digest asks for fixed fields:
-- `what_happened`: text, at most 300 characters.
-- `outcome`: enum `success` / `failure` / `partial` / `unknown`.
-- `errors`: list of up to 10 objects `{ message, location, detail }`.
-- `key_values`: list of up to 10 objects `{ name, value }`.
-
-They are rendered as compact text in that order. Empty fields are left out, and a digest with nothing but `outcome: unknown` counts as no digest.
-
-### The first adapter
-
-Lives in `packages/adapters/src/providers/extract/cloudflare-workers-ai/`:
-- the descriptor (catalog entry with `protocol: "extract"`, auth by API key, and an extra connection field for the account id, declared in the descriptor);
-- the HTTP call;
-- the mapping of `fields` to the model's typed field schema, and of answers back.
-
-No vendor name appears outside the folder. It has offline conformance tests with recorded responses: a success, a provider error, a malformed body, and an over-limit body.
-
-The call has:
-- a 4-second timeout, combined with the run's abort signal;
-- a response body cap;
-- `redirect: "error"`.
-
-Any failure, timeout or exhausted allowance means no model digest, and the result is exactly as in part 1. A failure is reported through `bestEffort`, never swallowed silently.
-
-### Usage
-
-Each call records usage with a new `UsageOperationKind` `"digest"`, through the same call-observer reservation and `recordUsage` path the decision providers use. `apps/api/src/billing/usage-breakdown.ts` labels it.
-
-### Settings
-
-A `ModelRoleSettings` block for `extract` sits next to the computer block, in the web model settings overlay and the mobile models screen:
-- The block title is "Output summaries".
-- It has one line explaining what it does: "Summarize long command and web output before the main model reads it."
-- It uses the same picker as the approval role, so connections and keys use the shared connection settings.
-- Like the computer block, it is reached from the settings menu rather than shown by default.
+- Each digest logs one line: tool name, reducer, characters before and after, and the output id. Each `read_output` call for an id that had a digest logs that id. Together they give how much each reducer saves and how often the model has to open the full output anyway.
+- A reducer whose outputs are read back more than about one time in five costs more than it saves, and gets fixed or turned off.
+- An operator switch turns all digests off, leaving part 1's behavior. It is read through the existing runtime settings, not a new provider-specific variable.
 
 ## Privacy
 
-- **Code digests** send nothing anywhere.
-- **Model digests** send cleaned work output (secrets, sensitive text and credential fields removed by part 1's cleaning) to the configured extraction provider. They happen only when a member picks a model for the role.
-- **Personal data** never goes through this path: email, calendar, messaging and connector data are not on the allow-list.
+Code digests send nothing anywhere. They run inside the deployment on text part 1 has already cleaned of secrets and credentials.
 
 ## Prompt and cache
 
@@ -180,12 +148,34 @@ No tool definitions change, so the cached prefix is untouched.
 
 ## Testing
 
-- Each reducer gets unit tests on real-shaped samples, including the null cases.
-- The layout and caps are tested, including images kept and the trailer unchanged.
-- The allow-list is tested: a blocked tool never reaches the provider, even when the role is set.
-- The fallback is tested: timeout, error and no role all give exactly part 1's result.
-- The adapter gets offline conformance tests.
-- Role plumbing is tested: `modelSupportsRole`, the deployment default, and the picker showing only `extract` models.
-- Usage is recorded with the `"digest"` kind.
-- A live check of the first adapter with the owner's token happens by hand, outside the test suite.
-- Checks: `pnpm check`, `pnpm checks`, and the web and mobile tests near the settings blocks.
+- Terminal cleaning: CRLF, bare `\r` progress lines, ANSI codes, linear time.
+- Each reducer on real-shaped samples, including the null cases.
+- Reducer order: JSON before logs; the log reducer never runs for non-shell tools.
+- The JSON reducer works on JSON whose strings hold line breaks.
+- The layout and caps, including images kept, the trailer unchanged, and shortening after use keeping the label and trailer.
+- The loop guard: two identical shell calls still count as identical when both get digests.
+- Last lines come from the real end of an output over the store's entry limit.
+- Background shells get a digest.
+- The switch: off gives exactly part 1's result.
+- The log lines for a digest and for a read-back.
+- Checks: `pnpm check`, `pnpm checks`.
+
+## 2b: deferred
+
+Model digests wait for 2a's measurements. When they are built, the reviews require:
+
+**What may be sent.** Only `shell` (the bots' sandbox) and `web_search` results, and only in a run that has not used personal or connector tools (read from the run's taint state), and only when the text contains no email addresses or phone numbers. Not `user_computer_shell` (the member's own files), not browser snapshots (logged-in pages, and their `e1…` refs are needed for `browser_act`), not `run_subagent` answers (they can repeat what a helper read). `web_fetch` is never kept, so it never gets a digest.
+
+**Any standard model.** The `extract` role accepts ordinary chat models through structured output, as the approval role already runs chat models through its LLM checker, and a dedicated extraction protocol stays optional. No single hosted vendor may be required.
+
+**Reuse what exists.** The extraction vendor's chat provider id and connection already exist, with the account id as a descriptor `routingFields` entry; reuse them rather than declaring a new field. `DecisionProviderOptions` has no routing ids, so an extraction provider gets the account id from `resolveModelKey`, as the auto-review does.
+
+**Registration points.** The catalog's extra entries (only approval today) in `apps/api/src/routes/context.ts`, `canRun` and `withServingConnections` (which special-case only `"decisions"`), `modelSupportsRole` (which accepts every approval entry), `deploymentModelRole` (which falls through to the main model's default), and the `"digest"` usage kind in `contracts/src/billing/usage.ts`, `model-credit-reconciler.ts` and `testkit/src/evals/measurement.ts`. `usage-breakdown.ts` has no per-kind labels.
+
+**Reaching the model.** Runtime code never touches the database. One `AgentRunRequest` callback, built in run assembly with the key, credit funding (`creditOfferingId`), `registerSecrets` and the zero-data-retention refusal, as `run-auto-review.ts` does, wired into both the Pi and ACP hosts.
+
+**Calls.** `deadlineSignal` from `@rakazo/core` for a 2.5-second timeout combined with the run's abort signal; at most 2 calls at once per run; stop for the rest of the run after a quota or rate-limit answer; input capped at 24,000 characters; extracted errors checked against the source text and dropped if absent; shown under "Summary (unchecked)". Expected timeouts and exhausted allowance are caught specifically and not reported as failures; unexpected failures go through `bestEffort`, with reports throttled.
+
+**Settings.** A block named like its neighbors ("Summary model", with "Off" as its default label), with no explainer line, placed as the computer block is on each surface (a main-model row menu item on web, shown in the list on mobile).
+
+**Owner's choice for the vendor.** On the owner's deployment, only the extraction provider's cheap extraction models are used, on its free plan.
