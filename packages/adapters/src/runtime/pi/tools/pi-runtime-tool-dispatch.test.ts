@@ -2989,8 +2989,8 @@ describe("Pi connector tool dispatch", () => {
     });
 
     // The kept text is cleaned before it is stored, and the run reads it back.
-    expect(read?.content[0]!.text).toContain("using [redacted]");
-    expect(read?.content[0]!.text).not.toContain("fake-run-secret-0000");
+    expect(read!.content[0]!.text).toContain("using [redacted]");
+    expect(read!.content[0]!.text).not.toContain("fake-run-secret-0000");
   });
 
   it("keeps nothing and names no full output when the run does not offer read_output", async () => {
