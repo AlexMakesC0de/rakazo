@@ -1173,6 +1173,14 @@ describe("toolResultTaintsRun", () => {
   });
 });
 
+it("lets a run outside text started read its own cut output without approval", () => {
+  expect(outsideRunToolRequiresApproval("webhook", "read_output")).toBe(false);
+});
+
+it("does not taint a run for rereading its own cut output", () => {
+  expect(toolResultTaintsRun("read_output")).toBe(false);
+});
+
 it("classifies schedule_update like schedule_create", () => {
   for (const name of ["schedule_create", "schedule_update"]) {
     expect(toolRequiresApproval(name, false)).toBe(false);

@@ -4796,7 +4796,7 @@ describe("user_computer_shell", () => {
         on.tools.filter(
           (tool) =>
             !tool.startsWith("user_computer_") &&
-            !["web_search", "web_fetch", "ask_user", "update_plan"].includes(tool),
+            !["web_search", "web_fetch", "ask_user", "update_plan", "read_output"].includes(tool),
         ),
       ).toEqual([]);
       expect(on.sawPlanted).toBe(false);

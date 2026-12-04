@@ -13,6 +13,7 @@ import { selectCloudAgentTools } from "../../cloud-agents/cloud-agent-tools-sele
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import { selectMemoryTools } from "../../memory/memory-tools.js";
 import { filterImageReturningComputerTools } from "../../models/model-vision.js";
+import { READ_OUTPUT } from "../../runtime/full-outputs/read-output.tool-definition.js";
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import { shellDescription } from "../../tools/builtin-computer.tool-definition.js";
 import { searchHistoryThisChat } from "../../tools/builtin-memory.tool-definition.js";
@@ -37,6 +38,7 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   "list_files",
   "list_fleet",
   "read_file",
+  READ_OUTPUT,
   "read_history",
   READ_MEETING_TRANSCRIPT,
   "read_email",
@@ -76,6 +78,7 @@ const OWN_PROMPT_ONLY_TOOLS: ReadonlySet<string> = new Set([
   "web_fetch",
   "ask_user",
   "update_plan",
+  READ_OUTPUT,
 ]);
 
 /** The bot's own inbox, offered only in its owner's runs outside groups and channels. */

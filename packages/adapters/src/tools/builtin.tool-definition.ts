@@ -2,6 +2,7 @@ import type { ConnectorTool } from "@rakazo/adapter-kit";
 import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
 import { meetingTranscriptTool } from "../meetings/meeting-chat.tool-definition.js";
 import { personalCalendarTools } from "../personal-calendar/personal-calendar.tool-definition.js";
+import { readOutputTool } from "../runtime/full-outputs/read-output.tool-definition.js";
 import { computerTools } from "./builtin-computer.tool-definition.js";
 import { conversationTools } from "./builtin-conversation.tool-definition.js";
 import { fleetTools } from "./builtin-fleet.tool-definition.js";
@@ -20,6 +21,7 @@ export const DELEGATION_TOOL_NAMES = new Set<string>([
 
 export const builtinAgentTools: ConnectorTool[] = [
   ...computerTools,
+  readOutputTool,
   ...conversationTools,
   meetingTranscriptTool,
   ...serviceTools,

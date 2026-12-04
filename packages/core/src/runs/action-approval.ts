@@ -61,6 +61,7 @@ const OUTSIDE_RUN_SAFE_BUILTIN_TOOLS = new Set([
   "read_email",
   "read_file",
   "read_history",
+  "read_output",
   "recall_memory",
   "reflect_memory",
   "request_takeover",
@@ -310,6 +311,8 @@ const OWN_STATE_RESULT_TOOLS = new Set([
   "message_user",
   "update_plan",
   "read_history",
+  // Rereads text this run already received; the original call applied its own taint.
+  "read_output",
   "recall_memory",
   "reflect_memory",
   "remember",

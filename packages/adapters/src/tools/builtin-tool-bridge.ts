@@ -2,6 +2,7 @@ import type { ConnectorTool, ToolSearchHit, ToolSearchRequest } from "@rakazo/ad
 import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
 import { READ_MEETING_TRANSCRIPT } from "../meetings/meeting-chat.tool-definition.js";
 import { BUILTIN_AGENT_TOOL_NAMES } from "../runs/tools/run-tool-selection.js";
+import { READ_OUTPUT } from "../runtime/full-outputs/read-output.tool-definition.js";
 import { bridgeToolDefinitions } from "./builtin.tool-definition.js";
 import type { CatalogEntry } from "./lazy-tool-catalog.js";
 import {
@@ -44,6 +45,7 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "ask_user",
   "message_user",
   "update_plan",
+  READ_OUTPUT,
   "request_takeover",
   "request_secret",
   "connect_app",

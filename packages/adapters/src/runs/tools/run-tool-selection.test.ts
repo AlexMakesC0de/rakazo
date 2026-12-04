@@ -1,4 +1,6 @@
+import { BACKGROUND_HELPER_TRIGGER } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
+import { READ_OUTPUT } from "../../runtime/full-outputs/read-output.tool-definition.js";
 import { agentConnectionTools } from "../../tools/builtin.tool-definition.js";
 import {
   BUILTIN_AGENT_TOOL_NAMES,
@@ -147,5 +149,22 @@ describe("selectBuiltinToolsForRun", () => {
     expect(shellFor(true, true)).toContain("call computer_observe to open it");
     expect(shellFor(false, true)).toContain("call browser_snapshot,");
     expect(shellFor(false, false)).not.toContain("open a display");
+  });
+
+  it("offers read_output to helper, webhook and own-computer routine runs", () => {
+    for (const run of [
+      { trigger: BACKGROUND_HELPER_TRIGGER },
+      { trigger: "webhook" },
+      { trigger: "routine", ownPromptOnly: true },
+    ]) {
+      const offered = selectBuiltinToolsForRun({
+        graphicalToolsAllowed: false,
+        groupId: null,
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+        ...run,
+      }).map((tool) => tool.name);
+      expect(offered, run.trigger).toContain(READ_OUTPUT);
+    }
   });
 });
