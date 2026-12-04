@@ -9,6 +9,9 @@ import {
 } from "@rakazo/core";
 import type { VerbatimMcpServers } from "../../mcp/verbatim-mcp-result.js";
 import { isVerbatimMcpResult, toolCallIdentity } from "../../mcp/verbatim-mcp-result.js";
+import { splitFullOutputTrailer, trailerContent } from "../full-outputs/full-output-keep.js";
+import type { FullOutputRef } from "../full-outputs/full-outputs.js";
+import { withFullOutputDetails } from "../full-outputs/full-outputs.js";
 import {
   OMITTED_AFTER_USE,
   OMITTED_BEFORE_USE,
@@ -21,6 +24,7 @@ export interface ContextMessage {
   content?: unknown;
   toolCallId?: string;
   toolName?: string;
+  details?: unknown;
   sections?: Record<string, string | null>;
   toolsAdded?: unknown;
   toolsRemoved?: unknown;
@@ -55,6 +59,8 @@ export interface ContextSelectionOptions {
   truncateToolResults?: boolean;
   /** Servers that asked to keep tool results whole. Those results are never cut. */
   verbatimMcpServers?: VerbatimMcpServers;
+  /** Keeps the full text of a result this selection shortens that names no full output yet. */
+  keepFullOutput?: (message: ContextMessage, text: string) => FullOutputRef | undefined;
 }
 export class ContextBudgetError extends Error {
   constructor(
@@ -702,15 +708,21 @@ export function selectContext<T extends ContextMessage>(
             128,
             Math.min(Math.floor(serialized.length / 2), Math.floor(available / 4)),
           );
-          const text = shortenToolResultText(
-            serialized,
-            size,
-            nativeCall ?? { name: message.toolName },
-            { afterUse: index < latestAssistant },
-          );
-          if (text.length >= serialized.length) return message;
+          // The trailer naming the full output goes back after the shortened text, never cut.
+          const { body, fullOutput: named } = splitFullOutputTrailer(serialized, message.details);
+          const text = shortenToolResultText(body, size, nativeCall ?? { name: message.toolName }, {
+            afterUse: index < latestAssistant,
+          });
+          if (text.length >= body.length) return message;
+          const fullOutput = named ?? options.keepFullOutput?.(message, body);
           shortenedCount += 1;
-          return { ...message, content: [{ type: "text", text }, ...images] } as T;
+          return {
+            ...message,
+            content: [{ type: "text", text }, ...trailerContent(fullOutput), ...images],
+            ...(fullOutput && !named
+              ? { details: withFullOutputDetails(message.details, fullOutput) }
+              : {}),
+          } as T;
         });
         if (shortenedCount) {
           const retry = selectContext(shortened, options);

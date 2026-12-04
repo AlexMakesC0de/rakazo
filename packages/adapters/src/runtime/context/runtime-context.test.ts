@@ -3,9 +3,11 @@ import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { DEFAULT_CONTEXT_STRATEGY } from "@rakazo/adapter-kit";
 import { getLogger } from "@rakazo/logging";
 import { describe, expect, it, vi } from "vitest";
+import { FullOutputs } from "../full-outputs/full-outputs.js";
 import { toHistory } from "../pi/pi-runtime-history.js";
 import { ContextBudgetError, ContextCacheTracker } from "./context-selection.js";
 import { createRuntimeContextPolicy } from "./runtime-context.js";
+import { fullOutputTrailer } from "./runtime-context.prompt.js";
 
 const OFFERED = new Set(["shell", "SLACK_FIND_CHANNELS", "read_file"]);
 
@@ -1018,5 +1020,93 @@ describe("runtime context policy", () => {
       );
       context.messages.push({ role: "user", content: `Follow-up ${turn}`, timestamp: turn + 1 });
     }
+  });
+});
+
+describe("full outputs of results shortened after use", () => {
+  const call = (id: string, name: string) =>
+    ({
+      role: "assistant",
+      content: [{ type: "toolCall", id, name, arguments: {} }],
+      timestamp: 101,
+    }) as unknown as Message;
+  const result = (id: string, name: string, body: string, details?: Record<string, unknown>) =>
+    ({
+      role: "toolResult",
+      toolCallId: id,
+      toolName: name,
+      content: [{ type: "text", text: body }],
+      ...(details ? { details } : {}),
+      isError: false,
+      timestamp: 102,
+    }) as Message;
+  const shellOutput = "synthetic shell output ".repeat(3000);
+  const resultIn = (messages: Message[], id: string) =>
+    messages.find(
+      (message) => message.role === "toolResult" && message.toolCallId === id,
+    ) as Extract<Message, { role: "toolResult" }>;
+  const lastPart = (messages: Message[], id: string) => resultIn(messages, id).content.at(-1);
+
+  it("keeps a result shortened after use and sends it byte-identical on every call", () => {
+    const { request, context } = fixture(2);
+    for (const id of ["shell-1", "shell-2", "shell-3", "shell-4"])
+      context.messages.push(call(id, "shell"), result(id, "shell", `${id} ${shellOutput}`));
+    let n = 0;
+    const store = new FullOutputs(undefined, () => `out_test${String(++n).padStart(4, "0")}`);
+    const policy = createRuntimeContextPolicy(
+      { ...request, contextStrategy: DEFAULT_CONTEXT_STRATEGY },
+      undefined,
+      { fullOutputs: store },
+    );
+    const sent: string[] = [];
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const prepared = policy.prepareContext(context, { ...model, contextWindow: 100_000 });
+      const shortened = resultIn(prepared.messages, "shell-1");
+      expect(shortened.content.at(-1)).toEqual({
+        type: "text",
+        text: fullOutputTrailer({ id: "out_test0001", lines: 1 }),
+      });
+      expect(shortened.details).toEqual({ fullOutput: { id: "out_test0001", lines: 1 } });
+      sent.push(JSON.stringify(shortened.content));
+    }
+    // Same text, same id, same trailer: the cached prefix holds across calls.
+    expect(new Set(sent).size).toBe(1);
+    expect(store.get("out_test0001")?.text).toBe(`shell-1 ${shellOutput}`);
+  });
+
+  it("names the full output a shortened result already has, with the lines a read showed", () => {
+    const { request, context } = fixture(2);
+    const delivered = { id: "out_given001", lines: 40 };
+    const read = { id: "out_given001", lines: 40, from: 1, to: 40 };
+    context.messages.push(
+      call("read-1", "read_output"),
+      result("read-1", "read_output", "1:line\n".repeat(400), { fullOutput: read }),
+      call("shell-0", "shell"),
+      {
+        ...result("shell-0", "shell", shellOutput, { fullOutput: delivered }),
+        content: [
+          { type: "text", text: shellOutput },
+          { type: "text", text: fullOutputTrailer(delivered) },
+        ],
+      } as Message,
+    );
+    for (const id of ["shell-1", "shell-2", "shell-3", "shell-4"])
+      context.messages.push(call(id, "shell"), result(id, "shell", shellOutput));
+    const policy = createRuntimeContextPolicy({
+      ...request,
+      contextStrategy: DEFAULT_CONTEXT_STRATEGY,
+    });
+    const prepared = policy.prepareContext(context, { ...model, contextWindow: 100_000 });
+    expect(lastPart(prepared.messages, "read-1")).toEqual({
+      type: "text",
+      text: fullOutputTrailer(read),
+    });
+    expect(lastPart(prepared.messages, "shell-0")).toEqual({
+      type: "text",
+      text: fullOutputTrailer(delivered),
+    });
+    const shell0 = resultIn(prepared.messages, "shell-0").content as Array<{ text: string }>;
+    expect(shell0).toHaveLength(2);
+    expect(shell0[0]!.text).toContain("Earlier result shortened after you read it");
   });
 });

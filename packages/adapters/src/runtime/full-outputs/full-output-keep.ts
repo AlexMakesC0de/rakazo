@@ -10,7 +10,7 @@ import {
   SECRET_TOOL,
 } from "./full-output-text.js";
 import type { FullOutputRef, FullOutputs } from "./full-outputs.js";
-import { withFullOutputDetails } from "./full-outputs.js";
+import { fullOutputOf, withFullOutputDetails } from "./full-outputs.js";
 import { READ_OUTPUT } from "./read-output.tool-definition.js";
 
 /**
@@ -110,4 +110,24 @@ export function withFullOutput<T extends { content: unknown[]; details?: unknown
     content: [...result.content, ...trailerContent(fullOutput)],
     details: withFullOutputDetails(result.details, fullOutput),
   } as T;
+}
+
+/**
+ * A result's text without the trailer its details name, and the full output they name. A
+ * result's text parts are joined with line breaks, so a trailer part ends the text after one.
+ */
+export function splitFullOutputTrailer(
+  source: string,
+  details: unknown,
+): { body: string; fullOutput?: FullOutputRef } {
+  const fullOutput = fullOutputOf(details);
+  if (!fullOutput) return { body: source };
+  const trailer = fullOutputTrailer(fullOutput);
+  const body =
+    source === trailer
+      ? ""
+      : source.endsWith(`\n${trailer}`)
+        ? source.slice(0, -trailer.length - 1)
+        : source;
+  return { body, fullOutput };
 }

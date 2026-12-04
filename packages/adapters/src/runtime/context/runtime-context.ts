@@ -1,9 +1,16 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Api, Context, Message, Model } from "@earendil-works/pi-ai";
+import type { Api, Context, Message, Model, ToolResultMessage } from "@earendil-works/pi-ai";
 import type { AdapterContext, AgentRunRequest, AgentUsage } from "@rakazo/adapter-kit";
 import { DEFAULT_CONTEXT_STRATEGY } from "@rakazo/adapter-kit";
 import { getLogger } from "@rakazo/logging";
 import { isVerbatimMcpResult, toolCallIdentity } from "../../mcp/verbatim-mcp-result.js";
+import {
+  keepShortenedText,
+  splitFullOutputTrailer,
+  trailerContent,
+} from "../full-outputs/full-output-keep.js";
+import type { FullOutputs } from "../full-outputs/full-outputs.js";
+import { withFullOutputDetails } from "../full-outputs/full-outputs.js";
 import { promptCacheDeclaredOff } from "../pi/models/pi-local-provider-id.js";
 import {
   effectiveOutputReserve,
@@ -186,9 +193,26 @@ export function createRuntimeContextPolicy(
     cacheTracker?: ContextCacheTracker;
     imageTokens?: ContextBudget["imageTokens"];
     credentialScope?: string;
+    /** The run's full outputs, for results shortened here that were not kept when delivered. */
+    fullOutputs?: FullOutputs;
   } = {},
 ) {
   const cache = options.cacheTracker ?? sharedCacheTracker;
+  const fullOutputs = options.fullOutputs;
+  const keepFullOutput = fullOutputs
+    ? (message: ContextMessage, body: string) =>
+        message.toolName === undefined
+          ? undefined
+          : keepShortenedText(
+              fullOutputs,
+              {
+                toolName: message.toolName,
+                toolCallId: message.toolCallId,
+                secrets: request.secrets,
+              },
+              body,
+            )
+    : undefined;
   const accountScope = createHash("sha256")
     .update(accountSalt)
     .update(
@@ -571,22 +595,32 @@ export function createRuntimeContextPolicy(
           keptWhole[index]
         )
           return message;
-        const source = text(message);
-        if (source.length <= 1024) return message;
+        const { body, fullOutput: named } = splitFullOutputTrailer(text(message), message.details);
+        if (body.length <= 1024) return message;
         // The model read this result on an earlier step, so mark it as shortened after use.
         const shortened = shortenToolResultText(
-          source,
+          body,
           1024,
           { name: message.toolName },
           { afterUse: true },
         );
-        if (shortened.length >= source.length) return message;
+        if (shortened.length >= body.length) return message;
+        const fullOutput = named ?? keepFullOutput?.(message, body);
         return {
           ...message,
           content: [
             { type: "text" as const, text: shortened },
+            ...trailerContent(fullOutput),
             ...message.content.filter((part) => part.type === "image"),
           ],
+          ...(fullOutput && !named
+            ? {
+                details: withFullOutputDetails(
+                  message.details,
+                  fullOutput,
+                ) as ToolResultMessage["details"],
+              }
+            : {}),
         };
       });
     const selectionOptions = {
@@ -594,6 +628,7 @@ export function createRuntimeContextPolicy(
       strategy,
       protectedIndexes,
       verbatimMcpServers: request.verbatimMcpServers,
+      keepFullOutput,
       cacheWarmth: predictedCache,
       recentExchanges:
         retainShortHistory || standaloneHistoryFallback ? messages.length : 8 + laterUserMessages,

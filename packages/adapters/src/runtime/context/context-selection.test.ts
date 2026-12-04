@@ -10,6 +10,7 @@ import {
   selectContext,
   shortenToolResultText,
 } from "./context-selection.js";
+import { fullOutputTrailer } from "./runtime-context.prompt.js";
 
 const budget = {
   contextWindow: 2000,
@@ -421,6 +422,83 @@ describe("bounded context selection", () => {
     const read = JSON.stringify(selected.messages[2]!.content);
     expect(read).toContain("Earlier result shortened after you read it");
     expect(read).not.toContain("unavailable");
+  });
+  it("names a shortened result's full output after its shortened text", () => {
+    const body = "evidence line\n".repeat(1_000);
+    const kept: string[] = [];
+    const fullOutput = { id: "out_test0001", lines: 1_000 };
+    const selected = selectContext(
+      [
+        user("objective"),
+        {
+          role: "assistant",
+          content: [{ type: "toolCall", id: "run", name: "shell", arguments: {} }],
+        },
+        {
+          role: "toolResult",
+          toolCallId: "run",
+          toolName: "shell",
+          content: [{ type: "text", text: body }],
+        },
+        { role: "assistant", content: [{ type: "text", text: "It printed evidence." }] },
+        user("next"),
+      ],
+      {
+        budget,
+        strategy: "retrieval",
+        protectedIndexes: [1],
+        keepFullOutput: (_message, text) => {
+          kept.push(text);
+          return fullOutput;
+        },
+      },
+    );
+    const parts = selected.messages[2]!.content as Array<{ type: string; text: string }>;
+    expect(kept).toEqual([body]);
+    expect(parts[0]!.text).toContain("Earlier result shortened after you read it");
+    expect(parts.at(-1)).toEqual({ type: "text", text: fullOutputTrailer(fullOutput) });
+    expect(selected.messages[2]).toMatchObject({ details: { fullOutput } });
+  });
+  it("keeps a re-shortened result's trailer and its after-use marker", () => {
+    const fullOutput = { id: "out_test0002", lines: 1_000 };
+    const once = shortenToolResultText(
+      "evidence line\n".repeat(1_000),
+      8_000,
+      {},
+      { afterUse: true },
+    );
+    const selected = selectContext(
+      [
+        user("objective"),
+        {
+          role: "assistant",
+          content: [{ type: "toolCall", id: "run", name: "shell", arguments: {} }],
+        },
+        {
+          role: "toolResult",
+          toolCallId: "run",
+          toolName: "shell",
+          details: { fullOutput },
+          content: [
+            { type: "text", text: once },
+            { type: "text", text: fullOutputTrailer(fullOutput) },
+          ],
+        },
+      ],
+      {
+        budget,
+        strategy: "retrieval",
+        keepFullOutput: () => {
+          throw new Error("A result that names its full output is not kept again");
+        },
+      },
+    );
+    const parts = selected.messages[2]!.content as Array<{ type: string; text: string }>;
+    expect(parts[0]!.text.length).toBeLessThan(once.length);
+    expect(parts[0]!.text).toContain("Earlier result shortened after you read it");
+    expect(parts[0]!.text).not.toContain("unavailable");
+    expect(parts.filter((part) => part.text.startsWith("[Full output:"))).toHaveLength(1);
+    expect(parts.at(-1)).toEqual({ type: "text", text: fullOutputTrailer(fullOutput) });
   });
   it("keeps history snapshot topic and outcome within whole Unicode characters", () => {
     const payload = {
