@@ -1129,6 +1129,7 @@ model Bot {
   pages             Page[]
   tasks             Task[]
   runs              Run[]
+  taskLists            TaskList[]
   steeringMessages  SteeringMessage[]
   mcpServers        BotMcpServer[]
   vaultCredentials  VaultCredentialBot[]
@@ -1246,6 +1247,7 @@ model Thread {
   events                      Event[]
   tasks                       Task[]
   runs                        Run[]
+  taskLists            TaskList[]
   routines                    Routine[]
 
   @@index([spaceId])
@@ -1416,6 +1418,9 @@ model Run {
   computerUseStartedAt DateTime?
   // Original run for delegated work; authorization is recovered from its user message.
   delegatedFromRunId   String?
+  /// The owner's message this run's work serves; null when nothing the owner wrote started it.
+  /// Filled by the runs_set_root_message trigger, or copied from the sender's run in hand-off code.
+  rootMessageId        String?
   checkpoint           String?
   clientNonce          String?
   sourceMessageId      String?
@@ -1449,6 +1454,7 @@ model Run {
   @@index([botId, createdAt])
   @@index([taskId])
   @@index([sourceMessageId])
+  @@index([rootMessageId, botId])
   @@index([threadId, status, createdAt])
   @@index([threadId, createdAt, id])
   @@index([userId, status, createdAt])
@@ -1457,6 +1463,28 @@ model Run {
   // Partial index runs_helper_outcome_pending_idx (unreturned background-helper outcomes) is created in SQL.
   @@index([routineId, createdAt])
   @@map("runs")
+}
+
+/// A bot's task list for its work in one chat, carried across its turns until it is done or
+/// cleared. One open list per bot and thread (partial unique index in SQL).
+model TaskList {
+  id            String   @id @default(cuid())
+  spaceId       String
+  botId         String
+  bot           Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  threadId      String
+  thread        Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  /// The root of the latest run that carried this list (see Run.rootMessageId).
+  rootMessageId String
+  /// Redacted PlanStep[], sealed like message blocks.
+  steps         Json
+  /// open, done or cleared.
+  state         String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([botId, threadId, state])
+  @@map("task_lists")
 }
 
 model SteeringMessage {
