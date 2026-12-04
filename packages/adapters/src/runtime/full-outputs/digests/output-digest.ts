@@ -67,10 +67,9 @@ function exitCodeOf(input: DigestInput): number | null | undefined {
   return isShellResult(input.value) ? input.value.code : undefined;
 }
 
-/** The digest under its label, then the first and last lines it does not already hold. */
-function withEnds(digest: string, text: string): string {
+/** The digest under its label, then the collapsed text's first and last lines it does not already hold. */
+function withEnds(digest: string, collapsed: string): string {
   const head = `${DIGEST_LABEL}\n${digest}`;
-  const collapsed = collapseRepeats(text);
   if (collapsed === digest) return head;
   const room =
     LOG_DIGEST_PART_MAX_CHARS -
@@ -96,10 +95,11 @@ export function digestOutput(input: DigestInput): OutputDigest | null {
     JSON_DIGEST_PART_MAX_CHARS - DIGEST_LABEL.length - 1,
   );
   if (json !== null) return { reducer: "json", text: `${DIGEST_LABEL}\n${json}` };
+  const collapsed = collapseRepeats(input.text);
   if (LOG_TOOLS.has(input.toolName)) {
     const log = logDigest(input.text, exitCodeOf(input));
-    if (log !== null) return { reducer: "log", text: withEnds(log, input.text) };
+    if (log !== null) return { reducer: "log", text: withEnds(log, collapsed) };
   }
-  const repeated = repetitionDigest(input.text);
-  return repeated === null ? null : { reducer: "repetition", text: withEnds(repeated, input.text) };
+  const repeated = repetitionDigest(input.text, collapsed);
+  return repeated === null ? null : { reducer: "repetition", text: withEnds(repeated, collapsed) };
 }

@@ -44,8 +44,7 @@ export function collapseRepeats(text: string): string {
 }
 
 /** The collapsed text, capped, when collapsing alone at least halves it. */
-export function repetitionDigest(text: string): string | null {
-  const collapsed = collapseRepeats(text);
+export function repetitionDigest(text: string, collapsed = collapseRepeats(text)): string | null {
   return collapsed.length * 2 <= text.length
     ? headLines(collapsed, REPETITION_DIGEST_MAX_CHARS)
     : null;
