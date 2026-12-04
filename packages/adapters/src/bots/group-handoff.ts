@@ -20,6 +20,7 @@ import {
 } from "@rakazo/db";
 import { runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
+import { inheritedRoot } from "../runs/lifecycle/run-root.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 
 export async function handoffToGroupBot(
@@ -30,6 +31,7 @@ export async function handoffToGroupBot(
     threadId: string;
     botId: string;
     userId: string;
+    rootMessageId?: string | null;
   },
   groupId: string,
   input: {
@@ -197,6 +199,7 @@ export async function handoffToGroupBot(
         status: "queued",
         trigger: "follow_up",
         sourceMessageId: message.id,
+        rootMessageId: await inheritedRoot(tx, run),
       },
     });
     const event = await appendEventInTransaction(tx, {

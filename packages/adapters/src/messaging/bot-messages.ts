@@ -25,6 +25,7 @@ import {
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
+import { inheritedRoot } from "../runs/lifecycle/run-root.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 
 /**
@@ -104,6 +105,7 @@ export async function messageBot(
     botId: string;
     userId: string;
     sourceMessageId?: string | null;
+    rootMessageId?: string | null;
   },
   sender: { id: string; name: string },
   input: {
@@ -303,6 +305,7 @@ export async function messageBot(
             status: "queued",
             trigger: "bot_message",
             sourceMessageId: inbound.id,
+            rootMessageId: await inheritedRoot(tx, run),
           },
           select: { id: true },
         });
@@ -367,6 +370,7 @@ type DelegatedRun = {
   botId: string;
   userId: string;
   sourceMessageId?: string | null;
+  rootMessageId?: string | null;
 };
 
 /** The bot that handed this run its request or question, while it can still take a reply. */
