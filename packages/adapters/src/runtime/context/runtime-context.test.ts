@@ -1041,7 +1041,7 @@ describe("full outputs of results shortened after use", () => {
       isError: false,
       timestamp: 102,
     }) as Message;
-  const shellOutput = "synthetic shell output ".repeat(3000);
+  const shellOutput = "synthetic shell output\n".repeat(3000);
   const resultIn = (messages: Message[], id: string) =>
     messages.find(
       (message) => message.role === "toolResult" && message.toolCallId === id,
@@ -1065,9 +1065,9 @@ describe("full outputs of results shortened after use", () => {
       const shortened = resultIn(prepared.messages, "shell-1");
       expect(shortened.content.at(-1)).toEqual({
         type: "text",
-        text: fullOutputTrailer({ id: "out_test0001", lines: 1 }),
+        text: fullOutputTrailer({ id: "out_test0001", lines: 3_000 }),
       });
-      expect(shortened.details).toEqual({ fullOutput: { id: "out_test0001", lines: 1 } });
+      expect(shortened.details).toEqual({ fullOutput: { id: "out_test0001", lines: 3_000 } });
       sent.push(JSON.stringify(shortened.content));
     }
     // Same text, same id, same trailer: the cached prefix holds across calls.

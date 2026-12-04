@@ -527,6 +527,7 @@ import { toolCompletionAuditPayload } from "../../../runs/turn/tool-completion-a
 import { serializeTurnCheckpoint } from "../../../runs/turn/turn-checkpoint.js";
 import { CATALOG_EXECUTE, lazyCatalogTools } from "../../../tools/lazy-tool-catalog.js";
 import { FULL_OUTPUT_GONE, fullOutputTrailer } from "../../context/runtime-context.prompt.js";
+import { FULL_OUTPUT_LINE_MAX_CHARS } from "../../full-outputs/full-outputs.js";
 import { readOutputTool } from "../../full-outputs/read-output.tool-definition.js";
 import { MISSING_TOOL_FINAL_RESPONSE_ERROR, PiAgentRuntime } from "../pi-runtime.js";
 import { providerFailureText } from "../pi-runtime-errors.js";
@@ -2907,7 +2908,8 @@ describe("Pi connector tool dispatch", () => {
     const { fullOutput } = (
       fakeAgentState.toolResult as { details: { fullOutput: { id: string; lines: number } } }
     ).details;
-    expect(fullOutput.lines).toBe(5);
+    // The first text part's long line continues on lines of its own.
+    expect(fullOutput.lines).toBe(Math.ceil(first.length / FULL_OUTPUT_LINE_MAX_CHARS) + 4);
     expect(result.content[3]).toEqual({ type: "text", text: fullOutputTrailer(fullOutput) });
   });
 

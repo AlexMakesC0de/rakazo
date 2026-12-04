@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FullOutputs, randomFullOutputId } from "./full-outputs.js";
+import { FULL_OUTPUT_LINE_MAX_CHARS, FullOutputs, randomFullOutputId } from "./full-outputs.js";
 
 const counter = () => {
   let n = 0;
@@ -29,6 +29,15 @@ describe("FullOutputs", () => {
     const { id, lines } = store.keep({ toolName: "shell", text: "aaaa\nbbbb\ncccc\ndddd\neeee\n" });
     expect(lines).toBe(4);
     expect(store.get(id)).toMatchObject({ text: "aaaa\nbbbb\ncccc\ndddd", cut: true });
+  });
+
+  it("continues a line longer than the line width on the next lines, never inside a pair", () => {
+    const store = new FullOutputs(undefined, counter());
+    const head = "a".repeat(FULL_OUTPUT_LINE_MAX_CHARS - 1);
+    const tail = "b".repeat(FULL_OUTPUT_LINE_MAX_CHARS);
+    const { id, lines } = store.keep({ toolName: "shell", text: `short\n${head}😀${tail}` });
+    expect(lines).toBe(4);
+    expect(store.get(id)?.text).toBe(`short\n${head}\n😀${tail.slice(0, -2)}\n${tail.slice(-2)}`);
   });
 
   it("drops the oldest outputs when a new one would pass the run limit", () => {

@@ -23,6 +23,26 @@ export interface FullOutput {
 /** Characters kept per output (about 2 MB) and per run (about 16 MB). */
 export const FULL_OUTPUT_MAX_CHARS = 2 * 1024 * 1024;
 export const FULL_OUTPUTS_RUN_MAX_CHARS = 16 * 1024 * 1024;
+/** Characters per stored line; a longer line continues on the next, so every part fits a read. */
+export const FULL_OUTPUT_LINE_MAX_CHARS = 2_000;
+
+const LONG_LINE = new RegExp(`[^\\n]{${FULL_OUTPUT_LINE_MAX_CHARS + 1},}`, "g");
+
+/** The text with each long line split into lines of at most the line width, never inside a pair. */
+function wrapLongLines(text: string): string {
+  return text.replace(LONG_LINE, (line) => {
+    const rows: string[] = [];
+    for (let start = 0; start < line.length; ) {
+      const row = sliceWellFormed(
+        line.slice(start, start + FULL_OUTPUT_LINE_MAX_CHARS + 1),
+        FULL_OUTPUT_LINE_MAX_CHARS,
+      );
+      rows.push(row);
+      start += row.length;
+    }
+    return rows.join("\n");
+  });
+}
 
 const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -62,7 +82,7 @@ export class FullOutputs {
    * context that names it, stays the same.
    */
   keep(input: { toolName: string; toolCallId?: string; text: string }): FullOutputRef {
-    const { text, cut } = cutAtLineBreak(input.text, this.limits.entry);
+    const { text, cut } = cutAtLineBreak(wrapLongLines(input.text), this.limits.entry);
     for (const entry of this.entries.values())
       if (entry.toolName === input.toolName && entry.text === text)
         return { id: entry.id, lines: entry.lines };

@@ -42,6 +42,7 @@ Each run's tool host holds a `FullOutputs` store, in its own module next to the 
 - the line count.
 
 Limits:
+- 2,000 characters per line. A longer line (minified JSON, a one-line API response) continues on the next lines, split where no character pair is broken, so every part fits one read. Line numbers and the trailer's line count refer to this wrapped text.
 - 2 MB of text per entry. Longer text is cut at the last line break before 2 MB, and the entry records that it was cut there.
 - 16 MB per run. When a new entry would pass that, the oldest entries are dropped.
 

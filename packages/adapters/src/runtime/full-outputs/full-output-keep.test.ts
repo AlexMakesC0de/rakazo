@@ -46,7 +46,7 @@ describe("keepCutResult", () => {
 
   it("keeps an agent result whose text parts together pass the limit", () => {
     const store = new FullOutputs(undefined, counter());
-    const half = "x".repeat(TOOL_RESULT_TEXT_LIMIT / 2 + 1);
+    const half = "line\n".repeat(TOOL_RESULT_TEXT_LIMIT / 10 + 1);
     const ref = keepCutResult(
       store,
       { toolName: "mcp__docs__fetch" },

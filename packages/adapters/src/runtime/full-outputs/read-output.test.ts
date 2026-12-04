@@ -38,6 +38,22 @@ describe("readOutput", () => {
     expect(text.endsWith(`\n${readOutputNext(last + 1)}`)).toBe(true);
   });
 
+  it("reaches every part of a line longer than one read by reading on from the next line", () => {
+    const line = Array.from({ length: 4_000 }, (_, n) => `${n},`).join("");
+    const store = storeWith(`${line}\nend`);
+    let read = "";
+    for (let from: number | undefined = 1; from !== undefined; ) {
+      const { text, fullOutput } = readOutput(store, { id: "out_test0001", from });
+      read += text
+        .split("\n")
+        .filter((row) => /^\d+:/.test(row))
+        .map((row) => row.replace(/^\d+:/, ""))
+        .join("");
+      from = fullOutput!.to! < fullOutput!.lines ? fullOutput!.to! + 1 : undefined;
+    }
+    expect(read).toBe(`${line}end`);
+  });
+
   it("finds lines ignoring case, with context, merging windows that overlap", () => {
     const text = numbered(40, (n) => ([10, 13, 30].includes(n) ? `Error at ${n}` : `ok ${n}`));
     expect(
