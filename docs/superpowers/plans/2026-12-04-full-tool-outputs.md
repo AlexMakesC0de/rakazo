@@ -22,7 +22,7 @@
 6. **`selectContext` puts the trailer back on every result it shortens**, before or after use. The spec names only after-use shortening, but the delivered trailer would otherwise be cut along with the body of an unread result.
 7. **Call ids.** Entries kept at shortening time record the provider wire id (`message.toolCallId`); the namespaced `executionId` exists only in `execute`. Background shell entries are named `shell` with no call id, also for `user_computer_shell`, because `host.pendingShells` carries no tool name.
 8. **Exclusions.** Results that are never shortened (`VERBATIM_TOOL_RESULTS`, verbatim MCP servers, `UNSHORTENED_TOOL_RESULTS`) are excluded by the callers' existing checks (`keepToolResultWhole` in `execute`; the `UNSHORTENED_TOOL_RESULTS` and `keptWhole` skips in `shortenOlderResults`; the verbatim check in `selectContext`), so the keep module does not import `runtime-context.ts` and no import cycle forms. The keep module lists the rest: `/secret/i`, `read_meeting_transcript`, `read_file`, `web_fetch`, `browser_snapshot`, `computer_observe`, `read_history`, `search_history`, `read_output`.
-9. **Registration.** "The built-in tool bridge" is `CORE_BUILTIN_TOOL_NAMES` (`tools/builtin-tool-bridge.ts`), so `read_output` is listed rather than deferred behind `find_tool`. `run-tools.ts` has no separate helper built-in list: helper runs get every built-in `selectBuiltinToolsForRun` offers that is not in `SUBAGENT_HIDDEN_TOOLS`, and `read_output` never reaches `applyTool` because the runtime answers it (as it does `update_plan`). So helper registration means leaving it out of `SUBAGENT_HIDDEN_TOOLS`, which a test pins. The plan also adds it to `OWN_PROMPT_ONLY_TOOLS` (a routine with its owner's computer), which the spec does not list, so that routine can read back its own cut `user_computer_shell` output. `read_output` is not added to `OWN_STATE_RESULT_TOOLS`, so its result taints like the original call did.
+9. **Registration.** "The built-in tool bridge" is `CORE_BUILTIN_TOOL_NAMES` (`tools/builtin-tool-bridge.ts`), so `read_output` is listed rather than deferred behind `find_tool`. `run-tools.ts` has no separate helper built-in list: helper runs get every built-in `selectBuiltinToolsForRun` offers that is not in `SUBAGENT_HIDDEN_TOOLS`, and `read_output` never reaches `applyTool` because the runtime answers it (as it does `update_plan`). So helper registration means leaving it out of `SUBAGENT_HIDDEN_TOOLS`, which a test pins. The plan also adds it to `OWN_PROMPT_ONLY_TOOLS` (a routine with its owner's computer), which the spec does not list, so that routine can read back its own cut `user_computer_shell` output. `read_output` IS added to `OWN_STATE_RESULT_TOOLS` (controller correction): it rereads only text this run already received, and the original call already applied its own taint class. Tainting on reread would make a run that only read its own computer's shell output start asking for approval on laptop commands, which commit 25cc57c09 fixed.
 10. **Bytes.** The definition adds 474 bytes to the owner-chat tool list, not about 300. The budget moves from 39,730 (the measured current size) to 40,204.
 11. **JSON rendering.** Plain `JSON.stringify(value, null, 2)` keeps a string with newlines on one line, which contradicts the spec's stated purpose. The plan pretty-prints with two-space indents and writes each `\n` escape inside a string as a real line break.
 12. **Store limits** are counted in UTF-16 characters (2 Mi per entry, 16 Mi per run), which is what JavaScript strings hold.
@@ -2162,6 +2162,23 @@ with:
   "read_output",
   "request_secret",
 ```
+
+`packages/core/src/runs/action-approval.ts`: in `OWN_STATE_RESULT_TOOLS`, after `"read_history",` add:
+
+```ts
+  // Rereads text this run already received; the original call applied its own taint.
+  "read_output",
+```
+
+and in `action-approval.test.ts` add next to the other `toolResultTaintsRun` cases:
+
+```ts
+it("does not taint a run for rereading its own cut output", () => {
+  expect(toolResultTaintsRun("read_output")).toBe(false);
+});
+```
+
+(import `toolResultTaintsRun` if the test file does not already.)
 
 `packages/core/src/runs/action-approval.ts`: in `OUTSIDE_RUN_SAFE_BUILTIN_TOOLS` replace:
 
