@@ -574,6 +574,7 @@ describe("thread lock transaction budget", () => {
         findMany: vi.fn().mockResolvedValue([{ id: "shot-1", storageKey: "key-1" }]),
         deleteMany: vi.fn(),
       },
+      taskList: { deleteMany: vi.fn() },
       event: { deleteMany: vi.fn(), create: vi.fn().mockResolvedValue(event(1)) },
       bot: { update: vi.fn() },
     };
@@ -5420,6 +5421,7 @@ describe("clearThread", () => {
       computer: { updateMany: vi.fn() },
       message: { deleteMany: vi.fn(), findMany: vi.fn(async () => []) },
       artifact: { findMany: vi.fn(async () => []), deleteMany: vi.fn() },
+      taskList: { deleteMany: vi.fn() },
       event: {
         deleteMany: vi.fn(),
         create: vi.fn().mockResolvedValue({
@@ -5508,6 +5510,7 @@ describe("clearThread", () => {
       computer: { updateMany: vi.fn() },
       message: { deleteMany: vi.fn(), findMany: vi.fn(async () => []) },
       artifact: { findMany: vi.fn(async () => []), deleteMany: vi.fn() },
+      taskList: { deleteMany: vi.fn() },
       event: {
         deleteMany: vi.fn(),
         create: vi.fn().mockResolvedValue({

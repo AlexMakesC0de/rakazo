@@ -3,6 +3,7 @@ import type { Prisma, PrismaClient } from "../database/client.js";
 import { createDb } from "../database/client.js";
 import { asSystem, runAsSystem } from "../database/row-security.js";
 import { provisionMessagingIdentity } from "../messaging/messaging.js";
+import { clearThread } from "./events.js";
 import { loadOpenTaskList, saveTaskList } from "./task-lists.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -134,5 +135,19 @@ describePostgres("run roots and task lists (PostgreSQL)", () => {
       Array<{ steps: unknown }>
     >`SELECT steps FROM task_lists WHERE "botId" = ${botId} AND state = 'open'`;
     expect(JSON.stringify(raw[0]?.steps)).not.toContain("secret plan");
+  });
+
+  it("drops the chat's lists when the chat is cleared", async () => {
+    await system.$transaction((tx) =>
+      saveTaskList(tx, {
+        spaceId,
+        botId,
+        threadId,
+        rootMessageId: "root_d",
+        steps: [{ content: "d", status: "pending" }],
+      }),
+    );
+    await clearThread(system, { spaceId, threadId, botId });
+    expect(await system.taskList.count({ where: { threadId } })).toBe(0);
   });
 });
