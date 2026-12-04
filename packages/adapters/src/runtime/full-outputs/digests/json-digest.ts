@@ -12,6 +12,12 @@ const ITEM_COUNTS = [200, 100, 50, 20, 10, 5, 3, 1];
 /** Going a level deeper never costs a list more than this many shown items. */
 const MIN_ITEMS_DEEPER = 5;
 
+function isEmpty(value: object): boolean {
+  if (Array.isArray(value)) return value.length === 0;
+  for (const _ in value) return false;
+  return true;
+}
+
 /** `value` with strings cut, arrays cut to `items`, and containers at `depth` or below elided. */
 function reduced(value: unknown, level: number, depth: number, items: number): unknown {
   if (typeof value === "string") {
@@ -19,7 +25,7 @@ function reduced(value: unknown, level: number, depth: number, items: number): u
     const kept = sliceWellFormed(value, JSON_DIGEST_STRING_CHARS);
     return `${kept}${digestMoreCharacters(value.length - kept.length)}`;
   }
-  if (!value || typeof value !== "object") return value;
+  if (!value || typeof value !== "object" || isEmpty(value)) return value;
   if (level >= depth) return DIGEST_DEEPER;
   if (Array.isArray(value)) {
     const shown = value.slice(0, items).map((item) => reduced(item, level + 1, depth, items));

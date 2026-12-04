@@ -37,6 +37,15 @@ describe("jsonDigest", () => {
     expect(JSON.parse(jsonDigest(deep, 10_000, 6_000)!).a.b.c.d.e.f).toBe("...");
   });
 
+  it("shows empty lists and objects at the depth limit as they are", () => {
+    const deep = { a: { b: { c: { d: { e: { list: [1], none: [], empty: {} } } } } } };
+    expect(JSON.parse(jsonDigest(deep, 10_000, 6_000)!).a.b.c.d.e).toEqual({
+      list: "...",
+      none: [],
+      empty: {},
+    });
+  });
+
   it("is null when the reduced JSON is not at most half the rendered text", () => {
     expect(jsonDigest({ a: 1 }, 10, 6_000)).toBeNull();
   });
