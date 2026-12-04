@@ -1,7 +1,6 @@
 -- Additive: a run's root message and the task lists bots carry across turns. The previous
 -- release neither reads nor writes either, and the trigger only fills a column it ignores.
 ALTER TABLE "runs" ADD COLUMN "rootMessageId" TEXT;
-CREATE INDEX "runs_rootMessageId_botId_idx" ON "runs"("rootMessageId", "botId");
 
 -- The root of a run the owner started, a retry, or a helper's result. Runs another bot's work
 -- starts (bot messages, group hand-offs) copy the sender's root in code, which this keeps.

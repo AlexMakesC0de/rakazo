@@ -1454,7 +1454,6 @@ model Run {
   @@index([botId, createdAt])
   @@index([taskId])
   @@index([sourceMessageId])
-  @@index([rootMessageId, botId])
   @@index([threadId, status, createdAt])
   @@index([threadId, createdAt, id])
   @@index([userId, status, createdAt])
