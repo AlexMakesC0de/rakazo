@@ -16,6 +16,12 @@ export function cleanToolText(text: string, secrets: readonly string[]): string 
   );
 }
 
+/** Stands in for the middle of a text kept for later turns (`bounded`), saying how much went. */
+export const notKeptNote = (chars: number) => `\n… [${chars} characters not kept] …\n`;
+
+/** Finds a notKeptNote, also inside JSON, where its line breaks are escaped. */
+export const NOT_KEPT_NOTE = /… \[\d+ characters not kept\] …/;
+
 type ContentPart = { type?: unknown; text?: unknown };
 
 /** A runtime-neutral result with content parts (see AgentToolExecutionResult). */

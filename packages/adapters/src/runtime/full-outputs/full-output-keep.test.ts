@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { fullOutputTrailer } from "../context/runtime-context.prompt.js";
-import { TOOL_RESULT_TEXT_LIMIT } from "../pi/pi-runtime-limits.js";
+import { describe, expect, it, vi } from "vitest";
+import { bounded } from "../../runs/turn/tool-step-calls.js";
+import { shortenToolResultText } from "../context/context-selection.js";
+import {
+  fullOutputTrailer,
+  OMITTED_AFTER_USE,
+  OMITTED_BEFORE_USE,
+  OMITTED_TEXT_BEFORE_USE,
+} from "../context/runtime-context.prompt.js";
+import { clipToolResultContent, TOOL_RESULT_TEXT_LIMIT } from "../pi/pi-runtime-limits.js";
 import { keepCutResult, keepShortenedText, withFullOutput } from "./full-output-keep.js";
 import { renderToolResult } from "./full-output-text.js";
 import { FullOutputs } from "./full-outputs.js";
@@ -90,6 +97,59 @@ describe("keepShortenedText", () => {
     expect(keepShortenedText(store, { toolName: "shell" }, JSON.stringify(result))).toEqual(
       delivered,
     );
+  });
+});
+
+describe("keepShortenedText of text that was already cut", () => {
+  const keepsNothing = (text: string, parts?: readonly string[]) => {
+    const store = new FullOutputs(undefined, counter());
+    const keep = vi.spyOn(store, "keep");
+    expect(keepShortenedText(store, { toolName: "shell" }, text, parts)).toBeUndefined();
+    expect(keep).not.toHaveBeenCalled();
+  };
+
+  it("keeps nothing from text shortened before the model read it", () => {
+    for (const marker of [OMITTED_BEFORE_USE, OMITTED_TEXT_BEFORE_USE])
+      keepsNothing(`${longLog.slice(0, 4_000)}\n${marker}\n${longLog.slice(-4_000)}`);
+    const structured = shortenToolResultText(JSON.stringify({ stdout: longLog, code: 0 }), 4_000);
+    expect(structured).toContain(OMITTED_BEFORE_USE);
+    keepsNothing(structured);
+  });
+
+  it("keeps nothing from text shortened after the model read it", () => {
+    const shortened = shortenToolResultText(longLog, 4_000, {}, { afterUse: true });
+    expect(shortened).toContain(OMITTED_AFTER_USE);
+    keepsNothing(shortened);
+  });
+
+  it("keeps nothing from text bounded for later turns, plain or inside JSON", () => {
+    const saved = bounded(longLog, 1_000);
+    keepsNothing(saved);
+    keepsNothing(JSON.stringify({ stdout: saved, code: 0 }));
+  });
+
+  it("keeps nothing from a result clipped when it was delivered", () => {
+    const long = `${longLog}\n${longLog}`;
+    const [whole] = clipToolResultContent([{ type: "text", text: long }]) as Array<{
+      text: string;
+    }>;
+    keepsNothing(whole!.text);
+    const parts = clipToolResultContent([
+      { type: "text", text: "header" },
+      { type: "text", text: long },
+    ]) as Array<{ text: string }>;
+    keepsNothing(
+      parts.map((part) => part.text).join("\n"),
+      parts.map((part) => part.text),
+    );
+  });
+
+  it("still keeps whole text that merely ends with an ellipsis", () => {
+    const store = new FullOutputs(undefined, counter());
+    expect(keepShortenedText(store, { toolName: "shell" }, `${longLog}…`)).toEqual({
+      id: "out_test0001",
+      lines: 1_000,
+    });
   });
 });
 

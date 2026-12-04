@@ -8,7 +8,11 @@ import { redactToolArgsForReview } from "../../approvals/auto-review.js";
 import { sanitizeConnectorError } from "../../integrations/connector-safety.js";
 import { PICTURE_READING_TOOLS } from "../../media/tool-result-image.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
-import { cleanToolText, SECRET_TOOL } from "../../runtime/full-outputs/full-output-text.js";
+import {
+  cleanToolText,
+  notKeptNote,
+  SECRET_TOOL,
+} from "../../runtime/full-outputs/full-output-text.js";
 import {
   mapTurnTranscript,
   turnTranscriptResults,
@@ -32,11 +36,9 @@ const ARGUMENT_DEPTH_MAX = 8;
 /** Stands in for an image a call returned; replay says what the bot wrote after seeing it. */
 export const IMAGE_NOT_KEPT = "[image not kept]";
 
-const notKept = (chars: number) => `\n… [${chars} characters not kept] …\n`;
-
 /** The largest a saved result gets: its kept text and the note of what was left out. */
 export const TOOL_CALL_SAVED_TEXT_MAX_CHARS =
-  TOOL_CALL_TEXT_MAX_CHARS + notKept(Number.MAX_SAFE_INTEGER).length;
+  TOOL_CALL_TEXT_MAX_CHARS + notKeptNote(Number.MAX_SAFE_INTEGER).length;
 
 /**
  * Text bounded to `max` characters, keeping its start and end (where a command's output usually
@@ -51,7 +53,7 @@ export function bounded(text: string, max: number, secrets: string[] = []): stri
   const tailLength = max - headLength;
   const head = clean(text.slice(0, headLength + margin)).slice(0, headLength);
   const tail = clean(text.slice(-(tailLength + margin))).slice(-tailLength);
-  return `${head}${notKept(text.length - max)}${tail}`;
+  return `${head}${notKeptNote(text.length - max)}${tail}`;
 }
 
 function keptArgument(value: unknown, depth: number, secrets: string[]): unknown {

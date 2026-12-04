@@ -5,6 +5,7 @@ import { getLogger } from "@rakazo/logging";
 import { describe, expect, it, vi } from "vitest";
 import { FullOutputs } from "../full-outputs/full-outputs.js";
 import { toHistory } from "../pi/pi-runtime-history.js";
+import { clipToolResultContent } from "../pi/pi-runtime-limits.js";
 import { ContextBudgetError, ContextCacheTracker } from "./context-selection.js";
 import { createRuntimeContextPolicy } from "./runtime-context.js";
 import { fullOutputTrailer } from "./runtime-context.prompt.js";
@@ -1072,6 +1073,34 @@ describe("full outputs of results shortened after use", () => {
     // Same text, same id, same trailer: the cached prefix holds across calls.
     expect(new Set(sent).size).toBe(1);
     expect(store.get("out_test0001")?.text).toBe(`shell-1 ${shellOutput}`);
+  });
+
+  it("adds no trailer to a result that was clipped when delivered and keeps nothing", () => {
+    const { request, context } = fixture(2);
+    const clipped = {
+      ...result("shell-0", "shell", ""),
+      content: clipToolResultContent([
+        { type: "text", text: "exit 0" },
+        { type: "text", text: shellOutput },
+      ]),
+    } as Message;
+    context.messages.push(call("shell-0", "shell"), clipped);
+    for (const id of ["shell-1", "shell-2", "shell-3", "shell-4"])
+      context.messages.push(call(id, "shell"), result(id, "shell", `${id} ${shellOutput}`));
+    const store = new FullOutputs();
+    const keep = vi.spyOn(store, "keep");
+    const policy = createRuntimeContextPolicy(
+      { ...request, contextStrategy: DEFAULT_CONTEXT_STRATEGY },
+      undefined,
+      { fullOutputs: store },
+    );
+    const prepared = policy.prepareContext(context, { ...model, contextWindow: 100_000 });
+    const shell0 = resultIn(prepared.messages, "shell-0");
+    expect(JSON.stringify(shell0.content)).toContain("Earlier result shortened after you read it");
+    expect(JSON.stringify(shell0.content)).not.toContain("[Full output:");
+    expect(shell0.details).toBeUndefined();
+    expect(keep.mock.calls.some(([kept]) => kept.text.startsWith("exit 0"))).toBe(false);
+    expect(keep).toHaveBeenCalled();
   });
 
   it("names the full output a shortened result already has, with the lines a read showed", () => {

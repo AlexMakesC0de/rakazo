@@ -1,10 +1,16 @@
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
-import { fullOutputTrailer } from "../context/runtime-context.prompt.js";
+import {
+  fullOutputTrailer,
+  OMITTED_AFTER_USE,
+  OMITTED_BEFORE_USE,
+  OMITTED_TEXT_BEFORE_USE,
+} from "../context/runtime-context.prompt.js";
 import { TOOL_RESULT_TEXT_LIMIT } from "../pi/pi-runtime-limits.js";
 import {
   agentResultTexts,
   cleanToolText,
   isAgentToolResult,
+  NOT_KEPT_NOTE,
   renderContextText,
   renderToolResult,
   SECRET_TOOL,
@@ -77,12 +83,47 @@ export function keepCutResult(
   return keep(store, call, () => renderToolResult(result));
 }
 
-/** Keeps a result shortened in context that was not kept when delivered, from its context text. */
+const OMISSION_MARKERS = [OMITTED_BEFORE_USE, OMITTED_TEXT_BEFORE_USE, OMITTED_AFTER_USE];
+
+/**
+ * Whether context text is already missing part of its result: shortened to fit context, bounded
+ * for later turns, or clipped on delivery. The clip leaves no marker but "…" ending the last text
+ * part, once the parts reach the limit; a whole text of that length ending in "…" is not kept.
+ */
+function alreadyCut(text: string, parts: readonly string[]): boolean {
+  if (OMISSION_MARKERS.some((marker) => text.includes(marker)) || NOT_KEPT_NOTE.test(text))
+    return true;
+  const chars = parts.reduce((total, part) => total + part.length, 0);
+  return (
+    !!parts.at(-1)?.endsWith("…") &&
+    chars >= TOOL_RESULT_TEXT_LIMIT &&
+    chars <= TOOL_RESULT_TEXT_LIMIT + 1
+  );
+}
+
+/** A context message's text parts, as the delivery clip measured them. */
+export function contextTextParts(content: unknown): string[] {
+  if (typeof content === "string") return [content];
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((part) =>
+    part && typeof part === "object" && part.type === "text" && typeof part.text === "string"
+      ? [part.text]
+      : [],
+  );
+}
+
+/**
+ * Keeps a result shortened in context that was not kept when delivered, from its context text.
+ * Text already cut is not the full output, so it is never kept; `parts` are the result's text
+ * parts, which tell a delivery clip apart.
+ */
 export function keepShortenedText(
   store: FullOutputs,
   call: KeptCall,
   text: string,
+  parts: readonly string[] = [text],
 ): FullOutputRef | undefined {
+  if (alreadyCut(text, parts)) return undefined;
   return keep(store, call, () => renderContextText(text));
 }
 

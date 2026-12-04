@@ -5,6 +5,7 @@ import { DEFAULT_CONTEXT_STRATEGY } from "@rakazo/adapter-kit";
 import { getLogger } from "@rakazo/logging";
 import { isVerbatimMcpResult, toolCallIdentity } from "../../mcp/verbatim-mcp-result.js";
 import {
+  contextTextParts,
   keepShortenedText,
   splitFullOutputTrailer,
   trailerContent,
@@ -211,6 +212,7 @@ export function createRuntimeContextPolicy(
                 secrets: request.secrets,
               },
               body,
+              contextTextParts(message.content),
             )
     : undefined;
   const accountScope = createHash("sha256")
