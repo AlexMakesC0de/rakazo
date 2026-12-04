@@ -1,6 +1,9 @@
 import { deferred } from "@rakazo/core/test-async";
 import { describe, expect, it } from "vitest";
 import { automated } from "../../messaging/automated-messages.prompt.js";
+import { fullOutputTrailer } from "../../runtime/context/runtime-context.prompt.js";
+import { shellStreamKeeper } from "../../runtime/full-outputs/full-output-keep.js";
+import { FullOutputs } from "../../runtime/full-outputs/full-outputs.js";
 import { TOOL_RESULT_TEXT_LIMIT } from "../../runtime/pi/pi-runtime-limits.js";
 import {
   deliverFinishedShells,
@@ -410,6 +413,42 @@ describe("deliverFinishedShells", () => {
     expect(followUps).toHaveLength(1);
     expect(followUps[0]).toContain("START\n");
     expect(followUps[0]).toContain("ERROR: build failed\n");
+  });
+
+  it("names the full stream after a long finished stream, cleaned of secrets", async () => {
+    const store = new FullOutputs(undefined, () => "out_test0001");
+    const followUps: string[] = [];
+    await deliverFinishedShells(
+      (text) => followUps.push(text),
+      [Promise.resolve({ stdout: `${LONG_OUTPUT}token sk-shell-secret\n`, stderr: "", code: 1 })],
+      { toolResults: [] },
+      undefined,
+      shellStreamKeeper(store, ["sk-shell-secret"]),
+    );
+    expect(
+      followUps[0]!.endsWith(`\n${fullOutputTrailer({ id: "out_test0001", lines: 3_003 })}`),
+    ).toBe(true);
+    const kept = store.get("out_test0001")?.text;
+    expect(kept?.startsWith(LONG_OUTPUT)).toBe(true);
+    expect(kept).not.toContain("sk-shell-secret");
+  });
+
+  it("still delivers a long finished stream when keeping it fails", async () => {
+    const store = new FullOutputs(undefined, () => "out_test0001");
+    store.keep = () => {
+      throw new Error("store failed");
+    };
+    const followUps: string[] = [];
+    await deliverFinishedShells(
+      (text) => followUps.push(text),
+      [Promise.resolve({ stdout: LONG_OUTPUT, stderr: "", code: 1 })],
+      { toolResults: [] },
+      undefined,
+      shellStreamKeeper(store),
+    );
+    expect(followUps).toHaveLength(1);
+    expect(followUps[0]).toContain("ERROR: build failed\n");
+    expect(followUps[0]).not.toContain("[Full output:");
   });
 
   it("does not wait on the turn that first received the live output", async () => {

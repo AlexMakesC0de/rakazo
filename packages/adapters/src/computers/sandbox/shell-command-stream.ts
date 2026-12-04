@@ -3,6 +3,8 @@ import type { ProcessEvent } from "@rakazo/adapter-kit";
 import { redactSecrets } from "@rakazo/core";
 import { automated } from "../../messaging/automated-messages.prompt.js";
 import { shortenPlainText } from "../../runtime/context/context-selection.js";
+import { fullOutputTrailer } from "../../runtime/context/runtime-context.prompt.js";
+import type { FullOutputRef } from "../../runtime/full-outputs/full-outputs.js";
 import { TOOL_RESULT_TEXT_LIMIT } from "../../runtime/pi/pi-runtime-limits.js";
 import { redactShellStreams } from "./agent-environment.js";
 
@@ -69,20 +71,33 @@ export function isRunningShellCommand(result: unknown): result is RunningShellCo
   );
 }
 
-export function formatFinishedShellCommand(result: FinishedShellCommand): string {
+/** Keeps a long finished stream's full text and names it (see shellStreamKeeper). */
+export type KeepShellStream = (text: string) => FullOutputRef | undefined;
+
+export function formatFinishedShellCommand(
+  result: FinishedShellCommand,
+  keep?: KeepShellStream,
+): string {
   // Delivered in the user's role after the turn, so marked as automated: models took
   // finished console output for the user replying.
   const parts = [automated("Shell command finished."), `exit code: ${result.code}`];
-  if (result.stdout) parts.push(`stdout:\n${keepHeadAndTail(result.stdout)}`);
-  if (result.stderr) parts.push(`stderr:\n${keepHeadAndTail(result.stderr)}`);
+  if (result.stdout) parts.push(`stdout:\n${keepHeadAndTail(result.stdout, keep)}`);
+  if (result.stderr) parts.push(`stderr:\n${keepHeadAndTail(result.stderr, keep)}`);
   return parts.join("\n");
 }
 
-// Build and install failures print last, so keep the tail as well as the head.
-function keepHeadAndTail(text: string): string {
-  return text.length > TOOL_RESULT_TEXT_LIMIT
-    ? shortenPlainText(text, TOOL_RESULT_TEXT_LIMIT)
-    : text;
+// Build and install failures print last, so keep the tail as well as the head. A cut stream is
+// kept whole and named after the cut text; keeping is best effort and never stops delivery.
+function keepHeadAndTail(text: string, keep?: KeepShellStream): string {
+  if (text.length <= TOOL_RESULT_TEXT_LIMIT) return text;
+  const shortened = shortenPlainText(text, TOOL_RESULT_TEXT_LIMIT);
+  let fullOutput: FullOutputRef | undefined;
+  try {
+    fullOutput = keep?.(text);
+  } catch {
+    fullOutput = undefined;
+  }
+  return fullOutput ? `${shortened}\n${fullOutputTrailer(fullOutput)}` : shortened;
 }
 
 /**
@@ -103,6 +118,7 @@ export async function deliverFinishedShells(
     toolResults: Array<{ toolName?: string; details?: unknown }>;
   },
   signal?: AbortSignal,
+  keep?: KeepShellStream,
 ): Promise<void> {
   if (pending.length === 0 || turnReturnedRunningShell(turn)) return;
   if (turn.message?.stopReason === "error" || turn.message?.stopReason === "aborted") return;
@@ -111,7 +127,7 @@ export async function deliverFinishedShells(
   const results = await Promise.all(batch.map((completion) => finishOrAbort(completion, signal)));
   const texts = results.filter((result): result is FinishedShellCommand => result !== undefined);
   if (texts.length === 0) return;
-  deliver(texts.map((result) => formatFinishedShellCommand(result)).join("\n\n"));
+  deliver(texts.map((result) => formatFinishedShellCommand(result, keep)).join("\n\n"));
 }
 
 /** Remove and return the commands that already exited, leaving the rest pending. */

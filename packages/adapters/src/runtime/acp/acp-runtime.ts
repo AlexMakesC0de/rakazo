@@ -19,6 +19,7 @@ import { cliEnv, privateFolder } from "../../cli-models/cli-process.js";
 import type { PersonalCliAccessCheck } from "../../cli-models/personal-access.js";
 import { deliverFinishedShells } from "../../computers/sandbox/shell-command-stream.js";
 import { agentCliModelSeesImages } from "../../models/model-vision.js";
+import { shellStreamKeeper } from "../full-outputs/full-output-keep.js";
 import { FullOutputs } from "../full-outputs/full-outputs.js";
 import { sanitizeSensitiveText } from "../pi/pi-runtime-errors.js";
 import { modelStreamIdleTimeoutMs } from "../pi/pi-runtime-limits.js";
@@ -282,6 +283,7 @@ async function runAcpTurn(
           host.pendingShells,
           { toolResults: [{ toolName: name, details: result?.details }] },
           signal,
+          shellStreamKeeper(host.fullOutputs, request.secrets),
         );
         if (isTerminatingReplyResult(result)) {
           terminatedReply = terminatingReplyText(result) ?? terminatedReply;
@@ -519,6 +521,7 @@ async function runAcpTurn(
         host.pendingShells,
         { toolResults: [] },
         signal,
+        shellStreamKeeper(host.fullOutputs, request.secrets),
       );
       if (!finished) break;
       await reportUsage(request, descriptor, response.usage, push);

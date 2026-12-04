@@ -55,6 +55,7 @@ import {
 import { neutralizeSpeakerLabels } from "../context/history-speakers.js";
 import type { RuntimeContextDecision } from "../context/runtime-context.js";
 import { createRuntimeContextPolicy } from "../context/runtime-context.js";
+import { shellStreamKeeper } from "../full-outputs/full-output-keep.js";
 import { FullOutputs } from "../full-outputs/full-outputs.js";
 import type { RejectedProviderRequest } from "../provider-request-shape.js";
 import { attachRejectedRequests, rejectedRequestsOf } from "../provider-request-shape.js";
@@ -696,6 +697,7 @@ export class PiAgentRuntime implements AgentRuntime {
               host.pendingShells,
               turn,
               turnSignal,
+              shellStreamKeeper(host.fullOutputs, request.secrets),
             );
             // Between steps a stopping process hands the turn back, so the next process resumes
             // here instead of repeating a step cut off at the drain limit. A running shell's
