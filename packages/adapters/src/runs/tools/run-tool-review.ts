@@ -6,6 +6,7 @@ import {
   HELPER_RESULT_TRIGGER,
   lastingWriteKind,
   redactSecrets,
+  WATCHER_NUDGE_TRIGGER,
 } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
 import type { AutoReviewChecker } from "../../approvals/auto-review.js";
@@ -66,9 +67,10 @@ export async function reviewToolCall(
     // Older helpers and deleted origins cannot establish authorization from their brief.
     if (delegated && !userTask.trim()) return { decision: "ask", reason: undefined };
     const botDescription = redactSecrets(`${bot.name}\n${bot.description}`, ctx.secrets);
-    // A webhook run's task prompt carries the delivery, which someone else wrote, so the checker
-    // gets only the owner's routine. With no routine to judge against, a person decides.
-    const outsideRun = run.trigger === "webhook";
+    // A webhook run's task prompt carries the delivery, which someone else wrote, and a watcher
+    // nudge's is the product's own text, so the checker gets only the owner's words. With none to
+    // judge against, a person decides.
+    const outsideRun = run.trigger === "webhook" || run.trigger === WATCHER_NUDGE_TRIGGER;
     const ownerWords = outsideRun ? await ctx.trust.loadOwnerWords() : "";
     if (outsideRun && !ownerWords.trim()) return { reason: undefined, decision: "ask" };
     // A new site, a write that outlives the run (a memory or skill save, a routine, the bot's own

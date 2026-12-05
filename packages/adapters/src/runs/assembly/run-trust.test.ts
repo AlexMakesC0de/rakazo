@@ -260,3 +260,34 @@ describe("sites a run was given", () => {
     expect([...(await trust.loadTrustedSites())].sort()).toEqual(["example.com", "example.org"]);
   });
 });
+
+describe("watcher nudge owner words", () => {
+  function loaders(watcherOwnerWords?: string) {
+    return createRunTrustLoaders(
+      {
+        prisma: { run: { findFirst: vi.fn() }, message: { findMany: vi.fn(async () => []) } },
+      } as unknown as ExecutorDeps,
+      {
+        run: { userId: "user", spaceId: "space", trigger: "watcher_nudge" },
+        runId: "run",
+        botId: "bot",
+        taskPrompt: "[Automated message from Rakazo, not from the user] Your task list ...",
+        ownerStartedRun: false,
+        messagingChannelRun: false,
+        sourceMessage: null,
+        connectedPlugins: [],
+        watcherOwnerWords,
+      },
+    );
+  }
+
+  it("gives a watcher nudge only the owner words of the run it continues", async () => {
+    await expect(loaders("Fix the login redirect").loadOwnerWords()).resolves.toBe(
+      "Fix the login redirect",
+    );
+  });
+
+  it("gives a watcher nudge no owner words when none were passed", async () => {
+    await expect(loaders().loadOwnerWords()).resolves.toBe("");
+  });
+});

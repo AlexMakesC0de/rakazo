@@ -6,6 +6,7 @@ import {
   promptInvokesSkill,
   redactSecrets,
   renderBotDirectory,
+  WATCHER_NUDGE_TRIGGER,
 } from "@rakazo/core";
 import type { RunFirstResult } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
@@ -162,6 +163,8 @@ export async function createRunContext(
     toolResults: new Map(),
     tainted: initiallyTainted,
     taintedBeyondOwnComputer: initiallyTainted,
+    // The outside-content mark of the run a nudge continues is not stored, so a nudge assumes it.
+    ...(run.trigger === WATCHER_NUDGE_TRIGGER ? { readOutsideThisRun: true } : {}),
     outsideText: initialOutsideText,
     // A resumed turn replaces this with the baseline its saved prompt was built from.
     ownInstructionsBaseline: bot.instructions ?? "",

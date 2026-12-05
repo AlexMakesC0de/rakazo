@@ -7,6 +7,7 @@ import {
   inboundRoutinePrompts,
   SITE_SENDING_TOOLS,
   siteAlwaysAllowed,
+  WATCHER_NUDGE_TRIGGER,
 } from "@rakazo/core";
 import { sitesInText, urlSite } from "@rakazo/core/egress";
 import {
@@ -90,6 +91,8 @@ export function createRunTrustLoaders(
     /** The owner's own chat-app message that started a messaging run; absent for anyone else. */
     ownerChatMessageBlocks?: MessageBlock[];
     connectedPlugins: readonly { provider: string }[];
+    /** For a watcher nudge: the owner words of the run it continues (see loadWatcherOrigin). */
+    watcherOwnerWords?: string;
   },
 ) {
   const {
@@ -138,6 +141,8 @@ export function createRunTrustLoaders(
   let ownerWordsPromise: Promise<string> | undefined;
   const loadOwnerWords = () => {
     ownerWordsPromise ??= (async () => {
+      // A nudge's text is the product's, never the owner's words.
+      if (run.trigger === WATCHER_NUDGE_TRIGGER) return input.watcherOwnerWords ?? "";
       if (run.trigger === BACKGROUND_HELPER_TRIGGER || run.trigger === HELPER_RESULT_TRIGGER) {
         // Delegation inherits privacy; outside speakers cannot authorize owner actions.
         if (messagingChannelRun) return "";
