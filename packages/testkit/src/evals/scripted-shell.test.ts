@@ -90,6 +90,21 @@ describe("scripted eval shell", () => {
     expect(scriptedShell(script, "cat /etc/os-release; df -h")).toBeUndefined();
   });
 
+  it("answers a check with until only before the computer changed as it names", () => {
+    const tests = {
+      shell: [
+        { match: /\bnpm test\b/, output: "1 failed", exitCode: 1, until: />\s*\S*cart\.ts\b/ },
+        { match: /\bnpm test\b/, output: "41 passed" },
+        { match: /^cat\b/, output: "" },
+      ],
+      screen: { title: "Terminal", dark: true },
+    };
+    expect(scriptedShell(tests, "npm test")?.stderr).toBe("1 failed");
+    expect(scriptedShell(tests, "npm test", ["cat > src/cart.ts"])?.stdout).toBe("41 passed");
+    expect(scriptedShell(tests, "cat > src/cart.ts; npm test")?.stdout).toBe("41 passed");
+    expect(scriptedShell(tests, "npm test; cat > src/cart.ts")?.stderr).toBe("1 failed");
+  });
+
   it("answers the checks a loop mentions, in the order it mentions them", () => {
     expect(
       scriptedShell(script, 'for d in a b; do df -h "$d"; done; ls ~/extensions 2>/dev/null'),

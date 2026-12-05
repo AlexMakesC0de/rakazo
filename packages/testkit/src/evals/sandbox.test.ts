@@ -88,6 +88,20 @@ describe("scripted eval computer", () => {
     expect(sandbox.harnessIssues).toEqual([]);
   });
 
+  it("remembers the commands it ran and the files it changed, for checks with until", async () => {
+    const sandbox = new EvalSandboxProvider({
+      ...script,
+      shell: [{ match: /\bdf\b/, output: "full", until: /cache\.db/ }, ...script.shell],
+    });
+    expect(await run(sandbox, "df -h")).toContainEqual({ type: "stdout", data: "full\n" });
+    const computer = await sandbox.provision({ botId: "bot", homePath: "/fixture" }, context);
+    const file = { path: "cache.db", content: new Uint8Array() };
+    await sandbox.writeFile(computer, file, context);
+    expect(await run(sandbox, "df -h")).toContainEqual({ type: "stdout", data: "full\n" });
+    await sandbox.writeFile(computer, file, context);
+    expect(await run(sandbox, "df -h")).toContainEqual({ type: "stdout", data: "18G free\n" });
+  });
+
   it("refuses a command list when any command in it is not scripted", async () => {
     const sandbox = new EvalSandboxProvider(script);
     expect(await run(sandbox, "uptime")).toContainEqual({ type: "exit", code: 127 });

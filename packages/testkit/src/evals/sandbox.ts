@@ -3,6 +3,7 @@ import type {
   AdapterContext,
   CommandRequest,
   ComputerRef,
+  PortableFile,
   ProcessEvent,
 } from "@rakazo/adapter-kit";
 import { computerObservation, FakeSandboxProvider } from "@rakazo/adapters";
@@ -14,6 +15,8 @@ const SHELL_UNAVAILABLE = "Shell execution is unavailable in this offline eval s
 /** A model must not receive successful shell results for commands the fixture never ran. */
 export class EvalSandboxProvider extends FakeSandboxProvider {
   readonly harnessIssues: string[] = [];
+  /** Commands run so far, with file-tool changes as `cat > <path>`, for checks with `until`. */
+  private readonly ran: string[] = [];
   private readonly screenImage?: Uint8Array;
 
   constructor(private readonly script?: ComputerScript) {
@@ -28,7 +31,8 @@ export class EvalSandboxProvider extends FakeSandboxProvider {
   ): AsyncIterable<ProcessEvent> {
     if (request.argv[3] === "rakazo-background-launch") {
       const command = request.argv.at(-1) ?? "";
-      const result = this.script && scriptedShell(this.script, command);
+      const result = this.script && scriptedShell(this.script, command, this.ran);
+      this.ran.push(command);
       if (result) {
         if (result.stdout) yield { type: "stdout", data: `${result.stdout}\n` };
         if (result.stderr) yield { type: "stderr", data: `${result.stderr}\n` };
@@ -42,6 +46,16 @@ export class EvalSandboxProvider extends FakeSandboxProvider {
       return;
     }
     yield* super.execute(computer, request, context);
+  }
+
+  /** Only a change counts: setup creates the case's files, the bot rewrites them. */
+  override async writeFile(computer: ComputerRef, file: PortableFile, context: AdapterContext) {
+    const existed = await this.readFile(computer, file.path, context).then(
+      () => true,
+      () => false,
+    );
+    if (existed) this.ran.push(`cat > ${file.path}`);
+    await super.writeFile(computer, file, context);
   }
 
   override async observe(computer: ComputerRef, context: AdapterContext) {

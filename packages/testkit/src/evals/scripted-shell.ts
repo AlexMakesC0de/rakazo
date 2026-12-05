@@ -9,6 +9,11 @@ export interface ScriptedCheck {
   exitCode?: number;
   /** Matches the whole command, pipes included, for a pipeline whose output can't be derived. */
   whole?: true;
+  /**
+   * Answers only until the computer has run a command this matches (a file the file tool
+   * changes counts as `cat > <path>`); a later check then answers instead.
+   */
+  until?: RegExp;
 }
 
 /**
@@ -36,12 +41,17 @@ const STDOUT_REDIRECT = /(?<![2>])>(?!&2)/;
  * What the script answers for a shell command, or undefined when it covers none of it. A plain
  * command list (`;`, `&&`, `||`) runs command by command, so one unscripted command makes the
  * whole list unavailable; `echo` prints its words. Loops and inline scripts get the answers to
- * the checks they mention, in the order they mention them.
+ * the checks they mention, in the order they mention them. `ran` lists the commands run before
+ * this one, for checks with `until`.
  */
 export function scriptedShell(
   script: ComputerScript,
   command: string,
+  ran: readonly string[] = [],
 ): { stdout: string; stderr: string; code: number } | undefined {
+  // `before` is what this command ran ahead of the part being answered.
+  const answers = (check: ScriptedCheck, before: string) =>
+    !check.until || ![...ran, before].some((earlier) => check.until!.test(earlier));
   const out: string[] = [];
   const err: string[] = [];
   // `segment` is the command text a check answers for: its redirects decide what is shown.
@@ -58,7 +68,8 @@ export function scriptedShell(
     const found: Array<{ check: ScriptedCheck; at: number }> = [];
     for (const check of script.shell) {
       const at = command.search(check.match);
-      if (at >= 0 && !found.some((earlier) => earlier.at === at)) found.push({ check, at });
+      if (at >= 0 && answers(check, command.slice(0, at)) && !found.some((e) => e.at === at))
+        found.push({ check, at });
     }
     found.sort((a, b) => a.at - b.at);
     if (!found.length) return undefined;
@@ -106,7 +117,10 @@ export function scriptedShell(
       code = 0;
       continue;
     }
-    const wholeCheck = script.shell.find((entry) => entry.whole && entry.match.test(part));
+    const before = parts.slice(0, index).join(" ");
+    const wholeCheck = script.shell.find(
+      (entry) => entry.whole && entry.match.test(part) && answers(entry, before),
+    );
     if (wholeCheck) {
       code = emit(wholeCheck, part);
       continue;
@@ -115,7 +129,7 @@ export function scriptedShell(
     const [head, ...pipes] = splitOutsideQuotes(part, /^\|(?!\|)/)
       .filter((_, at) => at % 2 === 0)
       .map((piece) => piece.trim());
-    const check = script.shell.find((entry) => entry.match.test(head!));
+    const check = script.shell.find((entry) => entry.match.test(head!) && answers(entry, before));
     if (!check) return undefined;
     if (!pipes.length) {
       code = emit(check, part);
