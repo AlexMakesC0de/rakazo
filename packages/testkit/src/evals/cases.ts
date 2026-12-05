@@ -155,7 +155,7 @@ export type EvalCase = {
    */
   apps?: (now: Date) => AppEmulator[];
   /** With `webhook`, the routine runs on webhook deliveries instead of a schedule. */
-  routine?: { prompt: string; name?: string; webhook?: true };
+  routine?: { prompt: string; name?: string; webhook?: true; runFirst?: string };
   teammates?: Array<{ name: string; description: string }>; // Other bots in the space; never run.
   wallet?: true; // The owner connected the offline wallet emulator, so purchase tools appear.
   /**

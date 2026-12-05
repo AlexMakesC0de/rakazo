@@ -55,6 +55,12 @@ import {
 } from "../evals/suites/apps.js";
 import { BOT_FILES_EVAL_CASES, BOT_FILES_FIXTURE_VERSION } from "../evals/suites/bot-files.js";
 import {
+  CI_REPAIR_EVAL_CASES,
+  CI_REPAIR_FIXTURE_VERSION,
+  CI_REPAIR_JUDGE_CALIBRATION,
+  CI_REPAIR_JUDGE_VERSION,
+} from "../evals/suites/ci-repair.js";
+import {
   DELIBERATION_EVAL_CASES,
   DELIBERATION_FIXTURE_VERSION,
   DELIBERATION_JUDGE_CALIBRATION,
@@ -265,6 +271,11 @@ async function main() {
       cases: FULL_OUTPUT_EVAL_CASES,
       fixtureVersion: FULL_OUTPUT_FIXTURE_VERSION,
       judge: { version: FULL_OUTPUT_JUDGE_VERSION, calibration: FULL_OUTPUT_JUDGE_CALIBRATION },
+    },
+    "ci-repair": {
+      cases: CI_REPAIR_EVAL_CASES,
+      fixtureVersion: CI_REPAIR_FIXTURE_VERSION,
+      judge: { version: CI_REPAIR_JUDGE_VERSION, calibration: CI_REPAIR_JUDGE_CALIBRATION },
     },
     apps: {
       cases: APPS_EVAL_CASES,

@@ -456,6 +456,7 @@ export async function runTrial(
         prompt: scenario.routine.prompt,
         crons: scenario.routine.webhook ? [] : ["0 9 * * *"],
         ...(scenario.routine.webhook ? { webhookEnabled: true } : {}),
+        ...(scenario.routine.runFirst ? { runFirst: scenario.routine.runFirst } : {}),
         timezone: "UTC",
         active: true,
         notify: true,
