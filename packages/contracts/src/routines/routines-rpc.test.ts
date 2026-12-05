@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { appContract } from "../rpc/app-contract.js";
-import { CreateRoutineInput } from "./routine.js";
+import { CreateRoutineInput, RoutineSchema, RUN_FIRST_MAX_LENGTH } from "./routine.js";
 
 describe("routine name and instruction bounds", () => {
   const update = appContract.routines.update["~orpc"].inputSchema!;
@@ -28,5 +28,57 @@ describe("routine name and instruction bounds", () => {
   it("leaves name and instruction optional on update", () => {
     expect(update.safeParse({ routineId: "routine-1", active: false }).success).toBe(true);
     expect(update.parse({ routineId: "routine-1", name: "Renamed" }).prompt).toBeUndefined();
+  });
+});
+
+describe("run first and the Git event filter", () => {
+  const create = {
+    botId: "bot-1",
+    name: "Repair CI",
+    prompt: "Fix the failing check.",
+    githubEnabled: true,
+  };
+
+  it("defaults a new routine to any Git event and no command", () => {
+    expect(CreateRoutineInput.parse(create)).toMatchObject({
+      gitEventFilter: "all",
+      runFirst: null,
+    });
+  });
+
+  it("refuses a command longer than the limit", () => {
+    const parsed = CreateRoutineInput.safeParse({
+      ...create,
+      runFirst: "x".repeat(RUN_FIRST_MAX_LENGTH + 1),
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("reads a routine from an older server without the new fields", () => {
+    const { gitEventFilter, runFirst } = RoutineSchema.parse({
+      id: "routine-1",
+      botId: "bot-1",
+      name: "Inbox",
+      prompt: "Summarize.",
+      crons: [],
+      timezone: "UTC",
+      active: true,
+      notify: true,
+      webhookEnabled: false,
+      githubEnabled: true,
+      messageProvider: null,
+      modelProvider: null,
+      modelId: null,
+      thinkingLevel: null,
+      watch: null,
+      watchState: null,
+      lastRunAt: null,
+      nextRunAt: null,
+      createdAt: "2026-12-05T00:00:00.000Z",
+    });
+    expect({ gitEventFilter, runFirst }).toEqual({
+      gitEventFilter: undefined,
+      runFirst: undefined,
+    });
   });
 });

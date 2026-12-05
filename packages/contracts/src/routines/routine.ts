@@ -43,6 +43,14 @@ export const ROUTINE_TRIGGER_REQUIRED =
 export const RoutineEmailSendersSchema = z.enum(["owner", "domain"]);
 export type RoutineEmailSenders = z.infer<typeof RoutineEmailSendersSchema>;
 
+/** Which Git events start a routine: any, or only a failed CI run on a same-repository pull request. */
+export const GitEventFilterSchema = z.enum(["all", "failed_ci"]);
+export type GitEventFilter = z.infer<typeof GitEventFilterSchema>;
+
+/** A routine's run-first command: run on the bot's computer before the model's first turn. */
+export const RUN_FIRST_MAX_LENGTH = 8_000;
+const RunFirstSchema = z.string().trim().max(RUN_FIRST_MAX_LENGTH);
+
 export const RoutineSchema = z.object({
   id: Id,
   botId: Id,
@@ -56,6 +64,10 @@ export const RoutineSchema = z.object({
   inChat: z.boolean().default(false),
   webhookEnabled: z.boolean(),
   githubEnabled: z.boolean(),
+  /** Absent on older servers, which start it for any Git event. */
+  gitEventFilter: GitEventFilterSchema.optional(),
+  /** Null without a command. Absent on older servers. */
+  runFirst: z.string().nullable().optional(),
   messageProvider: z
     .string()
     .min(1)
@@ -109,6 +121,8 @@ export const CreateRoutineInput = z
     active: z.boolean().default(false),
     webhookEnabled: z.boolean().default(false),
     githubEnabled: z.boolean().default(false),
+    gitEventFilter: GitEventFilterSchema.default("all"),
+    runFirst: RunFirstSchema.nullable().default(null),
     messageProvider: z
       .string()
       .min(1)

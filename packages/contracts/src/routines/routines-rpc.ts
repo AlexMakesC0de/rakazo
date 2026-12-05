@@ -10,10 +10,12 @@ import {
 } from "../runs/runs.js";
 import {
   CreateRoutineInput,
+  GitEventFilterSchema,
   ROUTINE_MENTION_BATCH_MAX,
   ROUTINE_TRIGGER_REQUIRED,
   RoutineEmailSendersSchema,
   RoutineSchema,
+  RUN_FIRST_MAX_LENGTH,
 } from "./routine.js";
 import { RoutineWatchSchema } from "./routine-watch.js";
 
@@ -52,6 +54,9 @@ export const routinesRpc = {
             useComputer: z.boolean().optional(),
             webhookEnabled: z.boolean().optional(),
             githubEnabled: z.boolean().optional(),
+            gitEventFilter: GitEventFilterSchema.optional(),
+            /** Null or blank removes the command. */
+            runFirst: z.string().trim().max(RUN_FIRST_MAX_LENGTH).nullable().optional(),
             messageProvider: z
               .string()
               .min(1)
