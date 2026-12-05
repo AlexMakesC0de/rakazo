@@ -168,6 +168,8 @@ function RoutineShot() {
     schedules: [preset],
     webhookEnabled: false,
     githubEnabled: false,
+    gitEventFilter: "all",
+    runFirst: "",
     messageProvider: null,
     emailSenders: null,
     active: true,

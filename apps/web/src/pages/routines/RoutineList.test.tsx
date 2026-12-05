@@ -148,3 +148,14 @@ it("says until when a routine ends", () => {
     "Every day at 9:00 AM, until Nov 30",
   );
 });
+
+it("names failed CI runs in the trigger summary", () => {
+  expect(
+    routineTriggerSummary({
+      ...routine(1),
+      crons: [],
+      githubEnabled: true,
+      gitEventFilter: "failed_ci",
+    }),
+  ).toBe("Failed CI runs");
+});

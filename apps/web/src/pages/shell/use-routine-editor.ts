@@ -295,6 +295,13 @@ export function useRoutineEditor({
                   : {}),
                 webhookEnabled: routineDraft.webhookEnabled,
                 githubEnabled: routineDraft.githubEnabled,
+                // Sent only when changed: another member's save may send nothing the owner owns.
+                ...(routineDraft.gitEventFilter !== (targetRoutine.gitEventFilter ?? "all")
+                  ? { gitEventFilter: routineDraft.gitEventFilter }
+                  : {}),
+                ...(routineDraft.runFirst.trim() !== (targetRoutine.runFirst ?? "")
+                  ? { runFirst: routineDraft.runFirst.trim() || null }
+                  : {}),
                 messageProvider: routineDraft.messageProvider,
                 emailSenders: routineDraft.emailSenders,
                 watch,
@@ -328,6 +335,8 @@ export function useRoutineEditor({
                 notify: true,
                 webhookEnabled: routineDraft.webhookEnabled,
                 githubEnabled: routineDraft.githubEnabled,
+                gitEventFilter: routineDraft.gitEventFilter,
+                runFirst: routineDraft.runFirst.trim() || null,
                 messageProvider: routineDraft.messageProvider,
                 emailSenders: routineDraft.emailSenders,
                 watch,

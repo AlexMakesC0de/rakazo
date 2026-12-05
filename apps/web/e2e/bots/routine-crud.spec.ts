@@ -318,6 +318,31 @@ test("an email trigger claims the bot's address and saves who can start it", asy
   });
 });
 
+test("a Git routine starts only on failed CI runs and runs a command first", async ({
+  page,
+}, testInfo) => {
+  const stamp = Date.now();
+  await signup(page, `routine-git-${stamp}@rakazo.test`, "password12", "Routine Git");
+  await completeOnboarding(page);
+  await openBotPanel(page);
+
+  await page.getByTestId("routine-create-button").click();
+  await page.locator("label:has-text('Name') input").fill("Fix CI");
+  await page.locator("label:has-text('Instruction') textarea").fill("Repair the failing build.");
+  await page.getByRole("button", { name: "Add trigger" }).click();
+  await page.getByRole("menuitem", { name: "Git event" }).click();
+  await chooseOption(page.getByRole("combobox", { name: "Which Git events" }), "Failed CI runs");
+  await page.getByRole("textbox", { name: "Run first" }).fill("bash ci-repair/run-first.sh");
+  await captureScreenshot(page, testInfo, "routine-failed-ci-run-first");
+
+  expect(await saveAndReturn(page, "routines/create")).toMatchObject({
+    githubEnabled: true,
+    gitEventFilter: "failed_ci",
+    runFirst: "bash ci-repair/run-first.sh",
+  });
+  await expect(page.getByRole("button", { name: /Fix CI/ })).toContainText("Failed CI runs");
+});
+
 test("a successful routine create is not reported as failed when refresh fails", {
   tag: "@nightly",
 }, async ({ page }) => {

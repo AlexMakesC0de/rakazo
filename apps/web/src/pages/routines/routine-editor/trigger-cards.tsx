@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Routine, RoutineEmailSenders } from "@rakazo/contracts";
+import type { GitEventFilter, Routine, RoutineEmailSenders } from "@rakazo/contracts";
 import { ROUTINE_WATCH_MIN_MINUTES } from "@rakazo/contracts";
 import {
   Button,
@@ -305,6 +305,8 @@ export function InboundTriggerCard({
   path,
   secret,
   configured,
+  filter,
+  onFilterChange,
   onRemove,
   onRotate,
   onReveal,
@@ -315,6 +317,9 @@ export function InboundTriggerCard({
   path: string;
   secret: string | null;
   configured: boolean;
+  /** The Git card's filter; the webhook card has none. */
+  filter?: GitEventFilter;
+  onFilterChange?: (filter: GitEventFilter) => void;
   onRemove: () => void;
   onRotate: () => void;
   onReveal: () => void;
@@ -364,6 +369,19 @@ export function InboundTriggerCard({
           <X />
         </Button>
       </div>
+      {kind === "github" && filter && onFilterChange ? (
+        <div className="mt-2.5">
+          <OptionSelect<GitEventFilter>
+            aria-label={t`Which Git events`}
+            value={filter}
+            onValueChange={onFilterChange}
+            options={[
+              { value: "all", label: t`Any event` },
+              { value: "failed_ci", label: t`Failed CI runs` },
+            ]}
+          />
+        </div>
+      ) : null}
       {saved && configured ? (
         <InboundKeyRows
           kind={kind}

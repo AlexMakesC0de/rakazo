@@ -32,7 +32,8 @@ export function routineTriggerSummary(
   else if (routine.messageProvider) parts.push(t`Message event`);
   if (routine.emailSenders) parts.push(t({ message: "Email", context: "routine trigger" }));
   if (routine.webhookEnabled) parts.push(t`When a webhook fires`);
-  if (routine.githubEnabled) parts.push(t`Git event`);
+  if (routine.githubEnabled)
+    parts.push(routine.gitEventFilter === "failed_ci" ? t`Failed CI runs` : t`Git event`);
   return parts.length > 0 ? parts.join(", ") : t`No trigger`;
 }
 

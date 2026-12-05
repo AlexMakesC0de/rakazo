@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { Routine, RoutineWatch, RoutineWatchInput } from "@rakazo/contracts";
+import type { GitEventFilter, Routine, RoutineWatch, RoutineWatchInput } from "@rakazo/contracts";
 import { ROUTINE_WATCH_DEFAULT_MINUTES, RoutineWatchSchema } from "@rakazo/contracts";
 import type { RoutineDraft } from "@rakazo/core";
 import { draftFromRoutine, emptyRoutineDraft, isOneShotRoutineCrons } from "@rakazo/core";
@@ -24,6 +24,9 @@ export function routineNeedsOneShotArm(
 export type RoutineDraftState = RoutineDraft & {
   webhookEnabled: boolean;
   githubEnabled: boolean;
+  gitEventFilter: GitEventFilter;
+  /** Empty runs nothing first. */
+  runFirst: string;
   messageProvider: string | null;
   runAtLocal: string;
   /** Empty runs this routine on the bot's model. */
@@ -135,6 +138,8 @@ export function emptyRoutineDraftState(): RoutineDraftState {
     ...emptyRoutineDraft(),
     webhookEnabled: false,
     githubEnabled: false,
+    gitEventFilter: "all",
+    runFirst: "",
     messageProvider: null,
     runAtLocal: "",
     modelKey: "",
@@ -150,6 +155,8 @@ export function draftStateFromRoutine(routine: Routine): RoutineDraftState {
     ...draftFromRoutine(routine),
     webhookEnabled: routine.webhookEnabled,
     githubEnabled: routine.githubEnabled,
+    gitEventFilter: routine.gitEventFilter ?? "all",
+    runFirst: routine.runFirst ?? "",
     messageProvider: routine.messageProvider,
     runAtLocal: routineNeedsOneShotArm(routine, routine.crons) ? defaultArmRunAtLocal() : "",
     modelKey:

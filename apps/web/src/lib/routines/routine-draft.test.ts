@@ -112,3 +112,41 @@ it("reads whether a routine runs in the chat", () => {
   expect(draftStateFromRoutine(routine).inChat).toBe(true);
   expect(draftStateFromRoutine({ ...routine, inChat: false }).inChat).toBe(false);
 });
+
+describe("the Git filter and run first in a draft", () => {
+  const routine = {
+    id: "routine-1",
+    botId: "bot-1",
+    name: "Digest",
+    prompt: "Summarize the day.",
+    crons: [],
+    timezone: "UTC",
+    active: true,
+    notify: true,
+    inChat: false,
+    webhookEnabled: false,
+    githubEnabled: true,
+    messageProvider: null,
+    emailSenders: null,
+    modelProvider: null,
+    modelId: null,
+    thinkingLevel: null,
+    watch: null,
+    watchState: null,
+    lastRunAt: null,
+    nextRunAt: null,
+    endsAt: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  } satisfies Routine;
+
+  it("starts with any Git event and no command", () => {
+    expect(emptyRoutineDraftState()).toMatchObject({ gitEventFilter: "all", runFirst: "" });
+  });
+
+  it("reads them from a saved routine, and from an older server without them", () => {
+    expect(
+      draftStateFromRoutine({ ...routine, gitEventFilter: "failed_ci", runFirst: "gh run list" }),
+    ).toMatchObject({ gitEventFilter: "failed_ci", runFirst: "gh run list" });
+    expect(draftStateFromRoutine(routine)).toMatchObject({ gitEventFilter: "all", runFirst: "" });
+  });
+});

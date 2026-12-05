@@ -270,6 +270,8 @@ export function RoutineEditor({
                 path={githubPath}
                 secret={webhook.secret}
                 configured={webhook.configured}
+                filter={draft.gitEventFilter}
+                onFilterChange={(gitEventFilter) => onChange({ ...draft, gitEventFilter })}
                 onRemove={() => onChange({ ...draft, githubEnabled: false })}
                 onRotate={() => void onEnsureWebhook()}
                 onReveal={revealWebhook}
@@ -350,6 +352,21 @@ export function RoutineEditor({
                 />
               </label>
             ) : null}
+
+            <Field>
+              <FieldLabel htmlFor={`${fieldId}-run-first`} className="font-normal">
+                <Trans>Run first</Trans>
+              </FieldLabel>
+              <Textarea
+                id={`${fieldId}-run-first`}
+                value={draft.runFirst}
+                placeholder="gh run list --limit 5"
+                spellCheck={false}
+                rows={2}
+                className="font-mono"
+                onChange={(e) => onChange({ ...draft, runFirst: e.target.value })}
+              />
+            </Field>
           </div>
 
           {readOnly ? null : (
