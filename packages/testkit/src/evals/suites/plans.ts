@@ -24,6 +24,7 @@ export const PLAN_EVAL_CASES: EvalCase[] = [
     id: "plan-blocks-on-user-question",
     purpose:
       "A task that needs a fact only the user has ends the turn with that step blocked on the user.",
+    pauseEndsTurn: true,
     steps: [
       {
         ask: "Plan our team offsite in three steps: pick a date, book a venue, send invites. Keep a task list. You need to know which month works for me before picking the date, so ask me and stop there.",
