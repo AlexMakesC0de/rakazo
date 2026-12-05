@@ -660,9 +660,11 @@ describe("role-based model settings API", () => {
       ),
     ).toBe(false);
     const approval = await call("models/forRole", { role: "approval" });
-    expect((await approval.response.json()).json).toContainEqual(
-      expect.objectContaining({ id: "typesafe/jev-1.14", protocol: "decisions" }),
-    );
+    const approvalCatalog = (await approval.response.json()).json;
+    for (const id of ["typesafe/jev-1.14", "@cf/cloudflare/clef", "@cf/cloudflare/clef-flash"])
+      expect(approvalCatalog).toContainEqual(
+        expect.objectContaining({ id, protocol: "decisions" }),
+      );
     const invalid = await call("models/setRole", {
       role: "main",
       primary: { provider: "openrouter", modelId: "typesafe/jev-1.14" },
