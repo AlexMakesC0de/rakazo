@@ -146,6 +146,7 @@ function modelTurnRequest(
     agentSkillsLine,
     botDirectory,
     hasHistoricalContext,
+    openingOutputs,
     pluginLine,
     prompt,
     runtimeHistory,
@@ -199,6 +200,7 @@ function modelTurnRequest(
       });
     },
     prompt: turnData ? `${prompt}\n\n${turnData}` : prompt,
+    ...(openingOutputs ? { openingOutputs } : {}),
     ...(speakers &&
     (run.trigger === "user" || (run.trigger === "follow_up" && sourceMessage?.role === "user"))
       ? { promptSpeaker: personSpeaker(people, run.userId) }

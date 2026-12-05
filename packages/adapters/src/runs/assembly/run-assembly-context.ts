@@ -7,6 +7,7 @@ import {
   redactSecrets,
   renderBotDirectory,
 } from "@rakazo/core";
+import type { RunFirstResult } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { loadBotGroupDirectory } from "../../bots/group-handoff.js";
 import { parsePlaybook } from "../../bots/teaching-session.js";
@@ -15,6 +16,9 @@ import { routineEnded } from "../../routines/routine-end.js";
 import { lateRoutineRunInstruction } from "../../routines/routine-lateness.prompt.js";
 import { routineRunInstruction } from "../../routines/routine-run.prompt.js";
 import { formatCompactedSummary } from "../../runtime/context/history-compaction.prompt.js";
+import { outputDigestsEnabled } from "../../runtime/full-outputs/full-outputs.js";
+import { openingOutput, openingOutputView } from "../../runtime/full-outputs/opening-outputs.js";
+import { READ_OUTPUT } from "../../runtime/full-outputs/read-output.tool-definition.js";
 import { inferScript } from "../../runtime/scripted-runtime.js";
 import { partitionTools } from "../../tools/builtin-tool-bridge.js";
 import type { FleetRun } from "../../tools/fleet-tools.js";
@@ -39,6 +43,7 @@ import type { ThreadHistory, TurnContext } from "./run-assembly-history.js";
 import type { ConnectedRun, RunRecords, SavedTurn } from "./run-assembly-records.js";
 import type { RunContext, RunState } from "./run-context.js";
 import { restoreTurnCheckpointEffects, seedIntroEffectOccurrences } from "./run-context.js";
+import { runFirstOutputPrompt } from "./run-first.prompt.js";
 import {
   connectedPluginsInstruction,
   taughtSkillsInstruction,
@@ -266,6 +271,7 @@ export async function buildTurnPrompt(
     tools: SelectedRunTools;
     ctx: RunContext;
     meetingContext?: string;
+    runFirst?: RunFirstResult;
   },
 ) {
   const { deps, run, current, executionStartedAt, firstLateSince, secrets: runSecrets } = hold;
@@ -399,11 +405,32 @@ export async function buildTurnPrompt(
     people && !ownerComputerRoutine
       ? await loadSharedSpaceNote(deps.prisma, run.spaceId, run.userId)
       : undefined;
+  // The owner's words stay the routine prompt's: the output is shown after it and never enters
+  // task.prompt. The runtime keeps a long one under the id the trailer names.
+  const runFirst = parts.runFirst;
+  const opening =
+    runFirst && runFirst.status !== "nothing_to_do"
+      ? openingOutput(runFirst, runSecrets)
+      : undefined;
+  const runFirstNote =
+    runFirst && opening && runFirst.status !== "nothing_to_do"
+      ? runFirstOutputPrompt({
+          status: runFirst.status,
+          ...(runFirst.status === "failed" && !runFirst.stdout && !runFirst.stderr
+            ? { body: "" }
+            : openingOutputView(opening, {
+                kept: tools.some((tool) => tool.name === READ_OUTPUT),
+                digests: outputDigestsEnabled(),
+              })),
+          ...(runFirst.reason ? { reason: runFirst.reason } : {}),
+        })
+      : undefined;
   const prompt = [
     replyContext,
     parts.meetingContext,
     routineNote,
     run.trigger === "reaction" && replyContext ? undefined : basePrompt,
+    runFirstNote,
     takeoverResume?.promptNote,
     approvalContinuation,
     ctx.state.reply.carriedPlan?.length
@@ -478,6 +505,7 @@ export async function buildTurnPrompt(
     agentSkillsLine,
     taskPrompt,
     prompt,
+    openingOutputs: opening ? [opening] : undefined,
     hasHistoricalContext: historicalContext.length + recalledContext.length > 0,
     runtimeHistory,
     resumeHistoryMessageIds: resumeHistory?.representedMessageIds,

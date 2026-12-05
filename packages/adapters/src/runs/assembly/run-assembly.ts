@@ -100,6 +100,7 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     capabilities,
     tools,
     ctx,
+    ...(runFirst.result ? { runFirst: runFirst.result } : {}),
     meetingContext: recentMeetingContext(
       meetings,
       tools.tools.some(({ name }) => name === READ_MEETING_TRANSCRIPT),
