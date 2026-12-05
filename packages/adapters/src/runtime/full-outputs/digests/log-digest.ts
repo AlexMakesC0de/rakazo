@@ -22,7 +22,14 @@ const LEFT_OUT_ROOM = 40;
 // time and never matches a word in the middle of prose.
 const ERROR_WORDS = /^(?:FAIL(?:ED)?|ERROR|--- FAIL|✗|×|Killed)(?:[\s:]|$)/;
 const JEST_FAILURE = /^● (?!Console\b)/;
-const ERROR_PREFIXES = ["error:", "fatal:", "npm ERR!", "Traceback (most recent call last)"];
+const ERROR_PREFIXES = [
+  "error:",
+  "fatal:",
+  "npm ERR!",
+  "Traceback (most recent call last)",
+  // GitHub Actions' error annotation, as `gh run view --log-failed` prints it.
+  "##[error]",
+];
 const RUST_ERROR = /^error\[E\d+\]/;
 const MOCHA_FAILING = /^\d+ failing\b/;
 const ESLINT_ERROR = /^\d+:\d+\s+error\s/;

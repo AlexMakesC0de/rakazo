@@ -6,7 +6,7 @@ import {
   digestLocations,
   digestLocationsLeftOut,
 } from "../../context/runtime-context.prompt.js";
-import { LOG_DIGEST_MAX_CHARS, logDigest } from "./log-digest.js";
+import { isErrorLine, LOG_DIGEST_MAX_CHARS, logDigest } from "./log-digest.js";
 
 /** 30 passing lines (collapsed to one), the failure from line 31, then 5 more passing lines. */
 const padded = (failure: string[]) =>
@@ -117,6 +117,27 @@ describe("logDigest", () => {
     expect(logDigest("We fixed the Error: handling in prose.\nAll good.", 0)).toBeNull();
   });
 
+  // The shape of `gh run view --log-failed` after the run-first script strips the job, step and
+  // timestamp columns. Built from GitHub's documented markers; no real capture was available offline.
+  const failedLog = [
+    "##[group]Run pnpm vitest run",
+    "pnpm vitest run",
+    "##[endgroup]",
+    ...Array.from({ length: 30 }, (_, n) => ` ✓ src/case-${n}.test.ts (4 tests) 3ms`),
+    " ❯ src/cart.test.ts (3 tests | 1 failed) 12ms",
+    "##[error]AssertionError: expected 10.04 to equal 10.05",
+    " ❯ src/cart.test.ts:42:18",
+    " Test Files  1 failed | 30 passed (31)",
+    "##[error]Process completed with exit code 1.",
+  ].join("\n");
+
+  it("finds GitHub's ##[error] lines in a failed job's log", () => {
+    expect(isErrorLine("##[error]Process completed with exit code 1.")).toBe(true);
+    expect(logDigest(failedLog, 1)).toContain(
+      "##[error]AssertionError: expected 10.04 to equal 10.05",
+    );
+  });
+
   it("runs in linear time", () => {
     const lines = [
       `${" ".repeat(100_000)}x`,
@@ -127,6 +148,7 @@ describe("logDigest", () => {
       `${"1".repeat(100_000)}:`,
       `● ${"Console".repeat(20_000)}`,
       `${"=".repeat(100_000)} passed`,
+      `##[error]${"#[error]".repeat(20_000)}`,
     ];
     expectLinearTime(() => logDigest(lines.join("\n"), 1));
   });
