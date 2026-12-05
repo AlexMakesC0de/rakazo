@@ -431,6 +431,20 @@ describe("routines.update", () => {
     thinkingLevel: "high",
   };
 
+  it("refuses a run-first command on a routine that only an email or chat message starts", async () => {
+    const { call, update } = fixture(false, false, { crons: [], messageProvider: "telegram" });
+    const response = await call({ runFirst: "git log", active: undefined, runAt: undefined });
+    expect(response.status).toBe(400);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("saves a run-first command on a routine with a schedule", async () => {
+    const { call, update } = fixture(false, false, { crons: ["0 9 * * *"] });
+    const response = await call({ runFirst: "git log", active: undefined, runAt: undefined });
+    expect(response.status).toBe(200);
+    expect(update.mock.calls[0]![0].data).toMatchObject({ runFirst: "git log" });
+  });
+
   it("leaves model columns out of unrelated updates", async () => {
     const { call, update } = fixture(false, false, ownModel);
     expect((await call({ name: "Renamed", active: undefined, runAt: undefined })).status).toBe(200);

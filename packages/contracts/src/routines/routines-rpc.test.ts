@@ -46,6 +46,21 @@ describe("run first and the Git event filter", () => {
     });
   });
 
+  it("refuses a command on a routine only a message or email starts", () => {
+    const base = { botId: "bot-1", name: "Reply", prompt: "Reply.", runFirst: "git log" };
+    for (const trigger of [{ messageProvider: "telegram" }, { emailSenders: "owner" }]) {
+      const parsed = CreateRoutineInput.safeParse({ ...base, ...trigger });
+      expect(parsed.success).toBe(false);
+    }
+    for (const trigger of [
+      { crons: ["0 9 * * *"] },
+      { webhookEnabled: true },
+      { githubEnabled: true },
+    ]) {
+      expect(CreateRoutineInput.safeParse({ ...base, ...trigger }).success).toBe(true);
+    }
+  });
+
   it("refuses a command longer than the limit", () => {
     const parsed = CreateRoutineInput.safeParse({
       ...create,

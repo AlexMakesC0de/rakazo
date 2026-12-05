@@ -1,7 +1,7 @@
 import type { Routine } from "@rakazo/contracts";
 import { defaultCronPreset, draftFromRoutine, emptyRoutineDraft, routineCopy } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
-import { routineDraftChanged, routineSaveRequest } from "./routine-draft";
+import { routineDraftChanged, routineDraftRunsFirst, routineSaveRequest } from "./routine-draft";
 
 const routine: Routine = {
   id: "routine-1",
@@ -295,5 +295,21 @@ describe("the Git filter and run first", () => {
     expect(
       routineSaveRequest({ ...draft, gitEventFilter: "all", runFirst: "" }, git, "bot-1", "UTC"),
     ).toEqual({ unchanged: true });
+  });
+
+  it("hides the command on a routine only an email or chat message starts, and drops it", () => {
+    const mail = {
+      ...routine,
+      crons: [],
+      githubEnabled: false,
+      emailSenders: "owner" as const,
+      runFirst: "git log",
+    };
+    const draft = draftFromRoutine(mail);
+    expect(routineDraftRunsFirst(draft, mail)).toBe(false);
+    expect(routineDraftRunsFirst(draft, git)).toBe(true);
+    expect(routineSaveRequest({ ...draft, name: "Mail" }, mail, "bot-1", "UTC")).toEqual({
+      update: { routineId: mail.id, name: "Mail", runFirst: null },
+    });
   });
 });

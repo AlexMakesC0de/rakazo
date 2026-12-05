@@ -9,6 +9,7 @@ import {
   draftStateFromRoutine,
   emptyRoutineDraftState,
   emptyWatchDraft,
+  routineDraftRunsFirst,
   watchFromDraft,
 } from "./routine-draft";
 
@@ -148,5 +149,20 @@ describe("the Git filter and run first in a draft", () => {
       draftStateFromRoutine({ ...routine, gitEventFilter: "failed_ci", runFirst: "gh run list" }),
     ).toMatchObject({ gitEventFilter: "failed_ci", runFirst: "gh run list" });
     expect(draftStateFromRoutine(routine)).toMatchObject({ gitEventFilter: "all", runFirst: "" });
+  });
+
+  it("offers the command only where a schedule, webhook, Git event or change check starts it", () => {
+    const mail = { ...routine, githubEnabled: false, emailSenders: "owner" as const };
+    expect(routineDraftRunsFirst(draftStateFromRoutine(mail))).toBe(false);
+    expect(
+      routineDraftRunsFirst(draftStateFromRoutine({ ...mail, messageProvider: "telegram" })),
+    ).toBe(false);
+    expect(routineDraftRunsFirst(draftStateFromRoutine(routine))).toBe(true);
+    expect(routineDraftRunsFirst(draftStateFromRoutine({ ...mail, webhookEnabled: true }))).toBe(
+      true,
+    );
+    expect(routineDraftRunsFirst(draftStateFromRoutine({ ...mail, crons: ["0 9 * * *"] }))).toBe(
+      true,
+    );
   });
 });

@@ -39,6 +39,28 @@ export const ROUTINE_MENTION_BATCH_MAX = 100;
 export const ROUTINE_TRIGGER_REQUIRED =
   "Add a schedule, webhook, GitHub, message, email, or change trigger";
 
+export const ROUTINE_RUN_FIRST_NEEDS_TRIGGER =
+  "A run-first command needs a schedule, webhook, GitHub, or change trigger";
+
+/**
+ * Whether a routine's run-first command can ever run. Only a schedule, change check, webhook or
+ * Git event starts a routine with the command saved on its task; an email or chat-app message
+ * does not carry it.
+ */
+export function routineRunsFirst(routine: {
+  crons: readonly string[];
+  webhookEnabled: boolean;
+  githubEnabled: boolean;
+  watch: unknown;
+}): boolean {
+  return (
+    routine.crons.length > 0 ||
+    routine.webhookEnabled ||
+    routine.githubEnabled ||
+    Boolean(routine.watch)
+  );
+}
+
 /** Whose authenticated mail starts an email routine: the bot owner, or anyone at the owner's domain. */
 export const RoutineEmailSendersSchema = z.enum(["owner", "domain"]);
 export type RoutineEmailSenders = z.infer<typeof RoutineEmailSendersSchema>;
@@ -158,6 +180,13 @@ export const CreateRoutineInput = z
         code: "custom",
         message: "A change trigger checks on its own interval; remove the schedule",
         path: ["watch"],
+      });
+    }
+    if (value.runFirst && !routineRunsFirst(value)) {
+      ctx.addIssue({
+        code: "custom",
+        message: ROUTINE_RUN_FIRST_NEEDS_TRIGGER,
+        path: ["runFirst"],
       });
     }
   });

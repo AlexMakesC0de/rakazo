@@ -24,6 +24,7 @@ import type { RoutineDraftState } from "../../lib/routines/routine-draft";
 import {
   routineDraftDirty,
   routineDraftEventTriggered,
+  routineDraftRunsFirst,
   routineNeedsOneShotArm,
 } from "../../lib/routines/routine-draft";
 import { RoutineRunHistory } from "./RoutineRunHistory";
@@ -353,20 +354,22 @@ export function RoutineEditor({
               </label>
             ) : null}
 
-            <Field>
-              <FieldLabel htmlFor={`${fieldId}-run-first`} className="font-normal">
-                <Trans>Run first</Trans>
-              </FieldLabel>
-              <Textarea
-                id={`${fieldId}-run-first`}
-                value={draft.runFirst}
-                placeholder="git log --oneline -5"
-                spellCheck={false}
-                rows={2}
-                className="font-mono"
-                onChange={(e) => onChange({ ...draft, runFirst: e.target.value })}
-              />
-            </Field>
+            {routineDraftRunsFirst(draft) ? (
+              <Field>
+                <FieldLabel htmlFor={`${fieldId}-run-first`} className="font-normal">
+                  <Trans>Run first</Trans>
+                </FieldLabel>
+                <Textarea
+                  id={`${fieldId}-run-first`}
+                  value={draft.runFirst}
+                  placeholder="git log --oneline -5"
+                  spellCheck={false}
+                  rows={2}
+                  className="font-mono"
+                  onChange={(e) => onChange({ ...draft, runFirst: e.target.value })}
+                />
+              </Field>
+            ) : null}
           </div>
 
           {readOnly ? null : (

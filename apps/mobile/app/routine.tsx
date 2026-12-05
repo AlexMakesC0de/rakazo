@@ -44,6 +44,7 @@ import type { MobileRoutineDraft } from "../lib/routines/routine-draft";
 import {
   routineDraftChanged,
   routineDraftEventTriggered,
+  routineDraftRunsFirst,
   routineSaveRequest,
   routineScheduleLocked,
   routineWithDraftTriggers,
@@ -630,7 +631,7 @@ function RoutineEditor({
           onRemove={() => update({ emailSenders: null })}
         />
       ) : null}
-      {locked ? null : (
+      {locked || !routineDraftRunsFirst(draft, source, draftCrons) ? null : (
         <View style={{ gap: 7 }}>
           <SettingsLabel>{t`Run first`}</SettingsLabel>
           <SettingsGroup>

@@ -1,8 +1,17 @@
 import { t } from "@lingui/core/macro";
 import type { GitEventFilter, Routine, RoutineWatch, RoutineWatchInput } from "@rakazo/contracts";
-import { ROUTINE_WATCH_DEFAULT_MINUTES, RoutineWatchSchema } from "@rakazo/contracts";
+import {
+  ROUTINE_WATCH_DEFAULT_MINUTES,
+  RoutineWatchSchema,
+  routineRunsFirst,
+} from "@rakazo/contracts";
 import type { RoutineDraft } from "@rakazo/core";
-import { draftFromRoutine, emptyRoutineDraft, isOneShotRoutineCrons } from "@rakazo/core";
+import {
+  cronFromPreset,
+  draftFromRoutine,
+  emptyRoutineDraft,
+  isOneShotRoutineCrons,
+} from "@rakazo/core";
 import { modelOptionKey } from "../models/model-catalog";
 
 function toDatetimeLocalValue(date: Date): string {
@@ -38,6 +47,19 @@ export type RoutineDraftState = RoutineDraft & {
   /** Null unless the routine starts when something changes. */
   watch: RoutineWatchDraft | null;
 };
+
+/**
+ * Whether its run-first command can run: only a schedule, change check, webhook or Git event
+ * start a routine with it. An email or chat-app message does not.
+ */
+export function routineDraftRunsFirst(draft: RoutineDraftState): boolean {
+  return routineRunsFirst({
+    crons: draft.schedules.map(cronFromPreset),
+    webhookEnabled: draft.webhookEnabled,
+    githubEnabled: draft.githubEnabled,
+    watch: draft.watch,
+  });
+}
 
 /** Whether outside events start it (webhook, Git, chat app or email), so it can't use the computer. */
 export function routineDraftEventTriggered(draft: RoutineDraftState): boolean {

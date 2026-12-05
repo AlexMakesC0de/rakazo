@@ -22,7 +22,12 @@ import {
   wakeRun,
 } from "@rakazo/adapters";
 import type { Actor, RoutineWatch } from "@rakazo/contracts";
-import { canonicalPiProviderId, ROUTINE_TRIGGER_REQUIRED } from "@rakazo/contracts";
+import {
+  canonicalPiProviderId,
+  ROUTINE_RUN_FIRST_NEEDS_TRIGGER,
+  ROUTINE_TRIGGER_REQUIRED,
+  routineRunsFirst,
+} from "@rakazo/contracts";
 import {
   ClientError,
   expandSkillReferencesInPrompt,
@@ -260,6 +265,21 @@ export function routinesRoutes(ctx: RouterContext) {
           !watch
         ) {
           throw new ORPCError("BAD_REQUEST", { message: ROUTINE_TRIGGER_REQUIRED });
+        }
+        // Only a change to the command or its triggers is checked, so an older routine can still
+        // be switched on or off or renamed.
+        const touchesRunFirst =
+          input.runFirst !== undefined ||
+          input.crons !== undefined ||
+          input.webhookEnabled !== undefined ||
+          input.githubEnabled !== undefined ||
+          input.watch !== undefined;
+        if (
+          touchesRunFirst &&
+          runFirst &&
+          !routineRunsFirst({ crons, webhookEnabled, githubEnabled, watch })
+        ) {
+          throw new ORPCError("BAD_REQUEST", { message: ROUTINE_RUN_FIRST_NEEDS_TRIGGER });
         }
         if (watch && crons.length > 0) {
           throw new ORPCError("BAD_REQUEST", {

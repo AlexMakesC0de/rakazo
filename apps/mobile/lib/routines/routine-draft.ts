@@ -1,4 +1,5 @@
 import type { GitEventFilter, Routine, RpcInput } from "@rakazo/contracts";
+import { routineRunsFirst } from "@rakazo/contracts";
 import type { RoutineDraft } from "@rakazo/core";
 import {
   cronFromPreset,
@@ -58,6 +59,24 @@ function sameCrons(a: string[], b: string[]): boolean {
 }
 
 /**
+ * Whether the run-first command can run: only a schedule, change check, webhook or Git event
+ * start a routine with it. The triggers kept from web count; email and chat apps do not.
+ */
+export function routineDraftRunsFirst(
+  draft: MobileRoutineDraft,
+  source: Routine | null,
+  crons = draft.schedules.map(cronFromPreset),
+): boolean {
+  const kept = source ? routineWithDraftTriggers(source, draft) : null;
+  return routineRunsFirst({
+    crons,
+    webhookEnabled: kept?.webhookEnabled ?? false,
+    githubEnabled: kept?.githubEnabled ?? false,
+    watch: kept?.watch ?? null,
+  });
+}
+
+/**
  * What an update would change, compared as the editor writes it. Web-only triggers are sent
  * only when removed here, and the routine's own model never is, so the server keeps them.
  */
@@ -65,6 +84,14 @@ function routineChanges(draft: MobileRoutineDraft, routine: Routine) {
   const crons = draft.schedules.map(cronFromPreset);
   // A schedule merely opened is not a change, even when the editor would spell it differently.
   const savedCrons = draftFromRoutine(routine).schedules.map(cronFromPreset);
+  // A command the editor hides is dropped, so a routine never keeps one it can't run.
+  const runFirst = routineDraftRunsFirst(
+    draft,
+    routine,
+    routineScheduleLocked(routine) ? routine.crons : crons,
+  )
+    ? draft.runFirst?.trim()
+    : "";
   const name = draft.name !== routine.name ? draft.name.trim() : undefined;
   const prompt = draft.prompt !== routine.prompt ? draft.prompt.trim() : undefined;
   return {
@@ -79,8 +106,8 @@ function routineChanges(draft: MobileRoutineDraft, routine: Routine) {
     draft.gitEventFilter !== (routine.gitEventFilter ?? "all")
       ? { gitEventFilter: draft.gitEventFilter }
       : {}),
-    ...(draft.runFirst !== undefined && draft.runFirst.trim() !== (routine.runFirst ?? "")
-      ? { runFirst: draft.runFirst.trim() || null }
+    ...(runFirst !== undefined && runFirst !== (routine.runFirst ?? "")
+      ? { runFirst: runFirst || null }
       : {}),
     ...(draft.messageProvider === null && routine.messageProvider ? { messageProvider: null } : {}),
     ...(draft.watch === null && routine.watch ? { watch: null } : {}),
@@ -170,7 +197,9 @@ export function routineSaveRequest(
         notify: kept?.notify ?? true,
         ...(draft.emailSenders ? { emailSenders: draft.emailSenders } : {}),
         ...(gitEventFilter && gitEventFilter !== "all" ? { gitEventFilter } : {}),
-        ...(draft.runFirst?.trim() ? { runFirst: draft.runFirst.trim() } : {}),
+        ...(draft.runFirst?.trim() && routineDraftRunsFirst(draft, copyOf, crons)
+          ? { runFirst: draft.runFirst.trim() }
+          : {}),
         ...(kept
           ? {
               webhookEnabled: kept.webhookEnabled,

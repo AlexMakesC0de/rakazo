@@ -24,6 +24,7 @@ import {
   draftStateFromRoutine,
   emptyRoutineDraftState,
   routineDraftEventTriggered,
+  routineDraftRunsFirst,
   routineNeedsOneShotArm,
   watchFromDraft,
 } from "../../lib/routines/routine-draft";
@@ -252,6 +253,10 @@ export function useRoutineEditor({
               });
             }
             const crons = routineDraft.schedules.map(cronFromPreset);
+            // A command the editor hides is dropped, so a routine never keeps one it can't run.
+            const runFirst = routineDraftRunsFirst(routineDraft)
+              ? routineDraft.runFirst.trim()
+              : "";
             const repeats = routineCanEnd(
               crons,
               watch !== null,
@@ -299,8 +304,8 @@ export function useRoutineEditor({
                 ...(routineDraft.gitEventFilter !== (targetRoutine.gitEventFilter ?? "all")
                   ? { gitEventFilter: routineDraft.gitEventFilter }
                   : {}),
-                ...(routineDraft.runFirst.trim() !== (targetRoutine.runFirst ?? "")
-                  ? { runFirst: routineDraft.runFirst.trim() || null }
+                ...(runFirst !== (targetRoutine.runFirst ?? "")
+                  ? { runFirst: runFirst || null }
                   : {}),
                 messageProvider: routineDraft.messageProvider,
                 emailSenders: routineDraft.emailSenders,
@@ -336,7 +341,7 @@ export function useRoutineEditor({
                 webhookEnabled: routineDraft.webhookEnabled,
                 githubEnabled: routineDraft.githubEnabled,
                 gitEventFilter: routineDraft.gitEventFilter,
-                runFirst: routineDraft.runFirst.trim() || null,
+                runFirst: runFirst || null,
                 messageProvider: routineDraft.messageProvider,
                 emailSenders: routineDraft.emailSenders,
                 watch,
