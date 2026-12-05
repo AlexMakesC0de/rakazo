@@ -542,6 +542,78 @@ it("still builds a decision-model checker when data retention is not restricted"
   ).resolves.toBeDefined();
 });
 
+const workersAiAccount = "0123456789abcdef0123456789abcdef";
+const usageDeps = {
+  ...checkerDeps,
+  prisma: {
+    $transaction: async (work: (tx: unknown) => unknown) =>
+      work({
+        usageRecord: { createMany: vi.fn(), updateMany: vi.fn() },
+        modelCreditEntry: { findUnique: async () => null },
+      }),
+  },
+} as unknown as ExecutorDeps;
+
+it("routes a decision checker under its connection's account", async () => {
+  vi.mocked(resolveModelKey).mockResolvedValueOnce({
+    apiKey: "fixture-model-key",
+    accountId: workersAiAccount,
+  } as Awaited<ReturnType<typeof resolveModelKey>>);
+  const fetchMock = vi.fn<typeof fetch>(async () =>
+    Response.json({
+      success: true,
+      result: {
+        answers: {
+          decision: { type: "choice", choice: "pass", probabilities: { pass: 0.99, ask: 0.01 } },
+        },
+      },
+    }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const provider = await autoReviewCheckerProvider(
+    usageDeps,
+    reviewScope,
+    { memberChecker: true, registerSecrets: vi.fn() },
+    { provider: "cloudflare-workers-ai", model: "@cf/cloudflare/clef" },
+  );
+  expect(await provider.review(reviewRequest, reviewContext)).toMatchObject({
+    decision: "pass",
+    model: "cloudflare-workers-ai/@cf/cloudflare/clef",
+  });
+  expect(fetchMock.mock.calls[0]?.[0]).toBe(
+    `https://api.cloudflare.com/client/v4/accounts/${workersAiAccount}/ai/run/@cf/cloudflare/clef`,
+  );
+});
+
+it("uses the backup's verdict when Clef cannot answer", async () => {
+  vi.mocked(resolveModelKey).mockResolvedValue({
+    apiKey: "fixture-model-key",
+    accountId: workersAiAccount,
+  } as Awaited<ReturnType<typeof resolveModelKey>>);
+  const fetchMock = vi.fn<typeof fetch>(async (url) =>
+    String(url).startsWith("https://api.cloudflare.com/")
+      ? Response.json({ success: false, errors: [{ code: 3036 }] }, { status: 429 })
+      : Response.json({
+          answers: { decision: { type: "choice", choice: "ask", confidence: 0.99 } },
+        }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  try {
+    const result = await reviewWithBackups(
+      [
+        { provider: "cloudflare-workers-ai", model: "@cf/cloudflare/clef", role: "member" },
+        { provider: "openrouter", model: "typesafe/jev-1.14", role: "backup" },
+      ],
+      reviewEachCandidate(usageDeps),
+      new AbortController().signal,
+    );
+    expect(result).toEqual({ decision: "ask", model: "openrouter/typesafe/jev-1.14" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.mocked(resolveModelKey).mockReset();
+  }
+});
+
 it("passes the data retention choice and who pays to a language-model checker", async () => {
   const run = vi.fn(async function* (_request: AgentRunRequest) {
     yield { type: "done", text: '{"decision":"ask","reason":"Requires review."}' };

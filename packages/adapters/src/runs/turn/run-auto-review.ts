@@ -141,6 +141,7 @@ export async function autoReviewCheckerProvider(
     return new DecisionAutoReviewProvider({
       provider: decision.create({
         apiKey: deploymentKey ?? judgeKey?.apiKey ?? "",
+        accountId: judgeKey?.accountId,
         ...(judgeKey?.zeroDataRetention ? { zeroDataRetention: true } : {}),
         callObserver,
         onUsage: operatorFunded ? undefined : onUsage,
