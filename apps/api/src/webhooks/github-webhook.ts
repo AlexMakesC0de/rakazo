@@ -91,11 +91,118 @@ function safeSha(value: unknown): string | undefined {
   return typeof value === "string" && /^[0-9a-f]{7,64}$/i.test(value) ? value : undefined;
 }
 
+/** GitHub's workflow run conclusions; any other value is left out of what the model sees. */
+const GITHUB_CONCLUSIONS = new Set([
+  "action_required",
+  "cancelled",
+  "failure",
+  "neutral",
+  "skipped",
+  "stale",
+  "startup_failure",
+  "success",
+  "timed_out",
+]);
+/** OpenSRE's failed set: a cancel beside a real failure is noise, and action_required waits on a person. */
+const FAILED_CONCLUSIONS = new Set(["failure", "timed_out", "startup_failure"]);
+const REPOSITORY_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const PULL_REQUEST_NUMBERS_MAX = 20;
+
+/** A workflow run that failed on the head of a pull request in the delivery's own repository. */
+export interface FailedCiDelivery {
+  repository: string;
+  runId: number;
+  rerunNumber: number;
+  headSha: string;
+  conclusion: string;
+  /** Ascending; the first keys the repair limits. */
+  pullRequests: number[];
+  headCommitEmail?: string;
+}
+
+/**
+ * The failed CI run a delivery reports, or null. GitHub lists no pull requests for a fork's run,
+ * and a pull request whose head moved since is left out, so a stale delivery starts nothing.
+ */
+export function failedCiDelivery(
+  event: string,
+  payload: Record<string, unknown>,
+): FailedCiDelivery | null {
+  if (event !== "workflow_run" || payload.action !== "completed") return null;
+  const run = record(payload.workflow_run);
+  const repository = record(payload.repository);
+  const conclusion = run?.conclusion;
+  if (typeof conclusion !== "string" || !FAILED_CONCLUSIONS.has(conclusion)) return null;
+  const repositoryId = safeInteger(repository?.id);
+  const runId = safeInteger(run?.id);
+  const headSha =
+    typeof run?.head_sha === "string" && FULL_SHA.test(run.head_sha) ? run.head_sha : undefined;
+  const name = repository?.full_name;
+  if (
+    repositoryId === undefined ||
+    runId === undefined ||
+    !headSha ||
+    typeof name !== "string" ||
+    !REPOSITORY_NAME.test(name)
+  )
+    return null;
+  const entries = Array.isArray(run?.pull_requests) ? run.pull_requests : [];
+  const pullRequests = [
+    ...new Set(
+      entries.flatMap((entry) => {
+        const pullRequest = record(entry);
+        const head = record(pullRequest?.head);
+        const number = safeInteger(pullRequest?.number);
+        return number !== undefined &&
+          head?.sha === headSha &&
+          safeInteger(record(head.repo)?.id) === repositoryId &&
+          safeInteger(record(record(pullRequest?.base)?.repo)?.id) === repositoryId
+          ? [number]
+          : [];
+      }),
+    ),
+  ].sort((a, b) => a - b);
+  if (pullRequests.length === 0) return null;
+  const email = record(record(run?.head_commit)?.author)?.email;
+  return {
+    repository: name,
+    runId,
+    rerunNumber: safeInteger(run?.run_attempt) ?? 1,
+    headSha,
+    conclusion,
+    pullRequests,
+    ...(typeof email === "string" ? { headCommitEmail: email } : {}),
+  };
+}
+
+/** The variables a routine's run-first command gets for a Git event; never model text. */
+export function githubEventEnv(
+  event: string,
+  payload: Record<string, unknown>,
+  failed: FailedCiDelivery | null,
+): Record<string, string> {
+  if (failed)
+    return {
+      EVENT_NAME: event,
+      EVENT_ACTION: "completed",
+      EVENT_CONCLUSION: failed.conclusion,
+      EVENT_REPOSITORY: failed.repository,
+      EVENT_RUN_ID: String(failed.runId),
+      EVENT_HEAD_SHA: failed.headSha,
+      EVENT_PULL_REQUESTS: failed.pullRequests.join(" "),
+    };
+  const env: Record<string, string> = { EVENT_NAME: event };
+  if (typeof payload.action === "string" && GITHUB_ACTIONS.has(payload.action))
+    env.EVENT_ACTION = payload.action;
+  return env;
+}
+
 function githubDeliveryMetadata(
   event: string,
   payload: Record<string, unknown>,
-): Record<string, string | number | boolean> {
-  const metadata: Record<string, string | number | boolean> = { event };
+): Record<string, string | number | boolean | number[]> {
+  const metadata: Record<string, string | number | boolean | number[]> = { event };
   const repository = record(payload.repository);
   const sender = record(payload.sender);
   const installation = record(payload.installation);
@@ -147,6 +254,17 @@ function githubDeliveryMetadata(
     const sha = safeSha(value);
     if (sha) metadata[key] = sha;
   }
+  if (typeof workflowRun?.conclusion === "string" && GITHUB_CONCLUSIONS.has(workflowRun.conclusion))
+    metadata.conclusion = workflowRun.conclusion;
+  const pullRequestNumbers = (
+    Array.isArray(workflowRun?.pull_requests) ? workflowRun.pull_requests : []
+  )
+    .slice(0, PULL_REQUEST_NUMBERS_MAX)
+    .flatMap((entry) => {
+      const number = safeInteger(record(entry)?.number);
+      return number === undefined ? [] : [number];
+    });
+  if (pullRequestNumbers.length) metadata.pullRequestNumbers = pullRequestNumbers;
 
   return metadata;
 }
