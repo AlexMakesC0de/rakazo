@@ -28,6 +28,7 @@ import { useState } from "react";
 import type { RpcClient } from "../../lib/query/rpc";
 import { rpc as selectedSpaceRpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
+import { useLab } from "../../lib/use-lab";
 import { BuiCard } from "../ai/primitives";
 import { OptionRow } from "./OptionRow";
 import { RoutineApprovalDetail } from "./RoutineApprovalDetail";
@@ -189,7 +190,8 @@ function PromptAskCard({
   const optionQuestion =
     !approvalActions && !block.instructionUpdate && Boolean(askActions?.length);
   // A turn that ends on a decision: what is done above the question, answers as buttons.
-  const nextStep = optionQuestion && Boolean(block.recap);
+  const nextStepBox = useLab("next_step_box");
+  const nextStep = optionQuestion && nextStepBox && Boolean(block.recap);
   const answerable = !answered && canAnswer;
   const chosenOption =
     answered && displayedAnswer ? resolveAskChoice(displayedAnswer, askActions) : undefined;

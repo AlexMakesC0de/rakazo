@@ -43,6 +43,7 @@ vi.mock("../../lib/query/rpc", () => ({
 // A card's editor lists the vault's saved contacts; these cards need none.
 vi.mock("../vault/use-vault-contacts", () => ({ useVaultContacts: () => [] }));
 
+import { setLabs } from "../../lib/bootstrap";
 import { ChoiceCard } from "../../pages/shell/chat/message-cards";
 import type { AskBlock } from "./AskCard";
 import { AskCard } from "./AskCard";
@@ -64,6 +65,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+  setLabs([]);
 });
 
 const secretCard: AskBlock = {
@@ -637,7 +639,15 @@ const nextStep: AskBlock = {
   ],
 };
 
+it("keeps upstream's question card, without the recap, while the next-step box is off", async () => {
+  await render(nextStep);
+  expect(container.querySelector('[data-testid="next-step-card"]')).toBeNull();
+  expect(container.querySelector('[data-testid="question-card"]')).not.toBeNull();
+  expect(container.textContent).not.toContain("The repo is cloned.");
+});
+
 it("shows a recap above the question and the first option as the main button", async () => {
+  setLabs(["next_step_box"]);
   const onAnswer = vi.fn(async () => undefined);
   await render(nextStep, undefined, onAnswer);
   const card = container.querySelector('[data-testid="next-step-card"]') as HTMLElement;
@@ -652,6 +662,7 @@ it("shows a recap above the question and the first option as the main button", a
 });
 
 it("marks the chosen answer on an answered next-step card and dims it", async () => {
+  setLabs(["next_step_box"]);
   await render({ ...nextStep, status: "answered", answer: "choice-2" });
   const card = container.querySelector('[data-testid="next-step-card"]') as HTMLElement;
   expect(card.classList.contains("opacity-50")).toBe(true);
@@ -666,6 +677,7 @@ it("marks the chosen answer on an answered next-step card and dims it", async ()
 });
 
 it("wraps a long next-step answer instead of overflowing the card", async () => {
+  setLabs(["next_step_box"]);
   await render(nextStep);
   for (const label of ["Yes, start", "Not yet"]) {
     expect(button(label)?.classList.contains("whitespace-normal")).toBe(true);
