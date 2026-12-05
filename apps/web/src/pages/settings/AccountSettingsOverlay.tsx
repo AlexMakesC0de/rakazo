@@ -211,6 +211,11 @@ export function GeneralSettingsPanels({
       if (!onLabsChange) throw new Error("Chat settings cannot be saved here");
       return onLabsChange(next, client);
     },
+    // Step details show only where tool activity does, so turning them all on turns it on here.
+    onSaved: (_saved, next) => {
+      if (CHAT_DETAIL_LABS.every((feature) => next.includes(feature)))
+        toolActivityPreference.set(true);
+    },
     failed: t`Couldn't update chat settings`,
   });
   const allChatDetail = CHAT_DETAIL_LABS.every((feature) => labs.includes(feature));
@@ -518,10 +523,7 @@ export function GeneralSettingsPanels({
               data-testid="show-how-bots-work-toggle"
               checked={allChatDetail}
               disabled={labsSave.pending}
-              onCheckedChange={(checked) => {
-                if (checked) toolActivityPreference.set(true);
-                labsSave.run(withChatDetailLabs(labs, checked));
-              }}
+              onCheckedChange={(checked) => labsSave.run(withChatDetailLabs(labs, checked))}
             />
             {labSwitch("step_details", "step-details-toggle", <Trans>Step details</Trans>)}
             {labSwitch("next_step_box", "next-step-box-toggle", <Trans>Next-step box</Trans>)}

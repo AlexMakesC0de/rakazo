@@ -722,6 +722,21 @@ it("turns every chat-detail lab off from the master switch and leaves tool activ
   }
 });
 
+it("leaves tool activity off when the master switch fails to save", async () => {
+  localStorage.removeItem(TOOL_ACTIVITY_STORAGE_KEY);
+  const onLabsChange = vi.fn(async () => {
+    throw {};
+  });
+  const view = await renderLabSwitches({ labs: [], onLabsChange });
+  try {
+    await act(async () => view.switchFor("show-how-bots-work-toggle").click());
+    expect(toast.error).toHaveBeenCalledWith("Couldn't update chat settings");
+    expect(localStorage.getItem(TOOL_ACTIVITY_STORAGE_KEY)).not.toBe("on");
+  } finally {
+    await view.cleanup();
+  }
+});
+
 it("saves only the live task list from its own switch", async () => {
   const onLabsChange = vi.fn(async (_labs: LabFeature[]) => {});
   const view = await renderLabSwitches({ labs: ["step_details"], onLabsChange });
