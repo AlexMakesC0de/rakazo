@@ -63,6 +63,8 @@ import { expireRunSecrets } from "../../secrets/run-secrets-expiry.js";
 import { retrySecretCleanup } from "../../secrets/secret-cleanup.js";
 import { deliverTaskCallback } from "../../tasks/task-callbacks.js";
 import type { createRunExecutor } from "../executor/executor.js";
+import { checkStalledRun } from "../watcher/watcher-check.js";
+import { watcherEnabled } from "../watcher/watcher-mode.js";
 
 type Tenant = { spaceId: string; userId: string };
 
@@ -133,6 +135,11 @@ export function createBackgroundJobHandlers(deps: {
   const cleanupDeps = { prisma: deps.prisma, secrets: deps.secretStore };
   const run = ({ runId }: { runId: string }) =>
     deps.prisma.run.findUnique({ where: { id: runId }, select: OWNER });
+  // Read once, so a bad WATCHER_MODE fails when the worker starts.
+  const watcherOn = watcherEnabled();
+  const watcherCheck = asOwner(run, async ({ runId }: { runId: string }) => {
+    await checkStalledRun({ prisma: deps.prisma, jobs: deps.jobs, events: deps.events }, runId);
+  });
   const routine = ({ routineId }: { routineId: string }) =>
     deps.prisma.routine.findUnique({ where: { id: routineId }, select: OWNER });
   const computer = ({ computerId }: { computerId: string }) =>
@@ -194,7 +201,10 @@ export function createBackgroundJobHandlers(deps: {
     "messaging.reply": async ({ runId }) => {
       await delivery?.deliverRun(runId);
     },
-    "watcher.check": async () => undefined,
+    "watcher.check": async (payload, execution) => {
+      if (!watcherOn) return;
+      await watcherCheck(payload, execution);
+    },
     "messaging.inbound_settle": asOwner(messagingIdentity, async (payload) => {
       // Fail rather than finish, so the queue keeps the job for a process that can reply.
       if (!delivery) throw new Error("inbound message settling has no messaging delivery");

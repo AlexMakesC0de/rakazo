@@ -133,6 +133,17 @@ describe("createBackgroundJobHandlers", () => {
     expect(delivery.deliverRun).toHaveBeenCalledExactlyOnceWith("run-1");
   });
 
+  it("does nothing for a watcher check while WATCHER_MODE is off", async () => {
+    vi.stubEnv("WATCHER_MODE", "off");
+    const findUnique = vi.fn();
+    const handlers = createBackgroundJobHandlers({
+      prisma: { run: { findUnique } },
+    } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
+    await handlers["watcher.check"]({ runId: "run-1" });
+    expect(findUnique).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
   it("drains the previous release's delivery jobs through the new path", async () => {
     const { handlers, delivery, order } = chatHandlers();
     await handlers["messaging.deliver"]({ runId: "run-1" });
