@@ -21,6 +21,7 @@ import { deliverFinishedShells } from "../../computers/sandbox/shell-command-str
 import { agentCliModelSeesImages } from "../../models/model-vision.js";
 import { shellStreamKeeper } from "../full-outputs/full-output-keep.js";
 import { fullOutputsFor } from "../full-outputs/full-outputs.js";
+import { keepOpeningOutputs } from "../full-outputs/opening-outputs.js";
 import { sanitizeSensitiveText } from "../pi/pi-runtime-errors.js";
 import { modelStreamIdleTimeoutMs } from "../pi/pi-runtime-limits.js";
 import { createRuntimeModels } from "../pi/pi-runtime-models.js";
@@ -832,7 +833,7 @@ function toolHost(
     plan: request.plan ? request.plan.map((step) => ({ ...step })) : [],
     planBotIds: request.planBotIds ? new Set(request.planBotIds) : undefined,
     pendingShells: [],
-    fullOutputs: fullOutputsFor(request.tools),
+    fullOutputs: keepOpeningOutputs(fullOutputsFor(request.tools), request.openingOutputs),
     modelResponses: 0,
   };
 }

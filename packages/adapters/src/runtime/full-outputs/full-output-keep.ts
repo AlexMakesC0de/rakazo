@@ -153,7 +153,7 @@ export function keepShortenedText(
 }
 
 /** Marks the output as digested and logs one line, to measure what each reducer saves. */
-function recordDigest(
+export function recordDigest(
   store: FullOutputs,
   toolName: string,
   fullOutput: FullOutputRef,

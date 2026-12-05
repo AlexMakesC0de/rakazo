@@ -724,6 +724,11 @@ export interface AgentRunRequest {
   sourceMessageId?: string | null;
   prompt: string;
   /**
+   * Results the run opens with, already shown in `prompt` (a routine's run-first output): the
+   * runtime keeps each long one for read_output under the id the prompt names.
+   */
+  openingOutputs?: Array<{ toolName: string; text: string; exitCode: number | null }>;
+  /**
    * Group threads and shared spaces: the label the model sees on the prompt, the same as on
    * history ("User", or the person's name in a space several people share).
    */
