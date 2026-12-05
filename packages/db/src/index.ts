@@ -63,6 +63,7 @@ export * from "./runs/lease-signals.js";
 export * from "./runs/run-secrets.js";
 export * from "./runs/run-timing.js";
 export * from "./runs/run-turn-checkpoint.js";
+export * from "./runs/task-inbound.js";
 export * from "./spaces/availability.js";
 export * from "./spaces/cross-space-communication.js";
 export * from "./spaces/external-conversations.js";
