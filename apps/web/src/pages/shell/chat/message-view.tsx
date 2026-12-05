@@ -33,8 +33,15 @@ import { CloudAgentCard } from "../../../components/messages/CloudAgentCard";
 import { McpAppCard } from "../../../components/messages/McpAppCard";
 import { OutgoingDraftCard } from "../../../components/messages/OutgoingDraftCard";
 import { PlanBox } from "../../../components/messages/PlanBox";
+import {
+  StandaloneToolActivity as DetailedStandaloneToolActivity,
+  ToolActivityDisclosure as DetailedToolActivityDisclosure,
+  ToolOnlyNarration as DetailedToolOnlyNarration,
+  ToolSteps as DetailedToolSteps,
+} from "../../../components/messages/StepDetailsDisclosure";
 import { SubagentCard } from "../../../components/messages/SubagentCard";
 import {
+  LIVE_TOOL_STEP_WINDOW,
   StandaloneToolActivity,
   ToolActivityDisclosure,
   ToolOnlyNarration,
@@ -54,6 +61,7 @@ import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import type { PageBlock } from "../../../lib/pages/page-cards";
 import { useOpenPage } from "../../../lib/pages/pages";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
+import { useLab } from "../../../lib/use-lab";
 import type { ImportSetupTarget } from "../bots/import-setup-card";
 import { ImportSetupCard } from "../bots/import-setup-card";
 import { QuoteWells, ReplyLine } from "./chat-context";
@@ -187,6 +195,7 @@ export const MessageView = memo(function MessageView({
   onReact: (message: ThreadMessage, reaction: MessageReaction) => Promise<void>;
 }) {
   const { t } = useLingui();
+  const stepDetailsOn = useLab("step_details");
   // A task list sits under the reply it belongs to and never changes how the reply draws; a
   // message that is only a list (the run's live one) has nothing else to act on.
   const replyBlocks = useMemo(
@@ -219,7 +228,8 @@ export const MessageView = memo(function MessageView({
     rpc,
     artifactTarget,
     message.id,
-    showToolActivity &&
+    stepDetailsOn &&
+      showToolActivity &&
       !isLive &&
       quoteMessageId !== undefined &&
       message.role === "bot" &&
@@ -383,11 +393,15 @@ export const MessageView = memo(function MessageView({
         <>
           {messageContext}
           <div className="relative">
-            <ToolOnlyNarration
-              blocks={visibleNarrationBlocks}
-              live={isLive}
-              detailsFor={detailsFor}
-            />
+            {stepDetailsOn ? (
+              <DetailedToolOnlyNarration
+                blocks={visibleNarrationBlocks}
+                live={isLive}
+                detailsFor={detailsFor}
+              />
+            ) : (
+              <ToolOnlyNarration blocks={visibleNarrationBlocks} live={isLive} />
+            )}
             {hoverActions}
           </div>
           {planBox ? <div className="mt-2">{planBox}</div> : null}
@@ -406,7 +420,20 @@ export const MessageView = memo(function MessageView({
             >
               {visibleNarrationBlocks.map((block, i) => {
                 if (block.kind === "steps") {
-                  return (
+                  return stepDetailsOn ? (
+                    <DetailedToolActivityDisclosure
+                      key={i}
+                      live={isLive}
+                      stepCount={toolStepCount(block.steps)}
+                      durationMs={block.durationMs}
+                    >
+                      <DetailedToolSteps
+                        steps={block.steps}
+                        currentIndex={isLive ? block.steps.length - 1 : undefined}
+                        details={detailsFor(block)}
+                      />
+                    </DetailedToolActivityDisclosure>
+                  ) : (
                     <ToolActivityDisclosure
                       key={i}
                       live={isLive}
@@ -416,7 +443,7 @@ export const MessageView = memo(function MessageView({
                       <ToolSteps
                         steps={block.steps}
                         currentIndex={isLive ? block.steps.length - 1 : undefined}
-                        details={detailsFor(block)}
+                        limit={isLive ? LIVE_TOOL_STEP_WINDOW : undefined}
                       />
                     </ToolActivityDisclosure>
                   );
@@ -459,14 +486,22 @@ export const MessageView = memo(function MessageView({
       >
         {blocks.map((block, i) => {
           if (block.kind === "steps" && shouldRenderToolCard(block, showToolActivity)) {
-            return (
-              <StandaloneToolActivity
+            return stepDetailsOn ? (
+              <DetailedStandaloneToolActivity
                 key={i}
                 live={isLive}
                 steps={block.steps}
                 stepCount={toolStepCount(block.steps)}
                 durationMs={block.durationMs}
                 details={detailsFor(block)}
+              />
+            ) : (
+              <StandaloneToolActivity
+                key={i}
+                live={isLive}
+                steps={block.steps}
+                stepCount={toolStepCount(block.steps)}
+                durationMs={block.durationMs}
               />
             );
           }

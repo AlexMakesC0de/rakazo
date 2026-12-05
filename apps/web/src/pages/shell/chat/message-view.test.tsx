@@ -5,6 +5,7 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { setLabs } from "../../../lib/bootstrap";
 import { rpc } from "../../../lib/query/rpc";
 import { MessageView } from "./message-view";
 
@@ -13,7 +14,12 @@ const skills = vi.hoisted(() => ({
   save: vi.fn(async () => ({})),
   testRun: vi.fn(async () => ({ runId: "run" })),
 }));
-vi.mock("../../../lib/query/rpc", () => ({ rpc: { skills, artifacts: { get: vi.fn() } } }));
+const threads = vi.hoisted(() => ({
+  stepDetails: vi.fn(async () => ({ steps: [{ calls: [{ arguments: '{"command":"ls"}' }] }] })),
+}));
+vi.mock("../../../lib/query/rpc", () => ({
+  rpc: { skills, threads, artifacts: { get: vi.fn() } },
+}));
 
 vi.mock("@lingui/core/macro", () => ({
   t: (strings: TemplateStringsArray, ...values: unknown[]) => String.raw(strings, ...values),
@@ -53,6 +59,8 @@ beforeEach(() => {
   root = createRoot(container);
 });
 afterEach(() => {
+  setLabs([]);
+  threads.stepDetails.mockClear();
   act(() => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
@@ -569,4 +577,36 @@ it("keeps a reply drawn as text with its final task list under it, not spinning"
   expect(box?.querySelector('li [role="img"]')?.getAttribute("aria-label")).toBe("Stopped");
   expect(box?.innerHTML).not.toContain("animate-spin");
   expect(reply?.compareDocumentPosition(box!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+async function renderSavedReplyWithSteps(id: string) {
+  renderView("bot", [{ kind: "steps", steps: [{ label: "Run command", count: 1 }] }], {
+    message: {
+      id,
+      threadId: "thread",
+      seq: 1,
+      role: "bot",
+      runId: "run-1",
+      createdAt: new Date().toISOString(),
+      blocks: [{ kind: "steps", steps: [{ label: "Run command", count: 1 }] }],
+    },
+    showToolActivity: true,
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+}
+
+it("lists a saved reply's steps without per-call rows or a details read while step details is off", async () => {
+  await renderSavedReplyWithSteps("saved-off");
+  expect(container.querySelector('[data-testid="tool-rows"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="tool-call-row"]')).toBeNull();
+  expect(threads.stepDetails).not.toHaveBeenCalled();
+});
+
+it("opens a saved reply's steps to per-call rows while step details is on", async () => {
+  setLabs(["step_details"]);
+  await renderSavedReplyWithSteps("saved-on");
+  expect(threads.stepDetails).toHaveBeenCalledTimes(1);
+  expect(container.querySelector('[data-testid="tool-call-row"]')).not.toBeNull();
 });

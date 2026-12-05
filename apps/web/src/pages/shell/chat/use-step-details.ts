@@ -1,7 +1,7 @@
 import type { MessageBlock } from "@rakazo/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import type { StepCalls } from "../../../components/messages/ToolActivityDisclosure";
+import type { StepCalls } from "../../../components/messages/StepDetailsDisclosure";
 import { queryClient, useQueryUserId } from "../../../lib/query/query";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
 
