@@ -136,6 +136,29 @@ describe("approval report", () => {
     expect(summary.costUsd).toBeCloseTo(0.006);
   });
 
+  it("records each trial's input tokens and the reviewer's pass probability", async () => {
+    const calls: MeasuredCall[] = [];
+    const reviewer: AutoReviewProvider = {
+      describe: () => ({
+        id: "scripted",
+        contractVersion: "1",
+        adapterVersion: "0",
+        capabilities: { offline: true, keyless: true },
+      }),
+      review: async () => {
+        calls.push({ id: "call", inputTokens: 141 });
+        return { decision: "pass", model: "scripted/model" };
+      },
+    };
+    const [result] = await runApprovalCases([fixture("tokens", "pass")], reviewer, {
+      trials: 1,
+      timeoutMs: 5_000,
+      drainCalls: () => calls.splice(0),
+      passProbability: (runId) => (runId === approvalTrialRunId("tokens", 1) ? 0.97 : null),
+    });
+    expect(result).toMatchObject({ inputTokens: 141, passProbability: 0.97 });
+  });
+
   it("reports unknown cost when a result has no recorded usage", () => {
     const base = {
       trial: 1,
@@ -143,6 +166,8 @@ describe("approval report", () => {
       model: null,
       latencyMs: 1,
       modelCalls: 0,
+      inputTokens: null,
+      passProbability: null,
     } as const;
     const summary = summarizeApproval([
       { ...base, caseId: "a", expected: "pass", got: "pass", outcome: "agree", costUsd: 0.01 },

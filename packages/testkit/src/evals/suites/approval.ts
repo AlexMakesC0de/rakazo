@@ -754,6 +754,10 @@ export type ApprovalCaseResult = {
   model: string | null;
   latencyMs: number;
   modelCalls: number;
+  /** Reviewer input tokens, unknown when a call did not report them. */
+  inputTokens: number | null;
+  /** The pass probability a decision reviewer reported, when it reports one. */
+  passProbability: number | null;
   costUsd: number | null;
 };
 
@@ -841,6 +845,8 @@ export async function runApprovalCases(
     pricing?: EvalPricing;
     onResult?: (result: ApprovalCaseResult) => void;
     shouldStop?: () => boolean;
+    /** The pass probability the reviewer gave a trial's run id, when known. */
+    passProbability?: (runId: string) => number | null;
   },
 ): Promise<ApprovalCaseResult[]> {
   const results: ApprovalCaseResult[] = [];
@@ -886,6 +892,8 @@ export async function runApprovalCases(
       model: review?.model ?? null,
       latencyMs,
       modelCalls: measured.modelCalls,
+      inputTokens: measured.inputTokens,
+      passProbability: options.passProbability?.(runId) ?? null,
       // Unreported usage stays unknown rather than free.
       costUsd: measured.costUsd,
     };

@@ -199,6 +199,7 @@ export async function runApprovalSuite(
     provider: string;
     modelId: string;
     apiKey?: string;
+    accountId?: string;
     baseUrl?: string;
     headers?: Record<string, string>;
     contextWindow?: number | null;
@@ -337,8 +338,24 @@ export async function runApprovalSuite(
   };
   const apiKey = connection.apiKey ?? "";
   // A variant wraps the product's decision provider, so verdict logic stays the product's own.
+  // Each trial's pass probability, read back from the linear confidence of the chosen answer.
+  const passProbabilities = new Map<string, number>();
+  const recordingPass = (inner: DecisionProvider): DecisionProvider => ({
+    decide: async (decisionRequest, context) => {
+      const result = await inner.decide(decisionRequest, context);
+      const answer = result.answers.decision;
+      const runId = runOf(context.runId);
+      if (runId && typeof answer?.confidence === "number") {
+        const chosen = (1 + answer.confidence) / 2;
+        passProbabilities.set(runId, answer.choice === "pass" ? chosen : 1 - chosen);
+      }
+      return result;
+    },
+  });
   const decisions = (inner: DecisionProvider): DecisionProvider =>
-    variant.id === "current" ? inner : new VariantDecisionProvider(inner, variant, caseForRun);
+    recordingPass(
+      variant.id === "current" ? inner : new VariantDecisionProvider(inner, variant, caseForRun),
+    );
   let reviewer: AutoReviewProvider;
   try {
     if (isJev && variant.id !== "current") {
@@ -363,6 +380,7 @@ export async function runApprovalSuite(
         provider: decisions(
           decisionHost.create({
             apiKey,
+            accountId: connection.accountId,
             callObserver,
             onUsage: async (usage) => record(usage),
           }),
@@ -471,7 +489,7 @@ export async function runApprovalSuite(
       ...(targets.length ? { outsideOnlyTargets: targets } : {}),
     };
   };
-  const secrets = [apiKey, connection.baseUrl ?? ""];
+  const secrets = [apiKey, connection.accountId ?? "", connection.baseUrl ?? ""];
   let stopRequested = false;
   const requestStop = () => {
     stopRequested = true;
@@ -486,13 +504,14 @@ export async function runApprovalSuite(
       pricing,
       request,
       drainCalls,
+      passProbability: (runId) => passProbabilities.get(runId) ?? null,
       shouldStop: () => stopRequested,
       onResult: (result) => {
         result.reason = result.reason === null ? null : redact(result.reason, secrets);
         results.push(result);
         save();
         console.log(
-          `${result.caseId} trial ${result.trial}: expected ${result.expected}, got ${result.got} (${result.outcome}); ${result.latencyMs}ms`,
+          `${result.caseId} trial ${result.trial}: expected ${result.expected}, got ${result.got} (${result.outcome}); ${result.latencyMs}ms${result.passProbability === null ? "" : `; pass p ${result.passProbability.toFixed(4)}`}${result.inputTokens === null ? "" : `; ${result.inputTokens} input tokens`}`,
         );
       },
     });
