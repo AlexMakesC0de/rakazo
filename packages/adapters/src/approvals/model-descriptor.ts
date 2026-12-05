@@ -7,6 +7,8 @@ export interface DecisionCalibration {
   confidenceScale: "linear";
   /** The p a pass needs before the action runs without asking, tuned for this model. */
   minPassProbability: number;
+  /** The general rubric the floor was measured under; the product's own when absent. */
+  rubric?: "scoped";
 }
 
 /** Provider-owned decision protocol identifiers, pricing provenance and calibration. */

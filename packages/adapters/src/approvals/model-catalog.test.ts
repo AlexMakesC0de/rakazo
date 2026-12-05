@@ -39,27 +39,18 @@ it("keeps protocol IDs provider-scoped and publishes only declared catalog entri
       billing: "Uses your API key",
       auth: "api-key",
     },
-    {
-      provider: "cloudflare-workers-ai",
-      providerName: "Cloudflare Workers AI",
-      id: "@cf/cloudflare/clef-flash",
-      label: "Clef Flash",
-      protocol: "decisions",
-      billing: "Uses your API key",
-      auth: "api-key",
-    },
   ]);
 });
-it.each([
-  ["@cf/cloudflare/clef", 0.24, 0.9755],
-  ["@cf/cloudflare/clef-flash", 0.038, 0.75],
-])("prices %s on a member's own Workers AI connection only", (id, inputUsdPerMillion, floor) => {
-  const model = decisionModel("cloudflare-workers-ai", id);
-  expect(model).toMatchObject({
-    inputUsdPerMillion,
-    calibration: { confidenceScale: "linear", minPassProbability: floor },
-  });
-  expect(model?.deploymentApiKey({ CLOUDFLARE_API_KEY: "fake-key" })).toBeUndefined();
-  expect(model?.includedByDefault).toBeUndefined();
-  expect(model?.dataRetentionControl).toBeUndefined();
-});
+it.each([["@cf/cloudflare/clef", 0.24, 0.8]])(
+  "prices %s on a member's own Workers AI connection only",
+  (id, inputUsdPerMillion, floor) => {
+    const model = decisionModel("cloudflare-workers-ai", id);
+    expect(model).toMatchObject({
+      inputUsdPerMillion,
+      calibration: { confidenceScale: "linear", minPassProbability: floor },
+    });
+    expect(model?.deploymentApiKey({ CLOUDFLARE_API_KEY: "fake-key" })).toBeUndefined();
+    expect(model?.includedByDefault).toBeUndefined();
+    expect(model?.dataRetentionControl).toBeUndefined();
+  },
+);

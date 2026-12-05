@@ -661,7 +661,7 @@ describe("role-based model settings API", () => {
     ).toBe(false);
     const approval = await call("models/forRole", { role: "approval" });
     const approvalCatalog = (await approval.response.json()).json;
-    for (const id of ["typesafe/jev-1.14", "@cf/cloudflare/clef", "@cf/cloudflare/clef-flash"])
+    for (const id of ["typesafe/jev-1.14", "@cf/cloudflare/clef"])
       expect(approvalCatalog).toContainEqual(
         expect.objectContaining({ id, protocol: "decisions" }),
       );

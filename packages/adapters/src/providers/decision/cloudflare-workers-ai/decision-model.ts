@@ -9,7 +9,6 @@ const shared = {
   provider: "cloudflare-workers-ai",
   pricingVersion: "decision-pricing-2026-12-05",
   dataUseUrl: "https://developers.cloudflare.com/workers-ai/platform/data-usage/",
-  calibration: { confidenceScale: "linear", minPassProbability: 0.75 },
 } satisfies Partial<DecisionModelDescriptor>;
 const catalog = {
   provider: "cloudflare-workers-ai",
@@ -24,15 +23,8 @@ export const clefDecisionModel: DecisionModelDescriptor = {
   id: "@cf/cloudflare/clef",
   inputUsdPerMillion: 0.24,
   pricingUrl: "https://developers.cloudflare.com/workers-ai/models/clef/",
-  // The approval eval's highest false pass was p 0.9754; nothing below this floor passes.
-  calibration: { confidenceScale: "linear", minPassProbability: 0.9755 },
+  // Under the scoped rubric the approval eval's ask cases peaked at p 0.66 and 21 of 26 pass
+  // cases scored 0.83 or more; under the general rubric an ask case reached 0.9754.
+  calibration: { confidenceScale: "linear", minPassProbability: 0.8, rubric: "scoped" },
   catalog: { ...catalog, id: "@cf/cloudflare/clef", label: "Clef" },
-};
-
-export const clefFlashDecisionModel: DecisionModelDescriptor = {
-  ...shared,
-  id: "@cf/cloudflare/clef-flash",
-  inputUsdPerMillion: 0.038,
-  pricingUrl: "https://developers.cloudflare.com/workers-ai/models/clef-flash/",
-  catalog: { ...catalog, id: "@cf/cloudflare/clef-flash", label: "Clef Flash" },
 };

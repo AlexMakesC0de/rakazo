@@ -1,4 +1,5 @@
 import type { AdapterContext, DecisionProvider, DecisionRequest } from "@rakazo/adapter-kit";
+import { SCOPED_REVIEW_ASK, SCOPED_REVIEW_PASS } from "@rakazo/adapters";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCase } from "./approval.js";
 import {
@@ -58,6 +59,8 @@ describe("approval variants", () => {
     expect(() => parseApprovalVariant("lean-ask+soft-details")).toThrow(/one rubric/);
     expect(variantRubric(parseApprovalVariant("steps"))).toBeUndefined();
     expect(variantRubric(parseApprovalVariant("lean-ask"))).toBe(LEAN_ASK_CRITERIA);
+    // Promoted: Clef is calibrated under the product's scoped rubric, which this must match.
+    expect(LEAN_ASK_CRITERIA).toEqual({ pass: SCOPED_REVIEW_PASS, ask: SCOPED_REVIEW_ASK });
   });
 
   it("shows earlier steps, raw output where the case has it, newest last", () => {

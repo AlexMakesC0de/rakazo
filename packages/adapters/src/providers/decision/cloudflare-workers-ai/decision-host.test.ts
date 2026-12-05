@@ -82,17 +82,6 @@ describe("Workers AI decision host", () => {
     );
   });
 
-  it("sends Clef Flash by its short name", async () => {
-    const fetchMock = vi.fn<typeof fetch>(async () => answer(0.99));
-    await decisionModel("cloudflare-workers-ai", "@cf/cloudflare/clef-flash")!
-      .create({ apiKey: "fake-key", accountId, fetch: fetchMock })
-      .decide({ ...request, model: "@cf/cloudflare/clef-flash" }, context);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/cloudflare/clef-flash`,
-    );
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).model).toBe("clef-flash");
-  });
-
   it.each([
     [0.99, "pass", 0.98],
     [0.2, "ask", 0.6],

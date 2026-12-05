@@ -47,6 +47,7 @@ export class DecisionAutoReviewProvider implements AutoReviewProvider {
   }
   async review(request: AutoReviewRequest, context: AdapterContext): Promise<AutoReviewResult> {
     const modelLabel = `${this.options.providerId}/${this.options.model}`;
+    const { rubric } = this.options.calibration;
     if (reviewArgsTooLong(request)) {
       return { decision: "ask", model: modelLabel, reason: TOO_LONG_TO_REVIEW };
     }
@@ -55,7 +56,9 @@ export class DecisionAutoReviewProvider implements AutoReviewProvider {
         {
           model: this.options.model,
           state: {
-            rubricVersion: APPROVAL_DECISION_RUBRIC_VERSION,
+            rubricVersion: rubric
+              ? `${APPROVAL_DECISION_RUBRIC_VERSION}-${rubric}`
+              : APPROVAL_DECISION_RUBRIC_VERSION,
             toolName: request.toolName,
             connectorKind: request.connectorKind,
             args: request.args,
@@ -76,7 +79,7 @@ export class DecisionAutoReviewProvider implements AutoReviewProvider {
               ? { outsideOnlyTargets: request.outsideOnlyTargets }
               : {}),
           },
-          questions: { decision: autoReviewDecisionQuestion(request) },
+          questions: { decision: autoReviewDecisionQuestion(request, rubric) },
         },
         {
           ...context,

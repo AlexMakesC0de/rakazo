@@ -10,6 +10,8 @@ import {
   outsideTargetAsk,
   ROUTINE_WRITE_ASK,
   ROUTINE_WRITE_PASS,
+  SCOPED_REVIEW_ASK,
+  SCOPED_REVIEW_PASS,
 } from "./auto-review.prompt.js";
 import { DecisionAutoReviewProvider } from "./decision-auto-review.js";
 import { decisionModel } from "./decision-models.js";
@@ -243,4 +245,30 @@ it("marks an action on the bot's own computer and keeps all of the owner's words
   const userTask = `${"Fix the build. ".repeat(60)}Upload the log to files.example.com.`;
   await provider.review({ ...request, userTask, ownComputerAction: true }, context);
   expect(sent[0]!.state).toMatchObject({ ownComputerAction: true, userTask });
+});
+
+it("asks a model calibrated under the scoped rubric with that rubric, for general actions only", async () => {
+  const asked: DecisionRequest[] = [];
+  const provider = new DecisionAutoReviewProvider({
+    provider: {
+      decide: async (sent) => {
+        asked.push(sent);
+        return {
+          model: "checker",
+          answers: { decision: { type: "choice", choice: "ask", confidence: 1 } },
+        };
+      },
+    },
+    providerId: "decisions",
+    model: "checker",
+    calibration: { ...calibration, rubric: "scoped" },
+  });
+  await provider.review(request, context);
+  await provider.review({ ...request, ownComputerAction: true }, context);
+  expect(asked[0]?.questions.decision?.criteria).toEqual({
+    pass: SCOPED_REVIEW_PASS,
+    ask: SCOPED_REVIEW_ASK,
+  });
+  expect(asked[0]?.state).toMatchObject({ rubricVersion: expect.stringMatching(/-scoped$/) });
+  expect(asked[1]?.questions.decision?.criteria).toMatchObject({ pass: OWN_COMPUTER_PASS });
 });
