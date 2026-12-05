@@ -77,3 +77,18 @@ export async function saveTaskList(
 export async function carryTaskList(db: Db, listId: string, rootMessageId: string): Promise<void> {
   await db.taskList.update({ where: { id: listId }, data: { rootMessageId } });
 }
+
+/** The state of the bot's latest list for this root, in any chat; null when it kept none. */
+export async function latestTaskListState(
+  db: Db,
+  botId: string,
+  rootMessageId: string,
+): Promise<TaskListState | null> {
+  const row = await db.taskList.findFirst({
+    where: { botId, rootMessageId },
+    orderBy: { updatedAt: "desc" },
+    select: { state: true },
+  });
+  const state = row?.state;
+  return state === "open" || state === "done" || state === "cleared" ? state : null;
+}

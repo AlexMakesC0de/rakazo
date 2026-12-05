@@ -194,6 +194,7 @@ export function createBackgroundJobHandlers(deps: {
     "messaging.reply": async ({ runId }) => {
       await delivery?.deliverRun(runId);
     },
+    "watcher.check": async () => undefined,
     "messaging.inbound_settle": asOwner(messagingIdentity, async (payload) => {
       // Fail rather than finish, so the queue keeps the job for a process that can reply.
       if (!delivery) throw new Error("inbound message settling has no messaging delivery");

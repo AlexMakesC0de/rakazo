@@ -22,6 +22,7 @@ import {
   routineRetryJob,
   teamChatAmbientJob,
   teamChatEngageJob,
+  watcherCheckJobKey,
 } from "./background-jobs.js";
 import type { BackgroundJobHandlers } from "./types.js";
 
@@ -44,6 +45,7 @@ function handlers(): BackgroundJobHandlers {
     "messaging.send": vi.fn(async () => undefined),
     "messaging.inbound_settle": vi.fn(async () => undefined),
     "messaging.reply": vi.fn(async () => undefined),
+    "watcher.check": vi.fn(async () => undefined),
     "messaging.deliver": vi.fn(async () => undefined),
     "messaging.progress": vi.fn(async () => undefined),
     "secret.cleanup": vi.fn(async () => undefined),
@@ -190,6 +192,14 @@ describe("background job contracts", () => {
         attachments: [{ ...file, size: -1 }],
       }),
     ).toThrow();
+  });
+
+  it("parses a watcher check and keys it to its run", () => {
+    expect(parseBackgroundJob("watcher.check", { runId: "run-1" })).toEqual({
+      name: "watcher.check",
+      payload: { runId: "run-1" },
+    });
+    expect(watcherCheckJobKey("run-1")).toBe("watcher:run-1");
   });
 
   it("carries the earliest time a job asked to be retried", () => {

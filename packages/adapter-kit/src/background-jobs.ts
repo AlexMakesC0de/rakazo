@@ -89,6 +89,7 @@ const payloadSchemas = {
     follower: z.boolean().optional(),
   }),
   "messaging.reply": z.object({ runId: z.string().min(1) }),
+  "watcher.check": z.object({ runId: z.string().min(1) }),
   "messaging.deliver": z.object({ runId: z.string().min(1).optional() }),
   "messaging.progress": z.object({ runId: z.string().min(1) }),
   "secret.cleanup": z.object({
@@ -433,6 +434,11 @@ export function messagingReplyJob(runId: string, availableAt?: Date): Background
     replaceKey: messagingReplyJobKey(runId),
     ...(availableAt ? { availableAt } : {}),
   };
+}
+
+/** The key the runs_schedule_watcher_check trigger gives a run's check. */
+export function watcherCheckJobKey(runId: string): string {
+  return `watcher:${runId}`;
 }
 
 export function teamChatEngageJobKey(externalMessageId: string): string {
