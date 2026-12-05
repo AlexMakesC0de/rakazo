@@ -447,6 +447,43 @@ describePostgres("content encryption (PostgreSQL)", () => {
       await prisma.taskList.delete({ where: { id }, select: { id: true } });
     }));
 
+  it("keeps a task's inbound data sealed, out of ordinary reads, and migrates it", () =>
+    runAsSystem("test fixture", async () => {
+      const inbound = {
+        routineId: "routine-1",
+        runFirst: "gh run view 1 --log-failed",
+        eventEnv: { EVENT_REPOSITORY: "acme/GANNET-shop" },
+      };
+      const task = await prisma.task.create({
+        data: { spaceId, botId, threadId, userId, prompt: "Repair", status: "queued", inbound },
+      });
+      const stored = async () =>
+        JSON.stringify(
+          (
+            await raw.query<{ inbound: unknown }>(`SELECT inbound FROM tasks WHERE id = $1`, [
+              task.id,
+            ])
+          ).rows[0]!.inbound,
+        );
+      expect(await stored()).not.toContain("GANNET");
+      expect(await prisma.task.findUnique({ where: { id: task.id } })).not.toHaveProperty(
+        "inbound",
+      );
+      expect(
+        (await prisma.task.findUnique({ where: { id: task.id }, select: { inbound: true } }))
+          ?.inbound,
+      ).toEqual(inbound);
+      await migrateContent(prisma, { mode: "decrypt" });
+      expect(await stored()).toContain("GANNET");
+      const plaintext = (await contentEncryptionStatus(prisma)).tables.find(
+        (t) => t.table === "tasks.inbound",
+      )!.plaintext;
+      expect(plaintext).toBeGreaterThan(0);
+      await migrateContent(prisma, { mode: "encrypt" });
+      expect(await stored()).not.toContain("GANNET");
+      await prisma.task.delete({ where: { id: task.id }, select: { id: true } });
+    }));
+
   it("encrypts memory, revisions, event payloads and thread summaries", () =>
     runAsSystem("test fixture", async () => {
       const doc = await prisma.memoryDocument.create({

@@ -153,6 +153,7 @@ export const ROW_SECURITY_MODELS: ReadonlySet<string> = new Set([
   "Task",
   "TaskCallback",
   "TaskList",
+  "RoutineEventRun",
   "Routine",
   "Connection",
   "McpServer",

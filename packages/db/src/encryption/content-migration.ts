@@ -176,6 +176,19 @@ const TABLES: TableSpec[] = [
       Prisma.sql`UPDATE tasks SET prompt = ${row.prompt as string} WHERE id = ${id}`,
   },
   {
+    // A webhook or routine run's command and event variables, and the command's output.
+    model: "Task",
+    delegate: "task",
+    columns: ["inbound"],
+    json: true,
+    updatedAt: true,
+    scan: (cursor, limit) => Prisma.sql`
+      SELECT id, jsonb_build_array(inbound) AS values, "spaceId", "threadId" AS owner FROM tasks
+      WHERE id > ${cursor} AND inbound IS NOT NULL ORDER BY id LIMIT ${limit}`,
+    writePlaintext: (id, row) =>
+      Prisma.sql`UPDATE tasks SET inbound = ${JSON.stringify(row.inbound)}::jsonb WHERE id = ${id}`,
+  },
+  {
     model: "BotEmailMessage",
     delegate: "botEmailMessage",
     columns: ["fromAddress", "fromName", "subject", "text"],
@@ -430,6 +443,9 @@ export async function contentEncryptionStatus(
       count(*) FILTER (WHERE "historyCompactionSummary" NOT LIKE 'rkz1:%') FROM threads
     UNION ALL
     SELECT 'tasks', count(*), count(*) FILTER (WHERE prompt NOT LIKE 'rkz1:%') FROM tasks
+    UNION ALL
+    SELECT 'tasks.inbound', count(*) FILTER (WHERE inbound IS NOT NULL),
+      count(*) FILTER (WHERE inbound IS NOT NULL AND NOT jsonb_exists(inbound, '$sealed')) FROM tasks
     UNION ALL
     SELECT 'bot_email_messages', count(*), count(*) FILTER (WHERE NOT (text LIKE 'rkz1:%'
       AND subject LIKE 'rkz1:%' AND "fromAddress" LIKE 'rkz1:%' AND "fromName" LIKE 'rkz1:%'))

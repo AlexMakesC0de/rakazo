@@ -1357,6 +1357,9 @@ model Task {
   userId    String
   prompt    String
   status    String
+  /// Sealed: the routine whose own delivery started it, its run-first command, the event's
+  /// variables and, once run, the command's result (see TaskInboundSchema).
+  inbound   Json?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   runs      Run[]
@@ -1484,6 +1487,31 @@ model TaskList {
 
   @@index([botId, threadId, state])
   @@map("task_lists")
+}
+
+/// One repair run per failing commit of a pull request, for a routine that starts on failed CI.
+model RoutineEventRun {
+  id          String    @id @default(cuid())
+  spaceId     String
+  routineId   String
+  routine     Routine   @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  /// owner/name
+  repository  String
+  pullRequest Int
+  headSha     String
+  /// GitHub's run attempt: rerunning the failed jobs of the same commit counts as a new one.
+  rerunNumber Int
+  /// The failing commit was the bot's own (BOT_COMMIT_EMAIL).
+  botCommit   Boolean
+  /// The run the delivery started. No relation: deleting runs never touches the history.
+  runId       String?
+  createdAt   DateTime  @default(now())
+  /// When the chat was told repairs for this pull request stopped.
+  stopNotedAt DateTime?
+
+  @@unique([routineId, repository, pullRequest, headSha, rerunNumber], map: "routine_event_runs_pr_head_key")
+  @@index([routineId, repository, pullRequest, createdAt], map: "routine_event_runs_pr_created_idx")
+  @@map("routine_event_runs")
 }
 
 model SteeringMessage {
@@ -1713,11 +1741,16 @@ model Routine {
   inChat         Boolean   @default(false)
   /// While set, a run may use the owner's own computer if its prompt hashes to this (see
   /// routineRunUsesOwnerComputer). Only the owner sets it, in the app. A database trigger clears it
-  /// when the prompt, owner or bot changes, or it starts running in its chat or watching, and
+  /// when the prompt, owner, bot or run-first command changes, or it starts running in its chat or watching, and
   /// another when the owner pairs or unpairs a computer.
   computerPromptHash String?
   webhookEnabled Boolean   @default(false)
   githubEnabled  Boolean   @default(false)
+  /// Which Git events start it: "all", or "failed_ci" for a failed CI run on a same-repository
+  /// pull request (see failedCiDelivery).
+  gitEventFilter String    @default("all")
+  /// A shell command run on the bot's computer before the model's first turn (see run-first-step).
+  runFirst       String?
   messageProvider String?
   emailSenders   String?
   modelProvider  String?
@@ -1736,6 +1769,7 @@ model Routine {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   runs           Run[]
+  eventRuns      RoutineEventRun[]
 
   @@index([active, nextRunAt])
   @@index([spaceId, botId])

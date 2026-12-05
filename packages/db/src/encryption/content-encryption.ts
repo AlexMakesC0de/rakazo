@@ -115,7 +115,7 @@ export const ENCRYPTED_MODELS: Record<string, ModelSpec> = {
   /** The text that starts a run: often the person's own words, answers to a bot's questions included. */
   Task: {
     table: "tasks",
-    fields: { prompt: {} },
+    fields: { prompt: {}, inbound: { plainKeys: NO_PLAINTEXT_KEYS, hidden: true } },
     space: { column: "spaceId" },
     ownerRelation: "thread",
   },
