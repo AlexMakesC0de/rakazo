@@ -60,6 +60,10 @@ CREATEOS_SANDBOX_API_KEY= # when SANDBOX_PROVIDER=createos
 BOAT_API_KEY=             # when SANDBOX_PROVIDER=boat
 ```
 
+Before going back to an image older than the watcher, set `WATCHER_MODE=off` and run
+`UPDATE runs SET trigger = 'follow_up' WHERE trigger = 'watcher_nudge';` against the database.
+Older images cannot read a nudge run. They read a follow-up as a message not written by the owner.
+
 `STUCK_WORK_NOTIFY_AFTER_MS` (default `14400000`, 4 hours) is how long a queued run may sit before the worker sends a "still waiting" reminder. `STUCK_WORK_EXPIRE_AFTER_MS`
 (default `86400000`, 24 hours) is how long before the worker stops it, leaves a status line in the
 thread, and frees the bot's computer. Both take milliseconds from `60000` to `2592000000` (30 days);
