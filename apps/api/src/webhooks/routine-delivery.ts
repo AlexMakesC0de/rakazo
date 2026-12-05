@@ -1,6 +1,14 @@
 import type { InboundSource } from "@rakazo/adapters";
+import { postRoutineWatchMessage } from "@rakazo/adapters";
+import { botCommitEmail } from "@rakazo/core";
 import type { SendUserMessageInput } from "@rakazo/db";
-import { SendClaimLostError } from "@rakazo/db";
+import {
+  claimRoutineEventRun,
+  noteRoutineRepairsStopped,
+  ROUTINE_REPAIR_RUNS_MAX,
+  SendClaimLostError,
+} from "@rakazo/db";
+import type { FailedCiDelivery } from "./github-webhook.js";
 import type { InboundTarget, WebhookDeps } from "./webhook-inbound.js";
 import { deliverWebhookEvent } from "./webhook-inbound.js";
 
@@ -93,4 +101,56 @@ export async function deliverRoutineEvent(
     delivered.find((sent) => sent.runId) ??
     delivered[0] ?? { ok: true as const, ignored: true as const }
   );
+}
+
+export function repairsStoppedNote(pullRequest: number): string {
+  return `Repairs for pull request #${pullRequest} stopped after ${ROUTINE_REPAIR_RUNS_MAX} tries. A new commit starts them again.`;
+}
+
+/**
+ * The repair limits for one failed-CI delivery: a claim per failed-CI routine, and afterwards one
+ * note in the chat for each routine the limit stopped.
+ */
+export function repairLimits(
+  deps: Pick<WebhookDeps, "prisma" | "events">,
+  target: InboundTarget,
+  failed: FailedCiDelivery,
+) {
+  const pullRequest = failed.pullRequests[0]!;
+  const stopped = new Set<string>();
+  return {
+    claim(routine: InboundRoutine): SendUserMessageInput["claim"] {
+      if (routine.gitEventFilter !== "failed_ci") return undefined;
+      return async (tx, sent) => {
+        const outcome = await claimRoutineEventRun(
+          tx,
+          {
+            spaceId: target.bot.spaceId,
+            routineId: routine.id,
+            repository: failed.repository,
+            pullRequest,
+            headSha: failed.headSha,
+            rerunNumber: failed.rerunNumber,
+            botCommit: failed.headCommitEmail === botCommitEmail(target.bot.id),
+          },
+          sent.runId,
+        );
+        if (outcome === "stopped") stopped.add(routine.id);
+        return outcome === "started";
+      };
+    },
+    async noteStops() {
+      for (const routineId of stopped) {
+        const key = { routineId, repository: failed.repository, pullRequest };
+        if (!(await noteRoutineRepairsStopped(deps.prisma, key))) continue;
+        await postRoutineWatchMessage(deps, {
+          spaceId: target.bot.spaceId,
+          threadId: target.threadId,
+          botId: target.bot.id,
+          role: "system",
+          text: repairsStoppedNote(pullRequest),
+        });
+      }
+    },
+  };
 }

@@ -3,7 +3,7 @@ import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
 import type { Hono } from "hono";
 import { readBoundedBytes } from "../http/http-body.js";
 import { githubEventMetadataPrompt } from "../messaging/inbound-delivery.prompt.js";
-import { deliverRoutineEvent, INBOUND_ROUTINE_SELECT } from "./routine-delivery.js";
+import { deliverRoutineEvent, INBOUND_ROUTINE_SELECT, repairLimits } from "./routine-delivery.js";
 import type { WebhookDeps, WebhookSecretCache } from "./webhook-inbound.js";
 import {
   loadWebhookTarget,
@@ -338,16 +338,19 @@ export function mountGithubWebhookRoute(
     }
     const eventPrompt = formatGithubEventPrompt(githubEvent, payload);
 
-    return webhookDeliveryResponse(
-      c,
-      deliverRoutineEvent(deps, target, {
-        prompt: eventPrompt,
-        routines: githubRoutines,
-        source: "github",
-        // The signature covers only the body, so key on it: a replay with a fresh delivery id still dedupes.
-        idempotencyKey: text,
-        eventEnv: githubEventEnv(githubEvent, payload, failedCi),
-      }),
-    );
+    const limits = failedCi ? repairLimits(deps, target, failedCi) : undefined;
+    const delivery = deliverRoutineEvent(deps, target, {
+      prompt: eventPrompt,
+      routines: githubRoutines,
+      source: "github",
+      // The signature covers only the body, so key on it: a replay with a fresh delivery id still dedupes.
+      idempotencyKey: text,
+      eventEnv: githubEventEnv(githubEvent, payload, failedCi),
+      ...(limits ? { claim: limits.claim } : {}),
+    }).then(async (answer) => {
+      await limits?.noteStops();
+      return answer;
+    });
+    return webhookDeliveryResponse(c, delivery);
   });
 }

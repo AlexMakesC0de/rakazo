@@ -1,7 +1,7 @@
 import { SendClaimLostError } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import type { InboundRoutine } from "./routine-delivery.js";
-import { deliverRoutineEvent } from "./routine-delivery.js";
+import { deliverRoutineEvent, repairsStoppedNote } from "./routine-delivery.js";
 
 const routine = (id: string, extra: Partial<InboundRoutine> = {}): InboundRoutine => ({
   id,
@@ -59,5 +59,13 @@ describe("deliverRoutineEvent", () => {
         claim: () => async () => false,
       }),
     ).resolves.toEqual({ ok: true, ignored: true });
+  });
+});
+
+describe("repairsStoppedNote", () => {
+  it("says repairs stopped and what starts them again", () => {
+    expect(repairsStoppedNote(12)).toBe(
+      "Repairs for pull request #12 stopped after 3 tries. A new commit starts them again.",
+    );
   });
 });

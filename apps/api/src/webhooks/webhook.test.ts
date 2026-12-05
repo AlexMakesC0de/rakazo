@@ -7,7 +7,7 @@ import {
   InfisicalSecretStore,
 } from "@rakazo/adapters";
 import { deferred } from "@rakazo/core/test-async";
-import { SpaceDeletionInProgressError } from "@rakazo/db";
+import { SendClaimLostError, SpaceDeletionInProgressError } from "@rakazo/db";
 import { createLogger, createTestSink } from "@rakazo/logging";
 import { requestLogging } from "@rakazo/logging/hono";
 import { Hono } from "hono";
@@ -931,6 +931,41 @@ describe("GitHub event HTTP route", () => {
     expect(res.status).toBe(413);
     expect(deps.prisma.bot.findUnique).not.toHaveBeenCalled();
     expect(deps.sendUserMessage).not.toHaveBeenCalled();
+  });
+
+  it("sends a failed-CI routine alone with a claim and answers ignored when it is lost", async () => {
+    const deps = createDeps({
+      routines: [{ ...WEBHOOK_ROUTINE, gitEventFilter: "failed_ci", runFirst: null } as never],
+    });
+    deps.sendUserMessage.mockImplementationOnce(async (input: { claim?: unknown }) => {
+      expect(input).toMatchObject({ allowParallelRun: true, routineId: WEBHOOK_ROUTINE.id });
+      expect(typeof input.claim).toBe("function");
+      throw new SendClaimLostError();
+    });
+    const app = mount(deps);
+    const head = "c".repeat(40);
+    const res = await app.request(
+      "/api/v1/bots/bot-1/github",
+      await githubRequest(
+        JSON.stringify({
+          action: "completed",
+          repository: { id: 55, full_name: "acme/shop" },
+          workflow_run: {
+            id: 7,
+            conclusion: "failure",
+            head_sha: head,
+            pull_requests: [
+              { number: 3, head: { sha: head, repo: { id: 55 } }, base: { repo: { id: 55 } } },
+            ],
+          },
+        }),
+        SECRET,
+        "delivery-ci",
+        "workflow_run",
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, ignored: true });
   });
 });
 
