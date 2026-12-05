@@ -143,7 +143,7 @@ describePostgres("routine tick prompt and model consistency (PostgreSQL)", () =>
         crons: ["* * * * *"],
         active: true,
         nextRunAt: dueAt,
-        runFirst: "gh run list --limit 5",
+        runFirst: "git log --oneline -5",
       },
     });
     await testExecutor().wakeRoutine(routine.id, dueAt.toISOString());
@@ -154,7 +154,7 @@ describePostgres("routine tick prompt and model consistency (PostgreSQL)", () =>
     });
     expect(task.inbound).toEqual({
       routineId: routine.id,
-      runFirst: "gh run list --limit 5",
+      runFirst: "git log --oneline -5",
       eventEnv: {},
     });
   });

@@ -13,12 +13,12 @@ describe("run first on a routine", () => {
       githubEnabled: true,
       gitEventFilter: "failed_ci",
       inChat: true,
-      runFirst: "  gh run list --limit 5  ",
+      runFirst: "  git log --oneline -5  ",
     });
     expect(routineRowData(actor, input, null)).toMatchObject({
       inChat: false,
       gitEventFilter: "failed_ci",
-      runFirst: "gh run list --limit 5",
+      runFirst: "git log --oneline -5",
     });
   });
 

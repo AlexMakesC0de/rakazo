@@ -360,7 +360,7 @@ export function RoutineEditor({
               <Textarea
                 id={`${fieldId}-run-first`}
                 value={draft.runFirst}
-                placeholder="gh run list --limit 5"
+                placeholder="git log --oneline -5"
                 spellCheck={false}
                 rows={2}
                 className="font-mono"

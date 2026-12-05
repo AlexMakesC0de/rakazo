@@ -102,7 +102,7 @@ describePostgres("a routine's computer approval (PostgreSQL)", () => {
     ["running in the chat", { inChat: true }],
     ["watching", { watch: { kind: "files", paths: ["~"] } }],
     // The command runs before the model with no approval, so a new one is not what the owner approved.
-    ["a run-first command", { runFirst: "gh run list --limit 5" }],
+    ["a run-first command", { runFirst: "git log --oneline -5" }],
   ])("clears it on %s", async (_label, change) => {
     expect(await afterChange(change)).toBeNull();
   });
