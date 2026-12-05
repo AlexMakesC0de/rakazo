@@ -116,11 +116,15 @@ export function formatRoutineEnd(endsAt: string, timezone: string, locale: strin
  * one-time routine, whose schedule is only set up from chat.
  */
 export function routineCopy<
-  T extends Pick<Routine, "crons" | "name" | "active"> & { endsAt?: string | null },
+  T extends Pick<Routine, "crons" | "name" | "active"> & {
+    endsAt?: string | null;
+    runFirst?: string | null;
+  },
 >(routine: T, name: string, now = Date.now()): T | null {
   if (isOneShotRoutineCrons(routine.crons)) return null;
   const ended = routine.endsAt != null && Date.parse(routine.endsAt) <= now;
-  return { ...routine, name, active: false, ...(ended ? { endsAt: null } : {}) };
+  // A copy would run the command with the copier's credentials, so it starts without one.
+  return { ...routine, name, active: false, runFirst: null, ...(ended ? { endsAt: null } : {}) };
 }
 
 /**

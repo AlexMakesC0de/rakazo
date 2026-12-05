@@ -687,6 +687,52 @@ describe("schedule tool persistence", () => {
     expect(enqueue).toHaveBeenCalledOnce();
   });
 
+  describe("run-first command", () => {
+    const setup = () => {
+      const create = vi.fn(async (args: { data: Record<string, unknown> }) => ({
+        id: "routine-1",
+        ...args.data,
+      }));
+      const deps = {
+        prisma: accountZonePrisma({ routine: { create, findMany: noRoutines } }, null),
+        events: { append: vi.fn(async () => undefined) },
+        jobs: { enqueue: vi.fn(async () => undefined), cancel: vi.fn(async () => undefined) },
+      } as unknown as Parameters<typeof createScheduleFromTool>[0];
+      return { create, deps };
+    };
+    const base = {
+      spaceId: "ws-1",
+      botId: "bot-1",
+      userId: "user-1",
+      threadId: "thread-1",
+      name: "Repair",
+      prompt: "Fix CI",
+      schedule: { every: 1, unit: "hours" },
+    };
+
+    it("saves the command and keeps the routine out of chat", async () => {
+      const { create, deps } = setup();
+      const result = await createScheduleFromTool(deps, {
+        ...base,
+        runFirst: "gh run list",
+        inChat: true,
+      });
+      expect(result).toMatchObject({ ok: true });
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ runFirst: "gh run list", inChat: false }),
+        }),
+      );
+    });
+
+    it("refuses a command past the length limit", async () => {
+      const { create, deps } = setup();
+      const result = await createScheduleFromTool(deps, { ...base, runFirst: "x".repeat(8_001) });
+      expect(result).toEqual({ error: "runFirst must be at most 8000 characters." });
+      expect(create).not.toHaveBeenCalled();
+    });
+  });
+
   it("keeps the routine when event append fails after enqueue", async () => {
     const cancel = vi.fn(async () => undefined);
     const remove = vi.fn(async () => undefined);

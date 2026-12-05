@@ -93,6 +93,12 @@ describe("routine end in an editor", () => {
     ).toMatchObject({ endsAt: null, active: false });
   });
 
+  it("drops the run-first command, which would run with the copier's credentials", () => {
+    expect(
+      routineCopy({ ...routine, runFirst: "gh run list" }, "Deals (copy)")?.runFirst,
+    ).toBeNull();
+  });
+
   it("suggests a week ahead, or the next run when that comes later", () => {
     const now = new Date("2026-11-23T12:00:00.000Z");
     expect(defaultRoutineEndDay(["0 9 * * *"], "UTC", now)).toBe("2026-11-30");

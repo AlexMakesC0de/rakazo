@@ -3428,6 +3428,54 @@ describe("command watch creation approval", () => {
     },
   );
 
+  it.each(["schedule_create", "schedule_update"])(
+    "asks a person once when %s sets a run-first command, even with an allow rule",
+    async (name) => {
+      const f = fixture({
+        name,
+        builtin: true,
+        autoReview: true,
+        rules: [{ effect: "always_allow", matchKind: "tool", matchValue: name }],
+      });
+      f.setCalls([
+        {
+          args:
+            name === "schedule_create"
+              ? { name: "Repair", prompt: "Fix CI", runFirst: "gh run list", cron: "0 9 * * *" }
+              : { routineId: "routine-1", runFirst: "gh run list" },
+          executionId: "call-1",
+        },
+      ]);
+      await f.run();
+      expect(f.pauseRunForInput).toHaveBeenCalledOnce();
+      expect(reviewMock).not.toHaveBeenCalled();
+      expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
+    },
+  );
+
+  it.each(["schedule_create", "schedule_update"])(
+    "lets an allow rule pass %s without a run-first command",
+    async (name) => {
+      const f = fixture({
+        name,
+        builtin: true,
+        rules: [{ effect: "always_allow", matchKind: "tool", matchValue: name }],
+      });
+      f.setCalls([
+        {
+          args:
+            name === "schedule_create"
+              ? { name: "Repair", prompt: "Fix CI", runFirst: " ", cron: "0 9 * * *" }
+              : { routineId: "routine-1", name: "Repair" },
+          executionId: "call-1",
+        },
+      ]);
+      // Saving the routine itself is outside this fixture; only the gate is under test.
+      await f.run(true);
+      expect(f.pauseRunForInput).not.toHaveBeenCalled();
+    },
+  );
+
   it("returns a command watch sent with a schedule as an error without a card", async () => {
     const f = fixture({
       name: "schedule_create",

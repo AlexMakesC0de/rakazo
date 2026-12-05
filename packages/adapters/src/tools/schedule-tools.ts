@@ -6,6 +6,7 @@ import {
   ROUTINE_WATCH_MIN_MINUTES,
   RoutineEmailSendersSchema,
   RoutineWatchSchema,
+  RUN_FIRST_MAX_LENGTH,
   TimeZoneSchema,
 } from "@rakazo/contracts";
 import {
@@ -42,6 +43,7 @@ import {
 } from "../routines/routine-triggers.js";
 import {
   ROUTINE_CHAT_TRIGGER_NOTE,
+  ROUTINE_RUN_FIRST_NOTE,
   ROUTINE_WEBHOOK_SETUP_NOTE,
 } from "../routines/routine-triggers.prompt.js";
 import {
@@ -622,6 +624,7 @@ export async function createScheduleFromTool(
     name: string;
     prompt: string;
     inChat?: boolean;
+    runFirst?: string;
     timezone?: string;
     schedule: Record<string, unknown>;
     /** The tool's `on`: events that start the routine besides its timing, or instead of it. */
@@ -636,6 +639,9 @@ export async function createScheduleFromTool(
   const prompt = input.prompt.trim();
   if (!name) return { error: "name is required." };
   if (!prompt) return { error: "prompt is required." };
+  const runFirst = input.runFirst?.trim() || null;
+  if (runFirst && runFirst.length > RUN_FIRST_MAX_LENGTH)
+    return { error: `runFirst must be at most ${RUN_FIRST_MAX_LENGTH} characters.` };
 
   const conflict = await activeRoutineConflict(deps.prisma, {
     spaceId: input.spaceId,
@@ -661,7 +667,7 @@ export async function createScheduleFromTool(
   if ("error" in resolvedEvents) return { error: resolvedEvents.error };
   const { events } = resolvedEvents;
   if (input.schedule.watch !== undefined) {
-    return createWatchFromTool(deps, { ...input, name, prompt, events });
+    return createWatchFromTool(deps, { ...input, name, prompt, events, runFirst });
   }
   // Only events start it: no timing, so nothing to wake.
   const eventsOnly = hasRoutineEvents(events) && !hasScheduleTiming(input.schedule);
@@ -719,7 +725,9 @@ export async function createScheduleFromTool(
         crons: eventsOnly ? [] : [resolved.cron],
         timezone,
         notify: true,
-        inChat: input.inChat ?? false,
+        // What the command printed is not the user's words, so it never runs as a chat turn.
+        inChat: runFirst ? false : (input.inChat ?? false),
+        runFirst,
         active: true,
         ...events,
         nextRunAt: eventsOnly ? null : resolved.nextRunAt,
@@ -781,6 +789,7 @@ export async function createScheduleFromTool(
     oneShot: isOneShotRoutineCrons(row.crons),
     ...describeRoutineTiming(row),
     ...eventsResult(events),
+    ...(runFirst ? { runFirstNote: ROUTINE_RUN_FIRST_NOTE } : {}),
   };
 }
 
@@ -790,6 +799,7 @@ export function scheduleCreateFields(args: Record<string, unknown>) {
     name: String(args.name ?? ""),
     prompt: String(args.prompt ?? ""),
     inChat: args.inChat === true,
+    runFirst: isScheduleValueProvided(args.runFirst) ? String(args.runFirst) : undefined,
     timezone: args.timezone ? String(args.timezone) : undefined,
     schedule: compactScheduleInput({ ...scheduleTimingArgs(args), watch: args.watch }),
     on: isScheduleValueProvided(args.on) ? args.on : undefined,
@@ -896,6 +906,7 @@ async function createWatchFromTool(
     schedule: Record<string, unknown>;
     events: RoutineEvents;
     endAt?: string;
+    runFirst: string | null;
   },
 ) {
   const parsed = scheduleWatch(input.schedule);
@@ -947,6 +958,7 @@ async function createWatchFromTool(
         notify: true,
         active: true,
         watch: parsed.data as Prisma.InputJsonValue,
+        runFirst: input.runFirst,
         ...input.events,
         nextRunAt,
         endsAt: end.endsAt,
@@ -997,6 +1009,7 @@ async function createWatchFromTool(
     ...(row.endsAt ? { endAt: describeRoutineTiming(row).endAt } : {}),
     note: `Takes a first reading now, then checks every ${parsed.data.everyMinutes} minutes and runs only when it changes.`,
     ...eventsResult(input.events),
+    ...(input.runFirst ? { runFirstNote: ROUTINE_RUN_FIRST_NOTE } : {}),
   };
 }
 
@@ -1095,6 +1108,8 @@ export async function updateScheduleFromTool(
     name?: string;
     prompt?: string;
     inChat?: boolean;
+    /** An empty command removes it. */
+    runFirst?: string;
     active?: boolean;
     timezone?: string;
     schedule: Record<string, unknown>;
@@ -1121,6 +1136,9 @@ export async function updateScheduleFromTool(
   if (name && name.length > ROUTINE_NAME_MAX_LENGTH)
     return { error: `name must be at most ${ROUTINE_NAME_MAX_LENGTH} characters.` };
   if (input.prompt !== undefined && !prompt) return { error: "prompt cannot be empty." };
+  const runFirstInput = input.runFirst === undefined ? undefined : input.runFirst.trim() || null;
+  if (runFirstInput && runFirstInput.length > RUN_FIRST_MAX_LENGTH)
+    return { error: `runFirst must be at most ${RUN_FIRST_MAX_LENGTH} characters.` };
 
   const scope = {
     spaceId: input.spaceId,
@@ -1156,6 +1174,7 @@ export async function updateScheduleFromTool(
     (input.name !== undefined ||
       input.prompt !== undefined ||
       input.inChat !== undefined ||
+      input.runFirst !== undefined ||
       input.timezone !== undefined ||
       input.on !== undefined ||
       input.endAt !== undefined ||
@@ -1188,7 +1207,17 @@ export async function updateScheduleFromTool(
   );
   const retime =
     hasTiming || isScheduleValueProvided(input.schedule.startAt) || timezone !== existing.timezone;
-  const inChat = input.inChat === existing.inChat ? undefined : input.inChat;
+  const runFirst = runFirstInput === existing.runFirst ? undefined : runFirstInput;
+  if (input.inChat && (runFirst ?? existing.runFirst)) {
+    return { error: "A schedule that runs a command first runs alongside its chat." };
+  }
+  // What the command printed is not the user's words, so a new one takes the routine out of chat.
+  const inChat =
+    runFirst && existing.inChat
+      ? false
+      : input.inChat === existing.inChat
+        ? undefined
+        : input.inChat;
   const existingWatch = parseRoutineWatch(existing.watch);
   let watch = existingWatch;
   if (input.everyMinutes !== undefined) {
@@ -1203,6 +1232,7 @@ export async function updateScheduleFromTool(
     name === undefined &&
     prompt === undefined &&
     inChat === undefined &&
+    runFirst === undefined &&
     input.active === undefined &&
     input.on === undefined &&
     input.endAt === undefined
@@ -1310,6 +1340,7 @@ export async function updateScheduleFromTool(
     ...timing,
     ...(watch ? { everyMinutes: watch.everyMinutes } : {}),
     ...(eventsChanged || input.on !== undefined ? eventsResult(events) : {}),
+    ...(runFirst ? { runFirstNote: ROUTINE_RUN_FIRST_NOTE } : {}),
     // An unchanged prompt is not echoed; an edited one appears only in `changes`, before and after.
     changes: routineChanges(
       {
@@ -1320,6 +1351,7 @@ export async function updateScheduleFromTool(
         ...describeRoutineTiming(existing),
         everyMinutes: existingWatch?.everyMinutes,
         on: routineEventsView(existing),
+        runFirst: existing.runFirst,
       },
       {
         name: name ?? existing.name,
@@ -1329,6 +1361,7 @@ export async function updateScheduleFromTool(
         ...timing,
         everyMinutes: watch?.everyMinutes,
         on: routineEventsView(events),
+        runFirst: runFirst === undefined ? existing.runFirst : runFirst,
       },
     ),
   };
@@ -1378,6 +1411,7 @@ export async function updateScheduleFromTool(
       ...(name === undefined ? {} : { name }),
       ...(prompt === undefined ? {} : { prompt }),
       ...(inChat === undefined ? {} : { inChat }),
+      ...(runFirst === undefined ? {} : { runFirst }),
       ...(timingChanged ? { crons, timezone, active, nextRunAt } : {}),
       ...(watchChanged && watch ? { watch: watch as Prisma.InputJsonValue } : {}),
       ...(eventsChanged ? events : {}),
@@ -1414,6 +1448,7 @@ export async function updateScheduleFromTool(
     ...(name === undefined ? {} : { name }),
     ...(prompt === undefined ? {} : { prompt }),
     ...(inChat === undefined ? {} : { inChat }),
+    ...(runFirst === undefined ? {} : { runFirst }),
     ...(timingChanged ? { crons, timezone, active, nextRunAt } : {}),
     ...(watchChanged ? { watch } : {}),
     ...(eventsChanged ? events : {}),

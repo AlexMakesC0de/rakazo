@@ -5,3 +5,7 @@ export const ROUTINE_WEBHOOK_SETUP_NOTE =
 /** A chat trigger takes each message in that app, so the bot stops replying there as usual. */
 export const ROUTINE_CHAT_TRIGGER_NOTE =
   "Each message the bot receives in that chat app now starts this routine instead of a normal reply, until it is paused or removed.";
+
+/** What a run-first command does, returned when a schedule tool sets one. */
+export const ROUTINE_RUN_FIRST_NOTE =
+  "Its run-first command now runs on the computer before each run, and the run opens with what it printed.";

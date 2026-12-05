@@ -78,8 +78,9 @@ describe("built-in tool bridge", () => {
     // without abbreviating, and how to start a shared project page; shell says to open the bot's screen when a graphical program
     // finds no display; schedule_create takes an end date for a repeat or watch, so a limited
     // stretch is one routine; find_tool also finds apps and paid services; update_plan is listed
-    // because the runtime answers it, and a lookup before each step of a plan would cost one.
-    expect(definitionBytes(listed)).toBeLessThanOrEqual(40_204);
+    // because the runtime answers it, and a lookup before each step of a plan would cost one;
+    // schedule_create and schedule_update take a run-first command.
+    expect(definitionBytes(listed)).toBeLessThanOrEqual(41_300);
     expect(deferred.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(["render_plot", "create_space", "generate_secret", "scratchpad_add"]),
     );

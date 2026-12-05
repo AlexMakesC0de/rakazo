@@ -230,7 +230,13 @@ export async function gateToolCall(
     });
   // Unattended shell execution or repeated HTTP requests need a person's approval once;
   // neither an allow rule nor an automatic reviewer may create them.
-  const unattendedWatch = watch?.kind === "command" || httpWatch;
+  // A run-first command runs before each later run with no model and no approval, like a
+  // command watch.
+  const setsRunFirst =
+    (name === "schedule_create" || name === "schedule_update") &&
+    typeof args.runFirst === "string" &&
+    args.runFirst.trim() !== "";
+  const unattendedWatch = watch?.kind === "command" || httpWatch || setsRunFirst;
   // A routine's prompt counts as the owner's words when it runs, so the sites it names are
   // ones its runs may fetch. Once outside content entered this run, a routine naming a site this
   // run was not given trusts the site for every later run, so its card offers no Always allow.

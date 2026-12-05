@@ -347,6 +347,7 @@ function scheduleUpdateInput(args: Record<string, unknown>) {
     name: isScheduleValueProvided(args.name) ? String(args.name) : undefined,
     prompt: isScheduleValueProvided(args.prompt) ? String(args.prompt) : undefined,
     inChat: typeof args.inChat === "boolean" ? args.inChat : undefined,
+    runFirst: typeof args.runFirst === "string" ? args.runFirst : undefined,
     active: typeof args.active === "boolean" ? args.active : undefined,
     timezone: isScheduleValueProvided(args.timezone) ? String(args.timezone) : undefined,
     schedule: compactScheduleInput(scheduleTimingArgs(args)),
@@ -391,7 +392,14 @@ async function onScheduleUpdateCall<T>(
 }
 
 /** Arguments the comparison cannot represent faithfully keep the generic approval card. */
-const PLAIN_CARD_FIELDS = ["delayMinutes", "delaySeconds", "on", "everyMinutes", "endAt"];
+const PLAIN_CARD_FIELDS = [
+  "delayMinutes",
+  "delaySeconds",
+  "on",
+  "everyMinutes",
+  "endAt",
+  "runFirst",
+];
 
 /** The stored name and prompt an approval of a routine edit pins, each for a field the call writes. */
 type RoutineBaseline = { name?: string; prompt?: string };

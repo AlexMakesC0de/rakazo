@@ -32,6 +32,7 @@ export type RoutineView = {
   endAt?: string;
   everyMinutes?: number;
   on: ReturnType<typeof routineEventsView>;
+  runFirst?: string | null;
 };
 
 /** Before and after for each field an update changed; a field that kept its value is left out. */
@@ -48,6 +49,7 @@ export function routineChanges(before: RoutineView, after: RoutineView) {
     "endAt",
     "everyMinutes",
     "on",
+    "runFirst",
   ] as const) {
     if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
       changes[key] = { before: before[key] ?? null, after: after[key] ?? null };

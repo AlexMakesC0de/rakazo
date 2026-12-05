@@ -24,6 +24,11 @@ const scheduleCreateProperties = {
     type: "boolean",
     description: "Run as a turn in this chat.",
   },
+  runFirst: {
+    type: "string",
+    description:
+      "Shell command run before each run; the run opens with its output. Exit 78 ends the run. The user approves it. Empty removes it.",
+  },
 };
 
 const scheduleTimingNames = [...SCHEDULE_TIMING_FIELDS, "watch"] as const;
