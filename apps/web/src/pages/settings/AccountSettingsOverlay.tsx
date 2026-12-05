@@ -511,8 +511,8 @@ export function GeneralSettingsPanels({
               label={<Trans>Show how bots work</Trans>}
               description={
                 <Trans>
-                  Each step with its command and output, a recap before a question, and the live
-                  task list
+                  Each step with its command and output, replies without a bubble, a recap before a
+                  question, and the live task list
                 </Trans>
               }
               data-testid="show-how-bots-work-toggle"
