@@ -15,7 +15,10 @@ export type WatcherAction =
   | "unfinished_plan"
   | "failed_no_retry";
 
-/** What the watcher knows about a bot that a blocked step waits on, for the stalled run's root. */
+/**
+ * What the watcher knows about a bot that a blocked step waits on, for every root the open list
+ * served ("the root" below).
+ */
 export type WatcherPeer = {
   /** It had at least one run with this root. */
   ranForRoot: boolean;

@@ -3,6 +3,7 @@ import { watcherCheckJobKey } from "@rakazo/adapter-kit";
 import type { PrismaClient } from "@rakazo/db";
 import {
   asSystem,
+  carryTaskList,
   createDb,
   createPool,
   provisionMessagingIdentity,
@@ -68,10 +69,10 @@ describePostgres("unstick watcher (PostgreSQL)", () => {
     return rows[0];
   }
 
-  async function rootedRun(status = "running") {
+  async function rootedRun(status = "running", on = { botId, threadId }) {
     const root = await system.message.create({
       data: {
-        threadId,
+        threadId: on.threadId,
         seq: seq++,
         role: "user",
         authorUserId: userId,
@@ -79,13 +80,12 @@ describePostgres("unstick watcher (PostgreSQL)", () => {
       },
     });
     const task = await system.task.create({
-      data: { spaceId, botId, threadId, userId, prompt: "x", status: "queued" },
+      data: { spaceId, ...on, userId, prompt: "x", status: "queued" },
     });
     return system.run.create({
       data: {
         spaceId,
-        botId,
-        threadId,
+        ...on,
         userId,
         taskId: task.id,
         status,
@@ -172,5 +172,80 @@ describePostgres("unstick watcher (PostgreSQL)", () => {
         where: { trigger: "watcher_nudge", rootMessageId: run.rootMessageId },
       }),
     ).toBe(1);
+  });
+
+  it("checks a waited-on bot under every root the list served, not only the latest", async () => {
+    const newBot = (name: string) =>
+      system.bot.create({
+        data: { spaceId, userId, name, color: "ink", thread: { create: { spaceId, userId } } },
+        include: { thread: true },
+      });
+    const asker = await newBot("Asker");
+    const scout = await newBot("Scout");
+    const on = { botId: asker.id, threadId: asker.thread!.id };
+    const first = await rootedRun("running", on);
+    const r1 = first.rootMessageId!;
+    await system.$transaction((tx) =>
+      saveTaskList(tx, {
+        spaceId,
+        ...on,
+        rootMessageId: r1,
+        steps: [
+          { content: "Ask Scout for prices", status: "completed" },
+          {
+            content: "Compare prices",
+            status: "blocked",
+            waitingOn: { kind: "bot", botId: scout.id },
+            reason: "Waiting on Scout",
+          },
+        ],
+      }),
+    );
+    const scoutTask = await system.task.create({
+      data: {
+        spaceId,
+        botId: scout.id,
+        threadId: scout.thread!.id,
+        userId,
+        prompt: "x",
+        status: "queued",
+      },
+    });
+    const scoutRun = await system.run.create({
+      data: {
+        spaceId,
+        botId: scout.id,
+        threadId: scout.thread!.id,
+        userId,
+        taskId: scoutTask.id,
+        status: "running",
+        trigger: "follow_up",
+        rootMessageId: r1,
+      },
+    });
+    await system.run.update({ where: { id: first.id }, data: { status: "completed" } });
+    const news = await rootedRun("running", on);
+    const list = await system.taskList.findFirstOrThrow({ where: { ...on, state: "open" } });
+    await carryTaskList(system, list.id, news.rootMessageId!);
+    await system.run.update({ where: { id: news.id }, data: { status: "completed" } });
+    const deps = { prisma: system, jobs, events: { notify: vi.fn(async () => undefined) } };
+    const later = new Date(Date.now() + 11 * 60_000);
+
+    expect((await checkStalledRun(deps, news.id, later)).status).toBe("skipped");
+
+    await system.run.update({ where: { id: scoutRun.id }, data: { status: "completed" } });
+    await system.$transaction((tx) =>
+      saveTaskList(tx, {
+        spaceId,
+        botId: scout.id,
+        threadId: scout.thread!.id,
+        rootMessageId: r1,
+        steps: [{ content: "Find prices", status: "completed" }],
+      }),
+    );
+    expect((await checkStalledRun(deps, news.id, later)).status).toBe("nudged");
+    expect(
+      await system.watcherNudge.findUnique({ where: { stalledRunId: news.id } }),
+    ).toMatchObject({ action: "peer_finished" });
   });
 });

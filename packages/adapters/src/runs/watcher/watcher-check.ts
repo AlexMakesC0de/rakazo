@@ -130,7 +130,12 @@ export async function checkStalledRun(
     newerRun: Boolean(newer),
     busy: Boolean(busyRun || purchase),
     steps,
-    peers: await loadPeers(prisma, stalled.spaceId, root, steps),
+    peers: await loadPeers(
+      prisma,
+      stalled.spaceId,
+      list ? await rootsServed(prisma, stalled, root, list.createdAt) : [root],
+      steps,
+    ),
     now,
   });
   if (!decision || !rootMessage) return SKIPPED;
@@ -162,12 +167,44 @@ function newerRun(prisma: PrismaClient, stalled: Stalled) {
   });
 }
 
+/**
+ * Every root the open list has served: a later run carries the list to its own root, while the bot
+ * it waits on keeps working under the root it was asked with. The run that started the list began
+ * before the list was written, so the roots are counted from that run.
+ */
+async function rootsServed(
+  prisma: PrismaClient,
+  stalled: Stalled,
+  root: string,
+  listCreatedAt: Date,
+): Promise<string[]> {
+  const where = { botId: stalled.botId, threadId: stalled.threadId };
+  const starter = await prisma.run.findFirst({
+    where: { ...where, createdAt: { lte: listCreatedAt } },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  const runs = await prisma.run.findMany({
+    where: {
+      ...where,
+      createdAt: { gte: starter?.createdAt ?? listCreatedAt },
+      rootMessageId: { not: null },
+    },
+    distinct: ["rootMessageId"],
+    select: { rootMessageId: true },
+  });
+  return [
+    ...new Set([root, ...runs.flatMap((run) => (run.rootMessageId ? [run.rootMessageId] : []))]),
+  ];
+}
+
 async function loadPeers(
   prisma: PrismaClient,
   spaceId: string,
-  root: string,
+  roots: readonly string[],
   steps: readonly PlanStep[] | null,
 ): Promise<Map<string, WatcherPeer>> {
+  const rootMessageId = { in: [...roots] };
   const ids = new Set(
     (steps ?? []).flatMap((step) => (step.waitingOn?.kind === "bot" ? [step.waitingOn.botId] : [])),
   );
@@ -176,15 +213,15 @@ async function loadPeers(
     const [bot, latest, active, listState] = await Promise.all([
       prisma.bot.findFirst({ where: { id, spaceId }, select: { archivedAt: true } }),
       prisma.run.findFirst({
-        where: { botId: id, rootMessageId: root },
+        where: { botId: id, rootMessageId },
         orderBy: { createdAt: "desc" },
         select: { status: true },
       }),
       prisma.run.findFirst({
-        where: { botId: id, rootMessageId: root, status: { in: ACTIVE } },
+        where: { botId: id, rootMessageId, status: { in: ACTIVE } },
         select: { id: true },
       }),
-      latestTaskListState(prisma, id, root),
+      latestTaskListState(prisma, id, roots),
     ]);
     peers.set(id, {
       ranForRoot: Boolean(latest),

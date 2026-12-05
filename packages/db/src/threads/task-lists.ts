@@ -24,7 +24,7 @@ type Db = PrismaClient | Prisma.TransactionClient;
 export async function loadOpenTaskList(db: Db, botId: string, threadId: string) {
   const row = await db.taskList.findFirst({
     where: { botId, threadId, state: "open" },
-    select: { id: true, steps: true, rootMessageId: true },
+    select: { id: true, steps: true, rootMessageId: true, createdAt: true },
   });
   if (!row) return null;
   const at = { table: "task_lists", column: "steps", id: row.id };
@@ -32,6 +32,7 @@ export async function loadOpenTaskList(db: Db, botId: string, threadId: string) 
     return {
       id: row.id,
       rootMessageId: row.rootMessageId,
+      createdAt: row.createdAt,
       steps: readJsonColumn(StepsSchema, row.steps, at, "reject"),
     };
   } catch (error) {
@@ -78,14 +79,14 @@ export async function carryTaskList(db: Db, listId: string, rootMessageId: strin
   await db.taskList.update({ where: { id: listId }, data: { rootMessageId } });
 }
 
-/** The state of the bot's latest list for this root, in any chat; null when it kept none. */
+/** The state of the bot's latest list for any of these roots, in any chat; null when it kept none. */
 export async function latestTaskListState(
   db: Db,
   botId: string,
-  rootMessageId: string,
+  rootMessageIds: readonly string[],
 ): Promise<TaskListState | null> {
   const row = await db.taskList.findFirst({
-    where: { botId, rootMessageId },
+    where: { botId, rootMessageId: { in: [...rootMessageIds] } },
     orderBy: { updatedAt: "desc" },
     select: { state: true },
   });
