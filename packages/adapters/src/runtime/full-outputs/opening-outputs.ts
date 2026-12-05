@@ -1,9 +1,10 @@
+import { redactKeptToolText } from "../../integrations/connector-safety.js";
 import { fullOutputTrailer } from "../context/runtime-context.prompt.js";
 import { TOOL_RESULT_TEXT_LIMIT } from "../pi/pi-runtime-limits.js";
 import { headLines } from "./digests/digest-text.js";
 import { digestOutput } from "./digests/output-digest.js";
 import { recordDigest } from "./full-output-keep.js";
-import { cleanToolText, renderToolResult } from "./full-output-text.js";
+import { renderToolResult } from "./full-output-text.js";
 import { FullOutputs, wrapLongLines } from "./full-outputs.js";
 
 /** A result the run opens with, already in its prompt (see AgentRunRequest.openingOutputs). */
@@ -26,7 +27,7 @@ export function openingOutput(
   });
   return {
     toolName: "shell",
-    text: wrapLongLines(cleanToolText(rendered, secrets)),
+    text: wrapLongLines(redactKeptToolText(rendered, secrets)),
     exitCode: result.exitCode,
   };
 }

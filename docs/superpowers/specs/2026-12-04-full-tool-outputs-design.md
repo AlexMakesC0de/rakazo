@@ -36,12 +36,14 @@ A paused and resumed run starts with an empty store. Stored outputs across turns
 ### The store
 
 Each run's tool host holds a `FullOutputs` store, in its own module next to the Pi tools (`pi-runtime-tools.ts` is near its 1,000-line limit). The Pi and ACP runtimes share it, because ACP calls the same tool `execute`. It is keyed by a short id (`out_` plus 8 base36 characters of a sha256 of the tool name and the stored text, so the same text kept again, even after it was dropped, gets the same id and already-sent context stays byte-identical; a different text whose id is taken in the run gets more characters of its hash), and each entry records:
+
 - the tool name;
 - the namespaced tool call id, which part 2 uses to pick a reducer, and which `agentNamespace` keeps unique across helpers;
 - the text, in its line-oriented rendering;
 - the line count.
 
 Limits:
+
 - 2,000 characters per line. A longer line (minified JSON, a one-line API response) continues on the next lines, split where no character pair is broken, so every part fits one read. Line numbers and the trailer's line count refer to this wrapped text.
 - 2 MB of text per entry. Longer text is cut at the last line break before 2 MB, and the entry records that it was cut there.
 - 16 MB per run. When a new entry would pass that, the oldest entries are dropped.
@@ -53,6 +55,7 @@ A run whose tools do not include `read_output` (a bot that disabled it, or a run
 ### What is rendered and kept
 
 Text is rendered line-oriented before anything is cut:
+
 - A shell-shaped result `{stdout, stderr, code}` becomes `stdout:` then its text, `stderr:` then its text, and `exit code: N`.
 - Other JSON results become the same JSON, pretty-printed with two-space indents, so their string values with newlines stay readable as lines.
 - `agent_tool_result` text parts are joined with blank lines.
@@ -60,12 +63,14 @@ Text is rendered line-oriented before anything is cut:
 The rendered text is cleaned exactly as the model's copy is (`cleanToolText`: secret redaction, sensitive-text sanitizing and credential-named fields), before it is stored.
 
 Keeping happens inside the execute path:
+
 - for JSON results, before `serializeToolResult` clips;
 - for `agent_tool_result` results, before `boundAgentToolResult` clips.
 
 The full text exists only at those points.
 
 Never kept:
+
 - results that are never shortened (`VERBATIM_TOOL_RESULTS`, `verbatimMcpServers`, `UNSHORTENED_TOOL_RESULTS`);
 - the secret tool and meeting transcripts (the exclusions `keptToolResult` already applies; transcripts are re-read through their access policy);
 - tools that already page or can be observed again: `read_file`, `web_fetch`, `browser_snapshot`, `computer_observe`, `read_history`, `search_history`;
@@ -80,6 +85,7 @@ When a delivered result was kept, one trailer line is added after the result's o
 > `[Full output: out_7f3k2m9q, 612 lines. Read any part with read_output.]`
 
 The trailer replaces nothing, so every existing clipping strategy and its markers stay as they are:
+
 - head plus "…";
 - head and tail;
 - per-leaf JSON cuts;
@@ -110,6 +116,7 @@ A gone id returns: "That output is gone (it was from an earlier turn or was drop
 ### Registration
 
 A built-in tool is listed in several places, and `read_output` joins each:
+
 - `BUILTIN_TOOL_NAMES`;
 - the built-in tool bridge;
 - `READ_ONLY_AGENT_TOOLS`;
@@ -130,6 +137,7 @@ The plan lists exact files.
 ## Testing
 
 Unit tests:
+
 - rendering: shell-shaped, JSON, agent text parts;
 - cleaning matches the model's copy;
 - which results are kept, and the exclusions;

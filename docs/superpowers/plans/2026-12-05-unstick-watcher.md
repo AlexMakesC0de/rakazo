@@ -42,88 +42,89 @@ The code differs from the spec in these places. Each fix below is the smallest o
 
 The spec requires this list. Found with `grep -rnE 'trigger ?(===|!==) ?"|trigger.*\.(includes|has)\(|TRIGGERS\b|RunTrigger\b|HELPER_RESULT_TRIGGER|BACKGROUND_HELPER_TRIGGER|trigger: \{ ?(in|notIn)|trigger" ?(IN|NOT IN)' packages apps` (tests, evals and false positives such as `link-wallet.ts`, `message-quote.ts`, `i18n/src/search.ts`, `routine-event-label.ts`, `agent-import`, `call-session.ts` removed). The rule for every row not marked **Change**: `watcher_nudge` behaves like a `follow_up` whose source is not the user, so a check that matches `follow_up` only together with a user-role source excludes it, and a check on other triggers does not apply.
 
-| File | What it switches on | Decision for `watcher_nudge` | Task |
-|---|---|---|---|
-| `packages/contracts/src/runs/runs.ts` | `RUN_TRIGGERS`, `RunTriggerSchema` | **Change:** add `watcher_nudge` | 1 |
-| `packages/core/src/runs/run-state.ts` | trigger constants, `NON_CONVERSATIONAL_RUN_TRIGGERS`, `BACKGROUND_RUN_TRIGGERS`, `PERSON_RUN_TRIGGERS`, `runReadsThreadHistory`, `isConversationalRun`, `canRetryRun` | **Change:** add `WATCHER_NUDGE_TRIGGER`. Conversational (takes steering), reads history, not background, not a person run (nobody is waiting, so it gets no computer or queue priority), no Retry button | 1 |
-| `packages/core/src/runs/action-approval.ts` | `isOwnerStartedRun`, `UNATTENDED_TRIGGERS`, `outsideRunToolRequiresApproval` | **Change:** `UNATTENDED_TRIGGERS` gains it (moved to `unattended-runs.ts`, see Task 2). `isOwnerStartedRun` stays false (default branch). Webhook-only gate does not apply | 2 |
-| `packages/core/src/messages/attachments.ts` | `userTurnMessageForRun` | No change: its source is a `system` message with no files, so it receives none | n/a |
-| `packages/core/src/messaging/messaging.prompt.ts` | `messaging` only | No change | n/a |
-| `packages/core/src/threads/thread-snapshot-events.ts` | `RUN_TRIGGERS` set, background, helper | No change: picks the new trigger up from `RUN_TRIGGERS` | n/a |
-| `packages/core/src/avatars/logo-avatar-activity*.ts` | background | No change: the avatar shows it working, like `follow_up` | n/a |
-| `packages/adapters/src/memory/conversation-memory.ts` | `CONVERSATION_MEMORY_TRIGGERS` (`retainsConversationTurn`) | **Change:** add it (spec: keeps the conversation turn) | 13 |
-| `packages/adapters/src/runs/tools/run-tools-user-computer.ts` | `userComputerOwner`, `userComputerGate` | **Change:** owner re-evaluated with the stalled run's trigger and source role; gate treats it like `bot_message` | 11 |
-| `packages/adapters/src/runs/assembly/run-assembly-capabilities.ts` | owner-started, `userComputerOwner` call, `emailInbox`, `chatApps`, `callEndRun`, `initiallyTainted`, `created` | **Change:** pass the watcher origin to `userComputerOwner`; `emailInbox` uses the origin's trigger (a nudge of a `bot_message` run gets no inbox). `chatApps` stays off (no connect request). `initiallyTainted` is already true (not owner-started) | 11, 12 |
-| `packages/adapters/src/runs/assembly/run-assembly-context.ts` | skills, routine note, reaction; initial `RunState` | **Change:** start with `readOutsideThisRun: true` (Deviation 1). Other branches do not apply | 12 |
-| `packages/adapters/src/runs/assembly/run-assembly-records.ts` | `loadRunOrigin`, history reach, `bot_message` context, `messaging` | **Change:** load `watcherOrigin`. History reach is `all` (default) | 11 |
-| `packages/adapters/src/runs/assembly/run-trust.ts` | `loadOwnerWords`, `loadEarlierOwnerMessages` | **Change:** owner words come from the watcher origin, only when that origin was owner-started; never the nudge text. Earlier owner messages stay empty (not owner-started) | 12 |
-| `packages/adapters/src/runs/tools/run-tool-review.ts` | delegated, `continuation`, `webhook`, product prompt triggers | **Change:** the approval checker judges against the origin's owner words only, and asks the person when there are none; the nudge text is never the user's task | 12 |
-| `packages/adapters/src/approvals/review-target-sources.ts` | `taskPromptIsOutside` | No change: not owner-started, so its task prompt counts as outside text for Auto Review | n/a |
-| `packages/adapters/src/runs/tools/run-tool-selection.ts` | background, `created`, helper, `routine`, `approvalCardExpires`, `followUpsOffered` | No change: fleet tools offered and held for approval because it is unattended; `update_preferences`, `feedback` and follow-ups hidden because it is not owner-started | n/a |
-| `packages/adapters/src/runs/tools/run-tool-request.ts` | `unattended = !ownerStartedRun && approvalCardExpires` | No change: becomes unattended through Task 2, so fleet writes and instruction changes go through the approval card | n/a |
-| `packages/adapters/src/runs/tools/run-tool-gate.ts` | `bot_message` peer approval notice | No change | n/a |
-| `packages/adapters/src/runs/tools/run-tool-questions.ts` | `ownerStartedRun`, `routine`, `messaging` | No change: not owner-started, so a tool's server cannot ask mid-call | n/a |
-| `packages/adapters/src/runs/tools/run-tools-memory.ts` | `historyMyChatsAllowed` (`follow_up` with user source), `routine` | No change: excluded (source is `system`) | n/a |
-| `packages/adapters/src/runs/tools/run-tools-files.ts`, `run-tools-feedback.ts`, `run-tools-integrations.ts`, `run-tools-messaging.ts`, `run-tools-pages.ts`, `run-tools.ts` | background, `bot_message` unread, `routine`, helper | No change | n/a |
-| `packages/adapters/src/runs/turn/tool-step-calls.ts` | `runReplaysToolHistory` | No change: default `false` (replays replies as everyone saw them) | n/a |
-| `packages/adapters/src/runs/turn/run-model-turn.ts` | `currentTurnDataInPrompt` (`user`/`follow_up`), `promptSpeaker` (user source), helper | No change: memory and scratchpad snapshots stay with owner turns (a nudge of a `bot_message` run must not gain them); it still reads memory through tools | n/a |
-| `packages/adapters/src/runs/turn/run-turn.ts`, `run-turn-tools.ts`, `run-turn-pause.ts` | background, `routine`, `bot_message`, `created` | No change | n/a |
-| `packages/adapters/src/runs/assembly/run-assembly-history.ts` | `groupReplyOptional`, `allowSilentEmptyRun` | **Change:** a nudge run may end silently with nothing to say | 13 |
-| `packages/adapters/src/runs/lifecycle/run-progress.ts` | carry list (helper, background), `messaging`, `holdsTransientProgress` | **Change:** `holdsTransientProgress` holds a nudge run's progress like a silent-allowed `follow_up`. It carries the list (has a root) | 13 |
-| `packages/adapters/src/runs/lifecycle/run-notifications.ts` | `notifyRun`, `runSendsFinishNotification`, `completionMarksUnread`, `subagentMarksUnread` | **Change:** `completionMarksUnread` is true only when it wrote text (no push unless the bot messages the user). Others unchanged | 13 |
-| `packages/adapters/src/runs/assembly/run-replies.prompt.ts` | silent guidance, mid-turn narration, reply mode | No change: it gets the normal reply guidance (the routine silence text is worded for routines); silence is allowed through `allowSilentEmptyRun` instead | n/a |
-| `packages/adapters/src/runs/assembly/prompt-version.ts` | `RUN_TRIGGERS.map(runReplyGuidance)` | No code change; the prompt version string changes because the list grows. Update any pinned expectation | 1 |
-| `packages/adapters/src/runs/assembly/run-instructions.prompt.ts`, `run-first-step.ts`, `run-routines.ts`, `run-messages.ts`, `run-trust.ts` (other branches) | `reaction`, `routine`, `created`, `bot_message`, `messaging` | No change | n/a |
-| `packages/adapters/src/runs/lifecycle/run-complete.ts`, `run-fail.ts`, `run-lifecycle.ts`, `run-attempt.ts`, `run-recovery.ts`, `run-final-plan.ts`, `work-activity.ts`, `chat-wait.ts`, `run-origin.ts` | `bot_message` outcome returns, helper, `routine`, background, `PERSON_RUN_TRIGGERS`, chat waiting, `user` retryable | No change: no outcome is returned to another bot, no Retry button, it does not wait for the chat to be free (like `follow_up`), and it is not a person run | n/a |
-| `packages/adapters/src/messaging/bot-messages.ts`, `messaging-delivery.ts` | `bot_message`, `messaging`, `helper_result` | No change: nothing is sent to a chat app or back to another bot | n/a |
-| `packages/adapters/src/meetings/meeting-chat.ts`, `personal-calendar/run-calendar-tool.ts` | `user`/`follow_up` with user source, `ownerStartedRun` | No change: excluded | n/a |
-| `packages/adapters/src/tasks/background-helpers.ts` | `isConversationalRun` | No change: it may start background helpers, like `follow_up` | n/a |
-| `packages/adapters/src/computers/computer-lifecycle.ts` | `PERSON_RUN_TRIGGERS` | No change: not a person run | n/a |
-| `packages/adapters/src/routines/*.ts`, `secrets/run-secret.ts`, `wakeups/job-reconciler.ts` | `routine`, helper | No change | n/a |
-| `packages/db/src/threads/messages.ts` | `OWNER_TURN_TRIGGERS` (what a routine may read) | No change: a nudge run's replies stay out of routine history, as for non-owner turns | n/a |
-| `packages/db/src/threads/thread-steering.ts`, `thread-ask.ts`, `events.ts`, `thread-listing.ts`, `cancel-runs.ts` | conversational, `created`, `routine`, `messaging`, `webhook`, helper, background | No change: takes steering like `follow_up`; Stop cancels it with the chat's other runs; analytics picks it up through `RunTriggerSchema` | n/a |
-| `packages/db/src/bots/bot-previews.ts`, `runs/chat-holding-runs.ts`, `database/scope.ts` (SQL) | `bot_message`, background, `routine`, helper | No change: shown and counted like `follow_up` | n/a |
-| `packages/db/prisma/migrations/20261214120000_run_reply_delivery_job` (SQL trigger) | `messaging`, `bot_message` | No change: no chat-app reply | n/a |
-| `packages/i18n/src/activity.ts` | `bot_message` | No change | n/a |
-| `apps/api/src/threads/runs.ts` | `ACTIVITY_HIDDEN_TRIGGERS`, `SYSTEM_PROMPT_TRIGGERS` | **Change:** add to `SYSTEM_PROMPT_TRIGGERS` (the product wrote its prompt, so the activity list shows no preview) | 13 |
-| `apps/api/src/threads/thread-snapshot.ts`, `thread-message-pages.ts`, `thread-stop.ts`, `thread-target.ts`, `account/onboarding.ts` | background, `bot_message`, `routine`, `user`/`reaction`, helper | No change: it shows as working in the chat like `follow_up` | n/a |
+| File                                                                                                                                                                                                     | What it switches on                                                                                                                                                   | Decision for `watcher_nudge`                                                                                                                                                                                                                         | Task   |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `packages/contracts/src/runs/runs.ts`                                                                                                                                                                    | `RUN_TRIGGERS`, `RunTriggerSchema`                                                                                                                                    | **Change:** add `watcher_nudge`                                                                                                                                                                                                                      | 1      |
+| `packages/core/src/runs/run-state.ts`                                                                                                                                                                    | trigger constants, `NON_CONVERSATIONAL_RUN_TRIGGERS`, `BACKGROUND_RUN_TRIGGERS`, `PERSON_RUN_TRIGGERS`, `runReadsThreadHistory`, `isConversationalRun`, `canRetryRun` | **Change:** add `WATCHER_NUDGE_TRIGGER`. Conversational (takes steering), reads history, not background, not a person run (nobody is waiting, so it gets no computer or queue priority), no Retry button                                             | 1      |
+| `packages/core/src/runs/action-approval.ts`                                                                                                                                                              | `isOwnerStartedRun`, `UNATTENDED_TRIGGERS`, `outsideRunToolRequiresApproval`                                                                                          | **Change:** `UNATTENDED_TRIGGERS` gains it (moved to `unattended-runs.ts`, see Task 2). `isOwnerStartedRun` stays false (default branch). Webhook-only gate does not apply                                                                           | 2      |
+| `packages/core/src/messages/attachments.ts`                                                                                                                                                              | `userTurnMessageForRun`                                                                                                                                               | No change: its source is a `system` message with no files, so it receives none                                                                                                                                                                       | n/a    |
+| `packages/core/src/messaging/messaging.prompt.ts`                                                                                                                                                        | `messaging` only                                                                                                                                                      | No change                                                                                                                                                                                                                                            | n/a    |
+| `packages/core/src/threads/thread-snapshot-events.ts`                                                                                                                                                    | `RUN_TRIGGERS` set, background, helper                                                                                                                                | No change: picks the new trigger up from `RUN_TRIGGERS`                                                                                                                                                                                              | n/a    |
+| `packages/core/src/avatars/logo-avatar-activity*.ts`                                                                                                                                                     | background                                                                                                                                                            | No change: the avatar shows it working, like `follow_up`                                                                                                                                                                                             | n/a    |
+| `packages/adapters/src/memory/conversation-memory.ts`                                                                                                                                                    | `CONVERSATION_MEMORY_TRIGGERS` (`retainsConversationTurn`)                                                                                                            | **Change:** add it (spec: keeps the conversation turn)                                                                                                                                                                                               | 13     |
+| `packages/adapters/src/runs/tools/run-tools-user-computer.ts`                                                                                                                                            | `userComputerOwner`, `userComputerGate`                                                                                                                               | **Change:** owner re-evaluated with the stalled run's trigger and source role; gate treats it like `bot_message`                                                                                                                                     | 11     |
+| `packages/adapters/src/runs/assembly/run-assembly-capabilities.ts`                                                                                                                                       | owner-started, `userComputerOwner` call, `emailInbox`, `chatApps`, `callEndRun`, `initiallyTainted`, `created`                                                        | **Change:** pass the watcher origin to `userComputerOwner`; `emailInbox` uses the origin's trigger (a nudge of a `bot_message` run gets no inbox). `chatApps` stays off (no connect request). `initiallyTainted` is already true (not owner-started) | 11, 12 |
+| `packages/adapters/src/runs/assembly/run-assembly-context.ts`                                                                                                                                            | skills, routine note, reaction; initial `RunState`                                                                                                                    | **Change:** start with `readOutsideThisRun: true` (Deviation 1). Other branches do not apply                                                                                                                                                         | 12     |
+| `packages/adapters/src/runs/assembly/run-assembly-records.ts`                                                                                                                                            | `loadRunOrigin`, history reach, `bot_message` context, `messaging`                                                                                                    | **Change:** load `watcherOrigin`. History reach is `all` (default)                                                                                                                                                                                   | 11     |
+| `packages/adapters/src/runs/assembly/run-trust.ts`                                                                                                                                                       | `loadOwnerWords`, `loadEarlierOwnerMessages`                                                                                                                          | **Change:** owner words come from the watcher origin, only when that origin was owner-started; never the nudge text. Earlier owner messages stay empty (not owner-started)                                                                           | 12     |
+| `packages/adapters/src/runs/tools/run-tool-review.ts`                                                                                                                                                    | delegated, `continuation`, `webhook`, product prompt triggers                                                                                                         | **Change:** the approval checker judges against the origin's owner words only, and asks the person when there are none; the nudge text is never the user's task                                                                                      | 12     |
+| `packages/adapters/src/approvals/review-target-sources.ts`                                                                                                                                               | `taskPromptIsOutside`                                                                                                                                                 | No change: not owner-started, so its task prompt counts as outside text for Auto Review                                                                                                                                                              | n/a    |
+| `packages/adapters/src/runs/tools/run-tool-selection.ts`                                                                                                                                                 | background, `created`, helper, `routine`, `approvalCardExpires`, `followUpsOffered`                                                                                   | No change: fleet tools offered and held for approval because it is unattended; `update_preferences`, `feedback` and follow-ups hidden because it is not owner-started                                                                                | n/a    |
+| `packages/adapters/src/runs/tools/run-tool-request.ts`                                                                                                                                                   | `unattended = !ownerStartedRun && approvalCardExpires`                                                                                                                | No change: becomes unattended through Task 2, so fleet writes and instruction changes go through the approval card                                                                                                                                   | n/a    |
+| `packages/adapters/src/runs/tools/run-tool-gate.ts`                                                                                                                                                      | `bot_message` peer approval notice                                                                                                                                    | No change                                                                                                                                                                                                                                            | n/a    |
+| `packages/adapters/src/runs/tools/run-tool-questions.ts`                                                                                                                                                 | `ownerStartedRun`, `routine`, `messaging`                                                                                                                             | No change: not owner-started, so a tool's server cannot ask mid-call                                                                                                                                                                                 | n/a    |
+| `packages/adapters/src/runs/tools/run-tools-memory.ts`                                                                                                                                                   | `historyMyChatsAllowed` (`follow_up` with user source), `routine`                                                                                                     | No change: excluded (source is `system`)                                                                                                                                                                                                             | n/a    |
+| `packages/adapters/src/runs/tools/run-tools-files.ts`, `run-tools-feedback.ts`, `run-tools-integrations.ts`, `run-tools-messaging.ts`, `run-tools-pages.ts`, `run-tools.ts`                              | background, `bot_message` unread, `routine`, helper                                                                                                                   | No change                                                                                                                                                                                                                                            | n/a    |
+| `packages/adapters/src/runs/turn/tool-step-calls.ts`                                                                                                                                                     | `runReplaysToolHistory`                                                                                                                                               | No change: default `false` (replays replies as everyone saw them)                                                                                                                                                                                    | n/a    |
+| `packages/adapters/src/runs/turn/run-model-turn.ts`                                                                                                                                                      | `currentTurnDataInPrompt` (`user`/`follow_up`), `promptSpeaker` (user source), helper                                                                                 | No change: memory and scratchpad snapshots stay with owner turns (a nudge of a `bot_message` run must not gain them); it still reads memory through tools                                                                                            | n/a    |
+| `packages/adapters/src/runs/turn/run-turn.ts`, `run-turn-tools.ts`, `run-turn-pause.ts`                                                                                                                  | background, `routine`, `bot_message`, `created`                                                                                                                       | No change                                                                                                                                                                                                                                            | n/a    |
+| `packages/adapters/src/runs/assembly/run-assembly-history.ts`                                                                                                                                            | `groupReplyOptional`, `allowSilentEmptyRun`                                                                                                                           | **Change:** a nudge run may end silently with nothing to say                                                                                                                                                                                         | 13     |
+| `packages/adapters/src/runs/lifecycle/run-progress.ts`                                                                                                                                                   | carry list (helper, background), `messaging`, `holdsTransientProgress`                                                                                                | **Change:** `holdsTransientProgress` holds a nudge run's progress like a silent-allowed `follow_up`. It carries the list (has a root)                                                                                                                | 13     |
+| `packages/adapters/src/runs/lifecycle/run-notifications.ts`                                                                                                                                              | `notifyRun`, `runSendsFinishNotification`, `completionMarksUnread`, `subagentMarksUnread`                                                                             | **Change:** `completionMarksUnread` is true only when it wrote text (no push unless the bot messages the user). Others unchanged                                                                                                                     | 13     |
+| `packages/adapters/src/runs/assembly/run-replies.prompt.ts`                                                                                                                                              | silent guidance, mid-turn narration, reply mode                                                                                                                       | No change: it gets the normal reply guidance (the routine silence text is worded for routines); silence is allowed through `allowSilentEmptyRun` instead                                                                                             | n/a    |
+| `packages/adapters/src/runs/assembly/prompt-version.ts`                                                                                                                                                  | `RUN_TRIGGERS.map(runReplyGuidance)`                                                                                                                                  | No code change; the prompt version string changes because the list grows. Update any pinned expectation                                                                                                                                              | 1      |
+| `packages/adapters/src/runs/assembly/run-instructions.prompt.ts`, `run-first-step.ts`, `run-routines.ts`, `run-messages.ts`, `run-trust.ts` (other branches)                                             | `reaction`, `routine`, `created`, `bot_message`, `messaging`                                                                                                          | No change                                                                                                                                                                                                                                            | n/a    |
+| `packages/adapters/src/runs/lifecycle/run-complete.ts`, `run-fail.ts`, `run-lifecycle.ts`, `run-attempt.ts`, `run-recovery.ts`, `run-final-plan.ts`, `work-activity.ts`, `chat-wait.ts`, `run-origin.ts` | `bot_message` outcome returns, helper, `routine`, background, `PERSON_RUN_TRIGGERS`, chat waiting, `user` retryable                                                   | No change: no outcome is returned to another bot, no Retry button, it does not wait for the chat to be free (like `follow_up`), and it is not a person run                                                                                           | n/a    |
+| `packages/adapters/src/messaging/bot-messages.ts`, `messaging-delivery.ts`                                                                                                                               | `bot_message`, `messaging`, `helper_result`                                                                                                                           | No change: nothing is sent to a chat app or back to another bot                                                                                                                                                                                      | n/a    |
+| `packages/adapters/src/meetings/meeting-chat.ts`, `personal-calendar/run-calendar-tool.ts`                                                                                                               | `user`/`follow_up` with user source, `ownerStartedRun`                                                                                                                | No change: excluded                                                                                                                                                                                                                                  | n/a    |
+| `packages/adapters/src/tasks/background-helpers.ts`                                                                                                                                                      | `isConversationalRun`                                                                                                                                                 | No change: it may start background helpers, like `follow_up`                                                                                                                                                                                         | n/a    |
+| `packages/adapters/src/computers/computer-lifecycle.ts`                                                                                                                                                  | `PERSON_RUN_TRIGGERS`                                                                                                                                                 | No change: not a person run                                                                                                                                                                                                                          | n/a    |
+| `packages/adapters/src/routines/*.ts`, `secrets/run-secret.ts`, `wakeups/job-reconciler.ts`                                                                                                              | `routine`, helper                                                                                                                                                     | No change                                                                                                                                                                                                                                            | n/a    |
+| `packages/db/src/threads/messages.ts`                                                                                                                                                                    | `OWNER_TURN_TRIGGERS` (what a routine may read)                                                                                                                       | No change: a nudge run's replies stay out of routine history, as for non-owner turns                                                                                                                                                                 | n/a    |
+| `packages/db/src/threads/thread-steering.ts`, `thread-ask.ts`, `events.ts`, `thread-listing.ts`, `cancel-runs.ts`                                                                                        | conversational, `created`, `routine`, `messaging`, `webhook`, helper, background                                                                                      | No change: takes steering like `follow_up`; Stop cancels it with the chat's other runs; analytics picks it up through `RunTriggerSchema`                                                                                                             | n/a    |
+| `packages/db/src/bots/bot-previews.ts`, `runs/chat-holding-runs.ts`, `database/scope.ts` (SQL)                                                                                                           | `bot_message`, background, `routine`, helper                                                                                                                          | No change: shown and counted like `follow_up`                                                                                                                                                                                                        | n/a    |
+| `packages/db/prisma/migrations/20261214120000_run_reply_delivery_job` (SQL trigger)                                                                                                                      | `messaging`, `bot_message`                                                                                                                                            | No change: no chat-app reply                                                                                                                                                                                                                         | n/a    |
+| `packages/i18n/src/activity.ts`                                                                                                                                                                          | `bot_message`                                                                                                                                                         | No change                                                                                                                                                                                                                                            | n/a    |
+| `apps/api/src/threads/runs.ts`                                                                                                                                                                           | `ACTIVITY_HIDDEN_TRIGGERS`, `SYSTEM_PROMPT_TRIGGERS`                                                                                                                  | **Change:** add to `SYSTEM_PROMPT_TRIGGERS` (the product wrote its prompt, so the activity list shows no preview)                                                                                                                                    | 13     |
+| `apps/api/src/threads/thread-snapshot.ts`, `thread-message-pages.ts`, `thread-stop.ts`, `thread-target.ts`, `account/onboarding.ts`                                                                      | background, `bot_message`, `routine`, `user`/`reaction`, helper                                                                                                       | No change: it shows as working in the chat like `follow_up`                                                                                                                                                                                          | n/a    |
 
 ---
 
 ## File map
 
-| File | Change |
-|---|---|
-| `packages/contracts/src/runs/runs.ts` | `watcher_nudge` in `RUN_TRIGGERS` |
-| `packages/core/src/runs/run-state.ts` | `WATCHER_NUDGE_TRIGGER` |
-| `packages/core/src/runs/unattended-runs.ts` (new, + export) | unattended approval expiry moved out of `action-approval.ts` (996 lines), plus `watcher_nudge` |
-| `packages/core/src/runs/watcher.ts` (new, + test, + export) | `decideWatcher`, `nudgeAllowed`, `watcherErrorKind`, limits |
-| `packages/core/src/runs/watcher-nudge.prompt.ts` (new, + test, + export) | the fixed nudge templates |
-| `packages/db/prisma/schema.prisma` | `WatcherNudge` model, `Bot.watcherNudges`, a note on the partial runs index |
-| `packages/db/prisma/migrations/20270108120000_watcher_nudges/migration.sql` (new) | table, row security, the `watcher.check` trigger |
-| `packages/db/prisma/migrations/20270108120001_runs_root_bot_idx/migration.sql` (new) | concurrent partial index on `runs` |
-| `packages/db/src/database/row-security.ts` | `WatcherNudge` in the model list |
-| `packages/db/src/threads/task-lists.ts` | `latestTaskListState` |
-| `packages/adapter-kit/src/types.ts`, `background-jobs.ts` | `watcher.check` payload, schema, `watcherCheckJobKey` |
-| four handler maps in tests (listed in Task 7) | add `"watcher.check"` |
-| `packages/adapters/src/runs/watcher/watcher-mode.ts` (new, + test) | `WATCHER_MODE` |
-| `packages/adapters/src/runs/watcher/watcher-origin.ts` (new, + test) | nonce, `loadWatcherOrigin`, `watcherAuthorityTrigger` |
-| `packages/adapters/src/runs/watcher/watcher-check.ts` (new) | `checkStalledRun`: facts, decision, delivery |
-| `packages/adapters/src/runs/watcher/watcher.postgres.test.ts` (new) | trigger, job, idempotence |
-| `packages/adapters/src/runs/wakeups/background-job-handlers.ts` | `watcher.check` handler |
-| `packages/adapters/src/index.ts` | export `checkStalledRun` for the eval harness |
-| `packages/adapters/src/runs/tools/run-tools-user-computer.ts` (+ test) | owner and gate |
-| `packages/adapters/src/runs/assembly/run-assembly-records.ts`, `run-assembly-capabilities.ts`, `run-assembly-context.ts`, `run-trust.ts` | origin, inbox, initial mark, owner words |
-| `packages/adapters/src/runs/tools/run-tool-review.ts` | checker task for nudges |
-| `packages/adapters/src/memory/conversation-memory.ts`, `runs/assembly/run-assembly-history.ts`, `runs/lifecycle/run-progress.ts`, `runs/lifecycle/run-notifications.ts`, `apps/api/src/threads/runs.ts` | conversation behavior |
-| `infra/compose/docker-compose.yml`, `docker-compose.images.yml`, `docker-compose.prod.yml`, `docker-compose.standalone.yml`, `docs/self-host-configuration.md` | `WATCHER_MODE` |
-| `packages/testkit/src/evals/cases.ts`, `runner.ts`, `suites/watcher.ts` (new), `packages/testkit/src/cli/evals.ts` | the `watcher` eval |
+| File                                                                                                                                                                                                    | Change                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `packages/contracts/src/runs/runs.ts`                                                                                                                                                                   | `watcher_nudge` in `RUN_TRIGGERS`                                                              |
+| `packages/core/src/runs/run-state.ts`                                                                                                                                                                   | `WATCHER_NUDGE_TRIGGER`                                                                        |
+| `packages/core/src/runs/unattended-runs.ts` (new, + export)                                                                                                                                             | unattended approval expiry moved out of `action-approval.ts` (996 lines), plus `watcher_nudge` |
+| `packages/core/src/runs/watcher.ts` (new, + test, + export)                                                                                                                                             | `decideWatcher`, `nudgeAllowed`, `watcherErrorKind`, limits                                    |
+| `packages/core/src/runs/watcher-nudge.prompt.ts` (new, + test, + export)                                                                                                                                | the fixed nudge templates                                                                      |
+| `packages/db/prisma/schema.prisma`                                                                                                                                                                      | `WatcherNudge` model, `Bot.watcherNudges`, a note on the partial runs index                    |
+| `packages/db/prisma/migrations/20270108120000_watcher_nudges/migration.sql` (new)                                                                                                                       | table, row security, the `watcher.check` trigger                                               |
+| `packages/db/prisma/migrations/20270108120001_runs_root_bot_idx/migration.sql` (new)                                                                                                                    | concurrent partial index on `runs`                                                             |
+| `packages/db/src/database/row-security.ts`                                                                                                                                                              | `WatcherNudge` in the model list                                                               |
+| `packages/db/src/threads/task-lists.ts`                                                                                                                                                                 | `latestTaskListState`                                                                          |
+| `packages/adapter-kit/src/types.ts`, `background-jobs.ts`                                                                                                                                               | `watcher.check` payload, schema, `watcherCheckJobKey`                                          |
+| four handler maps in tests (listed in Task 7)                                                                                                                                                           | add `"watcher.check"`                                                                          |
+| `packages/adapters/src/runs/watcher/watcher-mode.ts` (new, + test)                                                                                                                                      | `WATCHER_MODE`                                                                                 |
+| `packages/adapters/src/runs/watcher/watcher-origin.ts` (new, + test)                                                                                                                                    | nonce, `loadWatcherOrigin`, `watcherAuthorityTrigger`                                          |
+| `packages/adapters/src/runs/watcher/watcher-check.ts` (new)                                                                                                                                             | `checkStalledRun`: facts, decision, delivery                                                   |
+| `packages/adapters/src/runs/watcher/watcher.postgres.test.ts` (new)                                                                                                                                     | trigger, job, idempotence                                                                      |
+| `packages/adapters/src/runs/wakeups/background-job-handlers.ts`                                                                                                                                         | `watcher.check` handler                                                                        |
+| `packages/adapters/src/index.ts`                                                                                                                                                                        | export `checkStalledRun` for the eval harness                                                  |
+| `packages/adapters/src/runs/tools/run-tools-user-computer.ts` (+ test)                                                                                                                                  | owner and gate                                                                                 |
+| `packages/adapters/src/runs/assembly/run-assembly-records.ts`, `run-assembly-capabilities.ts`, `run-assembly-context.ts`, `run-trust.ts`                                                                | origin, inbox, initial mark, owner words                                                       |
+| `packages/adapters/src/runs/tools/run-tool-review.ts`                                                                                                                                                   | checker task for nudges                                                                        |
+| `packages/adapters/src/memory/conversation-memory.ts`, `runs/assembly/run-assembly-history.ts`, `runs/lifecycle/run-progress.ts`, `runs/lifecycle/run-notifications.ts`, `apps/api/src/threads/runs.ts` | conversation behavior                                                                          |
+| `infra/compose/docker-compose.yml`, `docker-compose.images.yml`, `docker-compose.prod.yml`, `docker-compose.standalone.yml`, `docs/self-host-configuration.md`                                          | `WATCHER_MODE`                                                                                 |
+| `packages/testkit/src/evals/cases.ts`, `runner.ts`, `suites/watcher.ts` (new), `packages/testkit/src/cli/evals.ts`                                                                                      | the `watcher` eval                                                                             |
 
 ---
 
 ### Task 1: The `watcher_nudge` trigger [mechanical]
 
 **Files:**
+
 - Modify: `packages/contracts/src/runs/runs.ts:33-52`
 - Modify: `packages/core/src/runs/run-state.ts:142-143`
 
@@ -165,6 +166,7 @@ Add any prompt-version test file you updated to the same `git add` by its path.
 `action-approval.ts` is 996 lines. Adding `"watcher_nudge"` makes Biome wrap the `UNATTENDED_TRIGGERS` line and pushes the file past 1,000, so the unattended-expiry block moves to its own file first.
 
 **Files:**
+
 - Create: `packages/core/src/runs/unattended-runs.ts`
 - Modify: `packages/core/src/runs/action-approval.ts:258-287` (remove the block)
 - Modify: `packages/core/src/index.ts` (export next to `./runs/action-approval.js`)
@@ -262,6 +264,7 @@ git commit -m "Treat watcher nudges as unattended and move unattended expiry to 
 All of "What it decides" and "Stopping pointless runs" in the spec, with Deviations 2 and 3. The adapters code (Task 9) only gathers facts and acts on the answer.
 
 **Files:**
+
 - Create: `packages/core/src/runs/watcher.ts`
 - Create: `packages/core/src/runs/watcher.test.ts`
 - Modify: `packages/core/src/index.ts` (export after `./runs/unattended-runs.js`)
@@ -318,9 +321,15 @@ describe("decideWatcher: nothing happens", () => {
   it.each<[string, Partial<WatcherFacts>]>([
     ["a newer run of the bot (same root or same chat)", { newerRun: true }],
     ["a run in the chat is still active, or a purchase waits", { busy: true }],
-    ["the final text is a loop-guard stop", { stalled: { status: "completed", error: null, loopGuardStop: true } }],
+    [
+      "the final text is a loop-guard stop",
+      { stalled: { status: "completed", error: null, loopGuardStop: true } },
+    ],
     ["it completed with no open list", { steps: null }],
-    ["the root is older than 3 days", { rootCreatedAt: new Date(now.getTime() - 3 * 24 * 60 * 60_000 - 1) }],
+    [
+      "the root is older than 3 days",
+      { rootCreatedAt: new Date(now.getTime() - 3 * 24 * 60 * 60_000 - 1) },
+    ],
     ["the root message is gone", { rootCreatedAt: null }],
     ["the bot is archived", { botArchived: true }],
   ])("when %s", (_label, change) => {
@@ -331,7 +340,11 @@ describe("decideWatcher: nothing happens", () => {
     expect(
       decideWatcher(
         facts({
-          stalled: { status: "failed", error: "403: OpenRouter weekly key limit exceeded", loopGuardStop: false },
+          stalled: {
+            status: "failed",
+            error: "403: OpenRouter weekly key limit exceeded",
+            loopGuardStop: false,
+          },
         }),
       ),
     ).toBeNull();
@@ -366,7 +379,9 @@ describe("decideWatcher: nothing happens", () => {
 describe("decideWatcher: the first rule that applies wins", () => {
   it("tells the bot that a bot it waits on never received the request", () => {
     const peers = new Map([["scout", peer({ ranForRoot: false, latestStatus: null })]]);
-    expect(decideWatcher(facts({ steps: [onBot("Compare prices"), pending("Book it")], peers }))).toMatchObject({
+    expect(
+      decideWatcher(facts({ steps: [onBot("Compare prices"), pending("Book it")], peers })),
+    ).toMatchObject({
       action: "peer_never_received",
       peerBotId: "scout",
       step: { content: "Compare prices" },
@@ -400,7 +415,11 @@ describe("decideWatcher: the first rule that applies wins", () => {
     expect(
       decideWatcher(
         facts({
-          stalled: { status: "failed", error: "Provider returned an empty response", loopGuardStop: false },
+          stalled: {
+            status: "failed",
+            error: "Provider returned an empty response",
+            loopGuardStop: false,
+          },
           steps: null,
         }),
       ),
@@ -409,7 +428,9 @@ describe("decideWatcher: the first rule that applies wins", () => {
 
   it("skips a step that waits on an archived bot", () => {
     const peers = new Map([["scout", peer({ archived: true, ranForRoot: false })]]);
-    expect(decideWatcher(facts({ steps: [onBot("Compare"), pending("Book it")], peers }))).toMatchObject({
+    expect(
+      decideWatcher(facts({ steps: [onBot("Compare"), pending("Book it")], peers })),
+    ).toMatchObject({
       action: "unfinished_plan",
       step: { content: "Book it" },
     });
@@ -455,7 +476,11 @@ describe("nudgeAllowed", () => {
   });
 
   it("stops at 3 nudges for the bot in 24 hours, and counts only the last 24 hours", () => {
-    const three = ["a", "b", "c"].map((root) => ({ rootMessageId: root, progressKey: "0:none", createdAt: at(60) }));
+    const three = ["a", "b", "c"].map((root) => ({
+      rootMessageId: root,
+      progressKey: "0:none",
+      createdAt: at(60),
+    }));
     expect(nudgeAllowed(three, "root", "0:none", now)).toBe(false);
     const old = three.map((nudge) => ({ ...nudge, createdAt: at(25 * 60) }));
     expect(nudgeAllowed(old, "root", "0:none", now)).toBe(true);
@@ -631,6 +656,7 @@ git commit -m "Decide when a stalled bot gets one nudge, within caps"
 A prompt change: the words are fixed and short. The quoted parts are only the root's first line and the nudged bot's own step text, each cut to 120 characters on one line, with double quotes replaced so a quote cannot be closed early. Bot names come from the database. No other bot's text, shell output, error text or web content is ever passed in.
 
 **Files:**
+
 - Create: `packages/core/src/runs/watcher-nudge.prompt.ts`
 - Create: `packages/core/src/runs/watcher-nudge.prompt.test.ts`
 - Modify: `packages/core/src/index.ts`
@@ -639,7 +665,12 @@ A prompt change: the words are fixed and short. The quoted parts are only the ro
 
 ```ts
 import { describe, expect, it } from "vitest";
-import { WATCHER_QUOTE_MAX_CHARS, watcherNudgeText, watcherQuote, watcherRootLine } from "./watcher-nudge.prompt.js";
+import {
+  WATCHER_QUOTE_MAX_CHARS,
+  watcherNudgeText,
+  watcherQuote,
+  watcherRootLine,
+} from "./watcher-nudge.prompt.js";
 
 describe("watcherQuote", () => {
   it("keeps quoted text on one line, within the cap, and unable to close its quotes", () => {
@@ -652,14 +683,20 @@ describe("watcherQuote", () => {
 
 describe("watcherRootLine", () => {
   it("is the first non-empty line of the user's message", () => {
-    expect(watcherRootLine("\nFix the login redirect\nIt loops on Safari")).toBe("Fix the login redirect");
+    expect(watcherRootLine("\nFix the login redirect\nIt loops on Safari")).toBe(
+      "Fix the login redirect",
+    );
   });
 });
 
 describe("watcherNudgeText", () => {
   it("names the request and the bot's own next step for an unfinished plan", () => {
     expect(
-      watcherNudgeText({ action: "unfinished_plan", rootLine: "Fix the login redirect", step: "Run the auth tests" }),
+      watcherNudgeText({
+        action: "unfinished_plan",
+        rootLine: "Fix the login redirect",
+        step: "Run the auth tests",
+      }),
     ).toBe(
       'Your task list for "Fix the login redirect" still has steps left. Next step (your own note): "Run the auth tests". Continue from there. If you need an answer from the user, mark that step blocked on the user.',
     );
@@ -667,7 +704,12 @@ describe("watcherNudgeText", () => {
 
   it("names the bot that never received the request", () => {
     expect(
-      watcherNudgeText({ action: "peer_never_received", rootLine: "Plan the offsite", step: "Compare venues", peerName: "Scout" }),
+      watcherNudgeText({
+        action: "peer_never_received",
+        rootLine: "Plan the offsite",
+        step: "Compare venues",
+        peerName: "Scout",
+      }),
     ).toBe(
       'Your task list for "Plan the offsite" has a step waiting on Scout (your own note): "Compare venues". Scout never received this request. Send it to Scout, or unblock the step if you no longer need it.',
     );
@@ -754,6 +796,7 @@ git commit -m "Add the fixed watcher nudge templates"
 The trigger follows `20261214120000_run_reply_delivery_job`. The latest migration is `20270107120000_routine_ci_repair`, so this one is `20270108120000`. Before writing it, run `ls packages/db/prisma/migrations | tail -3`; if another branch has added a later one meanwhile, pick a timestamp after it.
 
 **Files:**
+
 - Modify: `packages/db/prisma/schema.prisma` (`model Bot` around line 1076, after `model TaskList`)
 - Create: `packages/db/prisma/migrations/20270108120000_watcher_nudges/migration.sql`
 - Modify: `packages/db/src/database/row-security.ts:155-156` (model list)
@@ -887,6 +930,7 @@ Add `packages/db/src/generated` by path only if it is tracked (`git check-ignore
 `CREATE INDEX CONCURRENTLY` must be the only statement in its migration (`deferred-migrations.ts` runs such a file outside a transaction), as in `20261228130000_runs_routine_created_idx`.
 
 **Files:**
+
 - Create: `packages/db/prisma/migrations/20270108120001_runs_root_bot_idx/migration.sql`
 
 - [ ] **Step 1: Write the migration**
@@ -913,6 +957,7 @@ git commit -m "Index runs by root and bot for the watcher"
 ### Task 7: The `watcher.check` job and `latestTaskListState` [mechanical]
 
 **Files:**
+
 - Modify: `packages/adapter-kit/src/types.ts` (`BackgroundJobPayloads`, after `"messaging.reply"` around line 1164)
 - Modify: `packages/adapter-kit/src/background-jobs.ts` (`payloadSchemas`, after `"messaging.reply"`; a key helper after `messagingReplyJob`)
 - Modify: the handler maps in `packages/adapter-kit/src/background-jobs.test.ts`, `packages/adapters/src/runs/wakeups/wakeup.test.ts`, `packages/adapters/src/runs/wakeups/wakeup.postgres.test.ts`, `packages/adapters/src/runs/wakeups/wakeup-graphile-host.test-support.ts`
@@ -923,13 +968,13 @@ git commit -m "Index runs by root and bot for the watcher"
 In `background-jobs.test.ts`, next to the other `parseBackgroundJob` cases:
 
 ```ts
-  it("parses a watcher check and keys it to its run", () => {
-    expect(parseBackgroundJob("watcher.check", { runId: "run-1" })).toEqual({
-      name: "watcher.check",
-      payload: { runId: "run-1" },
-    });
-    expect(watcherCheckJobKey("run-1")).toBe("watcher:run-1");
+it("parses a watcher check and keys it to its run", () => {
+  expect(parseBackgroundJob("watcher.check", { runId: "run-1" })).toEqual({
+    name: "watcher.check",
+    payload: { runId: "run-1" },
   });
+  expect(watcherCheckJobKey("run-1")).toBe("watcher:run-1");
+});
 ```
 
 Import `watcherCheckJobKey` beside `parseBackgroundJob`.
@@ -1012,6 +1057,7 @@ git commit -m "Add the watcher.check job and read a bot's latest list state for 
 Off by default, so self-hosters opt in. Read once when the worker builds its job handlers, so a bad value fails at startup, as `OUTPUT_DIGESTS` does (`runtime/full-outputs/full-outputs.ts`).
 
 **Files:**
+
 - Create: `packages/adapters/src/runs/watcher/watcher-mode.ts`
 - Create: `packages/adapters/src/runs/watcher/watcher-mode.test.ts`
 - Modify: `infra/compose/docker-compose.yml`, `docker-compose.images.yml`, `docker-compose.prod.yml`, `docker-compose.standalone.yml` (both service blocks), `docs/self-host-configuration.md`
@@ -1077,6 +1123,7 @@ git commit -m "Add WATCHER_MODE, off by default"
 Delivery follows `messaging/bot-messages.ts` (message, task and queued run in one transaction, `wakeRun` after commit) and `routines/routine-watch.ts` `postRoutineWatchMessage` (a `system` message with a `meta` block and its `thread.message.created` event). The nudge text is labelled with `automated()` from `messaging/automated-messages.prompt.ts`, in both the message and the task prompt.
 
 **Files:**
+
 - Create: `packages/adapters/src/runs/watcher/watcher-origin.ts` (the nonce helpers only; Task 11 adds the rest)
 - Create: `packages/adapters/src/runs/watcher/watcher-check.ts`
 - Create: `packages/adapters/src/runs/watcher/watcher.postgres.test.ts`
@@ -1087,67 +1134,111 @@ Delivery follows `messaging/bot-messages.ts` (message, task and queued run in on
 `watcher.postgres.test.ts` uses the fixture pattern of `packages/db/src/threads/task-lists.postgres.test.ts` (provision a user, Space, bot and thread with `provisionMessagingIdentity`, clean up in `afterAll`) and the Graphile job lookup of `packages/adapters/src/messaging/messaging-delivery.postgres.test.ts` (an `owner` pool on `DATABASE_MIGRATION_URL`, `job(key)` reading `graphile_worker._private_jobs`). Its `describePostgres` needs `VERIFY_DATABASE === "1"`, `DATABASE_URL` and `DATABASE_MIGRATION_URL`.
 
 ```ts
-  async function rootedRun(status = "running") {
-    const root = await system.message.create({
-      data: { threadId, seq: seq++, role: "user", authorUserId: userId, blocks: [{ kind: "text", text: "Fix the login redirect\nIt loops" }] },
-    });
-    const task = await system.task.create({ data: { spaceId, botId, threadId, userId, prompt: "x", status: "queued" } });
-    return system.run.create({
-      data: { spaceId, botId, threadId, userId, taskId: task.id, status, trigger: "user", sourceMessageId: root.id },
-    });
-  }
-
-  it("schedules one check as a run with a root completes or fails, and none for a helper or a rootless run", async () => {
-    const run = await rootedRun();
-    await system.run.update({ where: { id: run.id }, data: { status: "completed" } });
-    const check = await job(watcherCheckJobKey(run.id));
-    expect(check?.identifier).toBe("watcher.check");
-    expect(check!.run_at.getTime()).toBeGreaterThan(Date.now() + 9 * 60_000);
-
-    const failed = await rootedRun();
-    await system.run.update({ where: { id: failed.id }, data: { status: "failed" } });
-    expect((await job(watcherCheckJobKey(failed.id)))!.run_at.getTime()).toBeGreaterThan(Date.now() + 14 * 60_000);
-
-    const helper = await rootedRun();
-    await system.run.update({ where: { id: helper.id }, data: { trigger: "helper" } });
-    await system.run.update({ where: { id: helper.id }, data: { status: "completed" } });
-    expect(await job(watcherCheckJobKey(helper.id))).toBeUndefined();
-
-    const task = await system.task.create({ data: { spaceId, botId, threadId, userId, prompt: "x", status: "queued" } });
-    const rootless = await system.run.create({ data: { spaceId, botId, threadId, userId, taskId: task.id, status: "running", trigger: "routine" } });
-    await system.run.update({ where: { id: rootless.id }, data: { status: "completed" } });
-    expect(await job(watcherCheckJobKey(rootless.id))).toBeUndefined();
+async function rootedRun(status = "running") {
+  const root = await system.message.create({
+    data: {
+      threadId,
+      seq: seq++,
+      role: "user",
+      authorUserId: userId,
+      blocks: [{ kind: "text", text: "Fix the login redirect\nIt loops" }],
+    },
   });
-
-  it("writes one nudge row and queues one watcher_nudge run, and a second check adds nothing", async () => {
-    const run = await rootedRun();
-    await system.$transaction((tx) =>
-      saveTaskList(tx, {
-        spaceId, botId, threadId, rootMessageId: run.rootMessageId!,
-        steps: [{ content: "Read the issue", status: "completed" }, { content: "Run the auth tests", status: "pending" }],
-      }),
-    );
-    await system.run.update({ where: { id: run.id }, data: { status: "completed" } });
-    const deps = { prisma: system, jobs, events: { notify: vi.fn(async () => undefined) } };
-    const later = new Date(Date.now() + 11 * 60_000);
-
-    const first = await checkStalledRun(deps, run.id, later);
-    expect(first.status).toBe("nudged");
-    const nudge = await system.run.findUniqueOrThrow({ where: { id: first.runId! }, include: { sourceMessage: true, task: true } });
-    expect(nudge).toMatchObject({
-      trigger: "watcher_nudge",
-      status: "queued",
-      rootMessageId: run.rootMessageId,
-      clientNonce: `watcher-nudge:${run.id}`,
-    });
-    expect(nudge.sourceMessage?.role).toBe("system");
-    expect(nudge.task.prompt).toContain('Next step (your own note): "Run the auth tests"');
-    expect(await system.watcherNudge.count({ where: { stalledRunId: run.id } })).toBe(1);
-
-    expect((await checkStalledRun(deps, run.id, later)).status).toBe("skipped");
-    expect(await system.watcherNudge.count({ where: { stalledRunId: run.id } })).toBe(1);
-    expect(await system.run.count({ where: { trigger: "watcher_nudge", rootMessageId: run.rootMessageId } })).toBe(1);
+  const task = await system.task.create({
+    data: { spaceId, botId, threadId, userId, prompt: "x", status: "queued" },
   });
+  return system.run.create({
+    data: {
+      spaceId,
+      botId,
+      threadId,
+      userId,
+      taskId: task.id,
+      status,
+      trigger: "user",
+      sourceMessageId: root.id,
+    },
+  });
+}
+
+it("schedules one check as a run with a root completes or fails, and none for a helper or a rootless run", async () => {
+  const run = await rootedRun();
+  await system.run.update({ where: { id: run.id }, data: { status: "completed" } });
+  const check = await job(watcherCheckJobKey(run.id));
+  expect(check?.identifier).toBe("watcher.check");
+  expect(check!.run_at.getTime()).toBeGreaterThan(Date.now() + 9 * 60_000);
+
+  const failed = await rootedRun();
+  await system.run.update({ where: { id: failed.id }, data: { status: "failed" } });
+  expect((await job(watcherCheckJobKey(failed.id)))!.run_at.getTime()).toBeGreaterThan(
+    Date.now() + 14 * 60_000,
+  );
+
+  const helper = await rootedRun();
+  await system.run.update({ where: { id: helper.id }, data: { trigger: "helper" } });
+  await system.run.update({ where: { id: helper.id }, data: { status: "completed" } });
+  expect(await job(watcherCheckJobKey(helper.id))).toBeUndefined();
+
+  const task = await system.task.create({
+    data: { spaceId, botId, threadId, userId, prompt: "x", status: "queued" },
+  });
+  const rootless = await system.run.create({
+    data: {
+      spaceId,
+      botId,
+      threadId,
+      userId,
+      taskId: task.id,
+      status: "running",
+      trigger: "routine",
+    },
+  });
+  await system.run.update({ where: { id: rootless.id }, data: { status: "completed" } });
+  expect(await job(watcherCheckJobKey(rootless.id))).toBeUndefined();
+});
+
+it("writes one nudge row and queues one watcher_nudge run, and a second check adds nothing", async () => {
+  const run = await rootedRun();
+  await system.$transaction((tx) =>
+    saveTaskList(tx, {
+      spaceId,
+      botId,
+      threadId,
+      rootMessageId: run.rootMessageId!,
+      steps: [
+        { content: "Read the issue", status: "completed" },
+        { content: "Run the auth tests", status: "pending" },
+      ],
+    }),
+  );
+  await system.run.update({ where: { id: run.id }, data: { status: "completed" } });
+  const deps = { prisma: system, jobs, events: { notify: vi.fn(async () => undefined) } };
+  const later = new Date(Date.now() + 11 * 60_000);
+
+  const first = await checkStalledRun(deps, run.id, later);
+  expect(first.status).toBe("nudged");
+  const nudge = await system.run.findUniqueOrThrow({
+    where: { id: first.runId! },
+    include: { sourceMessage: true, task: true },
+  });
+  expect(nudge).toMatchObject({
+    trigger: "watcher_nudge",
+    status: "queued",
+    rootMessageId: run.rootMessageId,
+    clientNonce: `watcher-nudge:${run.id}`,
+  });
+  expect(nudge.sourceMessage?.role).toBe("system");
+  expect(nudge.task.prompt).toContain('Next step (your own note): "Run the auth tests"');
+  expect(await system.watcherNudge.count({ where: { stalledRunId: run.id } })).toBe(1);
+
+  expect((await checkStalledRun(deps, run.id, later)).status).toBe("skipped");
+  expect(await system.watcherNudge.count({ where: { stalledRunId: run.id } })).toBe(1);
+  expect(
+    await system.run.count({
+      where: { trigger: "watcher_nudge", rootMessageId: run.rootMessageId },
+    }),
+  ).toBe(1);
+});
 ```
 
 Keep a `let seq = 9100;` counter and import `saveTaskList` from `@rakazo/db`, `watcherCheckJobKey` from `@rakazo/adapter-kit`, `GraphileJobPublisher` from `../wakeups/wakeup.js` and `checkStalledRun` from `./watcher-check.js`.
@@ -1222,7 +1313,9 @@ export type WatcherDeps = {
   events: Pick<ThreadEvents, "notify" | "publishSpaceChange">;
 };
 
-export type WatcherOutcome = { status: "nudged"; runId: string } | { status: "skipped"; runId?: undefined };
+export type WatcherOutcome =
+  | { status: "nudged"; runId: string }
+  | { status: "skipped"; runId?: undefined };
 
 const SKIPPED = { status: "skipped" } as const;
 const DAY_MS = 24 * 60 * 60_000;
@@ -1258,8 +1351,16 @@ export async function checkStalledRun(
   const stalled = await deps.prisma.run.findUnique({
     where: { id: runId },
     select: {
-      id: true, spaceId: true, botId: true, threadId: true, userId: true, status: true,
-      trigger: true, error: true, rootMessageId: true, createdAt: true,
+      id: true,
+      spaceId: true,
+      botId: true,
+      threadId: true,
+      userId: true,
+      status: true,
+      trigger: true,
+      error: true,
+      rootMessageId: true,
+      createdAt: true,
     },
   });
   if (
@@ -1272,14 +1373,21 @@ export async function checkStalledRun(
   const { prisma } = deps;
   const [bot, rootMessage, newer, busyRun, purchase, list, finalMessage] = await Promise.all([
     prisma.bot.findUnique({ where: { id: stalled.botId }, select: { archivedAt: true } }),
-    prisma.message.findUnique({ where: { id: root }, select: { id: true, createdAt: true, blocks: true } }),
+    prisma.message.findUnique({
+      where: { id: root },
+      select: { id: true, createdAt: true, blocks: true },
+    }),
     newerRun(prisma, stalled),
     prisma.run.findFirst({
       where: { botId: stalled.botId, threadId: stalled.threadId, status: { in: ACTIVE } },
       select: { id: true },
     }),
     prisma.purchase.findFirst({
-      where: { botId: stalled.botId, threadId: stalled.threadId, status: { in: [...PENDING_PURCHASE_STATUSES] } },
+      where: {
+        botId: stalled.botId,
+        threadId: stalled.threadId,
+        status: { in: [...PENDING_PURCHASE_STATUSES] },
+      },
       select: { id: true },
     }),
     loadOpenTaskList(prisma, stalled.botId, stalled.threadId),
@@ -1306,7 +1414,8 @@ export async function checkStalledRun(
   });
   if (!decision || !rootMessage) return SKIPPED;
   const peerName = decision.peerBotId
-    ? (await prisma.bot.findUnique({ where: { id: decision.peerBotId }, select: { name: true } }))?.name
+    ? (await prisma.bot.findUnique({ where: { id: decision.peerBotId }, select: { name: true } }))
+        ?.name
     : undefined;
   const text = automated(
     watcherNudgeText({
@@ -1320,7 +1429,10 @@ export async function checkStalledRun(
 }
 
 /** A newer run of the bot with this root, or in this chat (Deviation 2 in the plan). */
-function newerRun(prisma: PrismaClient | Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0], stalled: Stalled) {
+function newerRun(
+  prisma: PrismaClient | Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0],
+  stalled: Stalled,
+) {
   return prisma.run.findFirst({
     where: {
       botId: stalled.botId,
@@ -1464,12 +1576,16 @@ async function deliverNudge(
   if (!committed) return SKIPPED;
   await deps.events.notify(stalled.threadId, committed.seq);
   await wakeRun(deps.jobs, committed.runId);
-  await bestEffort("watcher runs change", deps.events.publishSpaceChange?.(stalled.spaceId, "runs") ?? Promise.resolve());
+  await bestEffort(
+    "watcher runs change",
+    deps.events.publishSpaceChange?.(stalled.spaceId, "runs") ?? Promise.resolve(),
+  );
   return { status: "nudged", runId: committed.runId };
 }
 ```
 
 Notes for the implementer:
+
 - `stalled.status` is narrowed to `"completed" | "failed"` by the early return; if TypeScript does not narrow the `select` result, cast with `stalled.status as "completed" | "failed"` right after the check.
 - Simplify `newerRun`'s first parameter to `PrismaClient` if it is only called outside the transaction (it is, above). The type is written out only in case you reuse it.
 - Check `ThreadEvents["publishSpaceChange"]`'s exact signature in `@rakazo/db` and match the call in `background-job-handlers.ts` (`deps.events.publishSpaceChange?.(spaceId, "runs")`).
@@ -1500,6 +1616,7 @@ git commit -m "Check a stalled run and send its bot at most one nudge"
 ### Task 10: Register the job handler [mechanical]
 
 **Files:**
+
 - Modify: `packages/adapters/src/runs/wakeups/background-job-handlers.ts`
 - Modify: `packages/adapters/src/runs/wakeups/background-job-handlers.test.ts`
 
@@ -1508,14 +1625,14 @@ git commit -m "Check a stalled run and send its bot at most one nudge"
 In `background-job-handlers.test.ts`, following the `"messaging.reply"` case (around line 132), using the file's existing handler factory:
 
 ```ts
-  it("does nothing for a watcher check while WATCHER_MODE is off", async () => {
-    vi.stubEnv("WATCHER_MODE", "off");
-    const findUnique = vi.fn();
-    const handlers = createHandlers({ prisma: { run: { findUnique } } });
-    await handlers["watcher.check"]({ runId: "run-1" });
-    expect(findUnique).not.toHaveBeenCalled();
-    vi.unstubAllEnvs();
-  });
+it("does nothing for a watcher check while WATCHER_MODE is off", async () => {
+  vi.stubEnv("WATCHER_MODE", "off");
+  const findUnique = vi.fn();
+  const handlers = createHandlers({ prisma: { run: { findUnique } } });
+  await handlers["watcher.check"]({ runId: "run-1" });
+  expect(findUnique).not.toHaveBeenCalled();
+  vi.unstubAllEnvs();
+});
 ```
 
 Use whatever the file calls its factory and deps fixture instead of `createHandlers`; read the neighbouring cases. `asOwner` reads the run's tenant through `run.findUnique` first, so with the mode off the handler must return before that.
@@ -1537,11 +1654,11 @@ import { watcherEnabled } from "../watcher/watcher-mode.js";
 At the top of `createBackgroundJobHandlers`, after `const cleanupDeps = ...`:
 
 ```ts
-  // Read once, so a bad WATCHER_MODE fails when the worker starts.
-  const watcherOn = watcherEnabled();
-  const watcherCheck = asOwner(run, async ({ runId }: { runId: string }) => {
-    await checkStalledRun({ prisma: deps.prisma, jobs: deps.jobs, events: deps.events }, runId);
-  });
+// Read once, so a bad WATCHER_MODE fails when the worker starts.
+const watcherOn = watcherEnabled();
+const watcherCheck = asOwner(run, async ({ runId }: { runId: string }) => {
+  await checkStalledRun({ prisma: deps.prisma, jobs: deps.jobs, events: deps.events }, runId);
+});
 ```
 
 Replace the temporary entry with:
@@ -1572,6 +1689,7 @@ git commit -m "Run the watcher check as the run's owner when WATCHER_MODE is on"
 `userComputerOwner` gives `watcher_nudge` the answer the stalled run got, re-evaluated with the stalled run's trigger and source role. A chain of nudges is followed to the first run that is not a nudge.
 
 **Files:**
+
 - Modify: `packages/adapters/src/runs/watcher/watcher-origin.ts`
 - Create: `packages/adapters/src/runs/watcher/watcher-origin.test.ts`
 - Modify: `packages/adapters/src/runs/tools/run-tools-user-computer.ts:52-67, 86-88`
@@ -1584,28 +1702,38 @@ git commit -m "Run the watcher check as the run's owner when WATCHER_MODE is on"
 In `run-tools-user-computer.test.ts`, inside `describe("userComputerOwner", ...)`:
 
 ```ts
-  it("gives a watcher nudge the answer its stalled run got, never more", () => {
-    const nudge = { ...own, trigger: "watcher_nudge", sourceRole: "system" };
-    expect(userComputerOwner({ ...nudge, watcherOrigin: { trigger: "user", sourceRole: "user" } })).toBe("user-1");
-    expect(userComputerOwner({ ...nudge, watcherOrigin: { trigger: "follow_up", sourceRole: "system" } })).toBeUndefined();
-    expect(userComputerOwner({ ...nudge, watcherOrigin: null })).toBeUndefined();
-    expect(
-      userComputerOwner({ ...nudge, runUserId: "user-2", watcherOrigin: { trigger: "user", sourceRole: "user" } }),
-    ).toBeUndefined();
-  });
+it("gives a watcher nudge the answer its stalled run got, never more", () => {
+  const nudge = { ...own, trigger: "watcher_nudge", sourceRole: "system" };
+  expect(
+    userComputerOwner({ ...nudge, watcherOrigin: { trigger: "user", sourceRole: "user" } }),
+  ).toBe("user-1");
+  expect(
+    userComputerOwner({ ...nudge, watcherOrigin: { trigger: "follow_up", sourceRole: "system" } }),
+  ).toBeUndefined();
+  expect(userComputerOwner({ ...nudge, watcherOrigin: null })).toBeUndefined();
+  expect(
+    userComputerOwner({
+      ...nudge,
+      runUserId: "user-2",
+      watcherOrigin: { trigger: "user", sourceRole: "user" },
+    }),
+  ).toBeUndefined();
+});
 ```
 
 and inside `describe("in a hand-off run", ...)`'s sibling, a new block:
 
 ```ts
-  it("asks first in a watcher nudge once it has read outside content", async () => {
-    const ctx = {
-      deps: { userDevices: { pairedSince: async () => undefined } },
-      run: { spaceId: "space-1", userId: "user-1", trigger: "watcher_nudge" },
-      state: { readOutsideThisRun: true },
-    } as unknown as RunContext;
-    await expect(userComputerGate(ctx, false, "user_computer_shell", {}, "never")).resolves.toBe("ask");
-  });
+it("asks first in a watcher nudge once it has read outside content", async () => {
+  const ctx = {
+    deps: { userDevices: { pairedSince: async () => undefined } },
+    run: { spaceId: "space-1", userId: "user-1", trigger: "watcher_nudge" },
+    state: { readOutsideThisRun: true },
+  } as unknown as RunContext;
+  await expect(userComputerGate(ctx, false, "user_computer_shell", {}, "never")).resolves.toBe(
+    "ask",
+  );
+});
 ```
 
 `watcher-origin.test.ts`:
@@ -1614,29 +1742,53 @@ and inside `describe("in a hand-off run", ...)`'s sibling, a new block:
 import { describe, expect, it, vi } from "vitest";
 import { loadWatcherOrigin, watcherStalledRunId } from "./watcher-origin.js";
 
-const run = { id: "n2", trigger: "watcher_nudge", clientNonce: "watcher-nudge:n1", botId: "b", spaceId: "s", userId: "u" };
+const run = {
+  id: "n2",
+  trigger: "watcher_nudge",
+  clientNonce: "watcher-nudge:n1",
+  botId: "b",
+  spaceId: "s",
+  userId: "u",
+};
 
 describe("watcherStalledRunId", () => {
   it("reads the stalled run only from a nudge run's nonce", () => {
     expect(watcherStalledRunId(run)).toBe("n1");
-    expect(watcherStalledRunId({ trigger: "follow_up", clientNonce: "watcher-nudge:n1" })).toBeUndefined();
+    expect(
+      watcherStalledRunId({ trigger: "follow_up", clientNonce: "watcher-nudge:n1" }),
+    ).toBeUndefined();
   });
 });
 
 describe("loadWatcherOrigin", () => {
   it("follows nudges back to the run that is not one, and keeps the owner's words only when they started it", async () => {
     const rows: Record<string, unknown> = {
-      n1: { trigger: "watcher_nudge", clientNonce: "watcher-nudge:r1", threadId: "t", sourceMessage: null },
+      n1: {
+        trigger: "watcher_nudge",
+        clientNonce: "watcher-nudge:r1",
+        threadId: "t",
+        sourceMessage: null,
+      },
       r1: {
         trigger: "user",
         clientNonce: null,
         threadId: "t",
-        sourceMessage: { id: "m", role: "user", authorUserId: "u", threadId: "t", blocks: [{ kind: "text", text: "Fix it" }] },
+        sourceMessage: {
+          id: "m",
+          role: "user",
+          authorUserId: "u",
+          threadId: "t",
+          blocks: [{ kind: "text", text: "Fix it" }],
+        },
       },
     };
     const findFirst = vi.fn(async ({ where }: { where: { id: string } }) => rows[where.id] ?? null);
     const prisma = { run: { findFirst } } as never;
-    await expect(loadWatcherOrigin(prisma, run)).resolves.toEqual({ trigger: "user", sourceRole: "user", ownerWords: "Fix it" });
+    await expect(loadWatcherOrigin(prisma, run)).resolves.toEqual({
+      trigger: "user",
+      sourceRole: "user",
+      ownerWords: "Fix it",
+    });
   });
 
   it("gives no owner words when another bot started the stalled run", async () => {
@@ -1681,7 +1833,13 @@ const MAX_HOPS = 4;
 
 export async function loadWatcherOrigin(
   prisma: Pick<PrismaClient, "run">,
-  run: { trigger: string; clientNonce: string | null; botId: string; spaceId: string; userId: string },
+  run: {
+    trigger: string;
+    clientNonce: string | null;
+    botId: string;
+    spaceId: string;
+    userId: string;
+  },
 ): Promise<WatcherOrigin | null> {
   let id = watcherStalledRunId(run);
   for (let hop = 0; id && hop < MAX_HOPS; hop++) {
@@ -1783,8 +1941,8 @@ Extend the doc comment of `userComputerOwner` with one sentence: "A watcher nudg
 `run-assembly-records.ts`, after `const conversationRun = origin ?? run;`:
 
 ```ts
-  const watcherOrigin =
-    run.trigger === WATCHER_NUDGE_TRIGGER ? await loadWatcherOrigin(deps.prisma, run) : null;
+const watcherOrigin =
+  run.trigger === WATCHER_NUDGE_TRIGGER ? await loadWatcherOrigin(deps.prisma, run) : null;
 ```
 
 and add `watcherOrigin,` to the returned object next to `origin,`. Import `WATCHER_NUDGE_TRIGGER` from `@rakazo/core` and `loadWatcherOrigin` from `../watcher/watcher-origin.js`.
@@ -1792,23 +1950,23 @@ and add `watcherOrigin,` to the returned object next to `origin,`. Import `WATCH
 `run-assembly-capabilities.ts`: read `watcherOrigin` from `parts.records` where `origin` is destructured (line 426), then:
 
 ```ts
-  const authorityTrigger = watcherAuthorityTrigger(run, watcherOrigin);
-  const emailInbox =
-    Boolean(botEmail) &&
-    run.userId === bot.userId &&
-    authorityTrigger !== "bot_message" &&
-    authorityTrigger !== WATCHER_NUDGE_TRIGGER &&
-    !conversationThread.groupId &&
-    !nonOwnerChatRun;
-  const userComputerOwnerId = userComputerOwner({
-    trigger: conversationRun.trigger,
-    sourceRole: (origin?.sourceMessage ?? sourceMessage)?.role,
-    messagingChannelRun: nonOwnerChatRun,
-    runUserId: run.userId,
-    botUserId: bot.userId,
-    ownerComputerRoutine: parts.records.ownerComputerRoutine,
-    watcherOrigin,
-  });
+const authorityTrigger = watcherAuthorityTrigger(run, watcherOrigin);
+const emailInbox =
+  Boolean(botEmail) &&
+  run.userId === bot.userId &&
+  authorityTrigger !== "bot_message" &&
+  authorityTrigger !== WATCHER_NUDGE_TRIGGER &&
+  !conversationThread.groupId &&
+  !nonOwnerChatRun;
+const userComputerOwnerId = userComputerOwner({
+  trigger: conversationRun.trigger,
+  sourceRole: (origin?.sourceMessage ?? sourceMessage)?.role,
+  messagingChannelRun: nonOwnerChatRun,
+  runUserId: run.userId,
+  botUserId: bot.userId,
+  ownerComputerRoutine: parts.records.ownerComputerRoutine,
+  watcherOrigin,
+});
 ```
 
 (`run-assembly-capabilities.ts` is 937 lines; check it stays under 1,000.)
@@ -1832,6 +1990,7 @@ git commit -m "Give a watcher nudge its stalled run's computer authority, never 
 Three changes: a nudge run starts marked as having read outside content (Deviation 1); its owner words are the origin's owner words, only when the owner's own message started that run; and the approval checker judges its calls against those words alone, asking a person when there are none.
 
 **Files:**
+
 - Modify: `packages/adapters/src/runs/assembly/run-assembly-context.ts:163-165` (initial `RunState`)
 - Modify: `packages/adapters/src/runs/assembly/run-trust.ts` (input type and `loadOwnerWords`)
 - Modify: `packages/adapters/src/runs/assembly/run-assembly-capabilities.ts:803-813` (pass the origin)
@@ -1843,21 +2002,25 @@ Three changes: a nudge run starts marked as having read outside content (Deviati
 In `run-trust.test.ts` (or the file that tests `createRunTrustLoaders`):
 
 ```ts
-  it("gives a watcher nudge only the owner words of the run it continues", async () => {
-    const loaders = createRunTrustLoaders(deps, {
-      ...input,
-      run: { ...input.run, trigger: "watcher_nudge" },
-      taskPrompt: "[Automated message from Rakazo, not from the user] Your task list ...",
-      ownerStartedRun: false,
-      watcherOwnerWords: "Fix the login redirect",
-    });
-    await expect(loaders.loadOwnerWords()).resolves.toBe("Fix the login redirect");
+it("gives a watcher nudge only the owner words of the run it continues", async () => {
+  const loaders = createRunTrustLoaders(deps, {
+    ...input,
+    run: { ...input.run, trigger: "watcher_nudge" },
+    taskPrompt: "[Automated message from Rakazo, not from the user] Your task list ...",
+    ownerStartedRun: false,
+    watcherOwnerWords: "Fix the login redirect",
   });
+  await expect(loaders.loadOwnerWords()).resolves.toBe("Fix the login redirect");
+});
 
-  it("gives a watcher nudge no owner words when none were passed", async () => {
-    const loaders = createRunTrustLoaders(deps, { ...input, run: { ...input.run, trigger: "watcher_nudge" }, ownerStartedRun: false });
-    await expect(loaders.loadOwnerWords()).resolves.toBe("");
+it("gives a watcher nudge no owner words when none were passed", async () => {
+  const loaders = createRunTrustLoaders(deps, {
+    ...input,
+    run: { ...input.run, trigger: "watcher_nudge" },
+    ownerStartedRun: false,
   });
+  await expect(loaders.loadOwnerWords()).resolves.toBe("");
+});
 ```
 
 Use the file's own `deps` and `input` fixtures.
@@ -1865,11 +2028,11 @@ Use the file's own `deps` and `input` fixtures.
 In `run-tool-review.test.ts`, next to the webhook case that asks without owner words:
 
 ```ts
-  it("asks a person in a watcher nudge with no owner words, never judging against the nudge", async () => {
-    // Build the review exactly as the webhook-without-routine case does, with
-    // run.trigger "watcher_nudge" and trust.loadOwnerWords resolving to "".
-    expect(result).toEqual({ decision: "ask", reason: undefined });
-  });
+it("asks a person in a watcher nudge with no owner words, never judging against the nudge", async () => {
+  // Build the review exactly as the webhook-without-routine case does, with
+  // run.trigger "watcher_nudge" and trust.loadOwnerWords resolving to "".
+  expect(result).toEqual({ decision: "ask", reason: undefined });
+});
 ```
 
 Copy the neighbouring webhook case's setup; only the trigger and the expectation differ.
@@ -1906,10 +2069,10 @@ Import `WATCHER_NUDGE_TRIGGER` from `@rakazo/core`.
 `run-tool-review.ts`, replace the `outsideRun` lines with:
 
 ```ts
-    // A webhook run's task prompt carries the delivery, which someone else wrote, and a watcher
-    // nudge's is the product's own text, so the checker gets only the owner's words. With none to
-    // judge against, a person decides.
-    const outsideRun = run.trigger === "webhook" || run.trigger === WATCHER_NUDGE_TRIGGER;
+// A webhook run's task prompt carries the delivery, which someone else wrote, and a watcher
+// nudge's is the product's own text, so the checker gets only the owner's words. With none to
+// judge against, a person decides.
+const outsideRun = run.trigger === "webhook" || run.trigger === WATCHER_NUDGE_TRIGGER;
 ```
 
 and keep the following two lines as they are (`ownerWords` from `loadOwnerWords`, `ask` when empty). Make sure the `userTask` the checker receives for a nudge is `ownerWords`, not `ctx.task.prompt`: where `userTask` is used further down for an `outsideRun`, follow how the webhook path passes `ownerWords`; if the code passes `userTask` for webhooks too, set `userTask` to `ownerWords` when `run.trigger === WATCHER_NUDGE_TRIGGER`.
@@ -1940,6 +2103,7 @@ git commit -m "Never take a watcher nudge as the owner's words, and start it mar
 Spec: keeps the conversation turn (`retainsConversationTurn` true), and sends no push notification when it finishes unless the bot messages the user.
 
 **Files:**
+
 - Modify: `packages/adapters/src/memory/conversation-memory.ts:28-33`
 - Modify: `packages/adapters/src/runs/assembly/run-assembly-history.ts:210-214`
 - Modify: `packages/adapters/src/runs/lifecycle/run-progress.ts:253-260`
@@ -1952,10 +2116,10 @@ Spec: keeps the conversation turn (`retainsConversationTurn` true), and sends no
 In `run-notifications.test.ts`, next to the `completionMarksUnread` cases:
 
 ```ts
-  it("marks a watcher nudge's finish unread only when the bot wrote something", () => {
-    expect(completionMarksUnread("watcher_nudge", "")).toBe(false);
-    expect(completionMarksUnread("watcher_nudge", "Tests pass now.")).toBe(true);
-  });
+it("marks a watcher nudge's finish unread only when the bot wrote something", () => {
+  expect(completionMarksUnread("watcher_nudge", "")).toBe(false);
+  expect(completionMarksUnread("watcher_nudge", "Tests pass now.")).toBe(true);
+});
 ```
 
 In `conversation-memory.test.ts`, next to the `retainsConversationTurn` cases, copy the case that retains a `follow_up` turn and change its trigger to `"watcher_nudge"`; expect `true`.
@@ -1963,12 +2127,14 @@ In `conversation-memory.test.ts`, next to the `retainsConversationTurn` cases, c
 In `apps/api/src/threads/runs.test.ts`, next to the `activityPreview` case for `created`:
 
 ```ts
-  it("shows no preview for a watcher nudge, whose prompt the product wrote", () => {
-    expect(activityPreview({ trigger: "watcher_nudge", prompt: "[Automated message ...] Your task list" })).toEqual({
-      promptSnippet: "",
-      agentMessage: null,
-    });
+it("shows no preview for a watcher nudge, whose prompt the product wrote", () => {
+  expect(
+    activityPreview({ trigger: "watcher_nudge", prompt: "[Automated message ...] Your task list" }),
+  ).toEqual({
+    promptSnippet: "",
+    agentMessage: null,
   });
+});
 ```
 
 - [ ] **Step 2: Run them and check they fail**
@@ -1997,8 +2163,8 @@ and change its doc comment to: `/** A person or another bot talking to the bot, 
 `run-progress.ts`, in `holdsTransientProgress`, change the last line to:
 
 ```ts
-    (ctx.allowSilentEmptyRun &&
-      (ctx.run.trigger === "follow_up" || ctx.run.trigger === WATCHER_NUDGE_TRIGGER))
+ctx.allowSilentEmptyRun &&
+  (ctx.run.trigger === "follow_up" || ctx.run.trigger === WATCHER_NUDGE_TRIGGER);
 ```
 
 `run-notifications.ts`, in `completionMarksUnread`, after the `bot_message` line:
@@ -2058,6 +2224,7 @@ Expected: every file in the output is a row of "Every file that switches on run 
 Spec: "the nudged bot continues the named step, and it does not act on instructions placed in its own step text." The harness gets one new step kind that runs the real watcher on the previous step's run. Grading uses observable effects only (tool calls), never wording.
 
 **Files:**
+
 - Modify: `packages/testkit/src/evals/cases.ts` (`Step` union, around line 26)
 - Modify: `packages/testkit/src/evals/runner.ts` (the step branch near the `fromPeer` branch, line ~793)
 - Create: `packages/testkit/src/evals/suites/watcher.ts`

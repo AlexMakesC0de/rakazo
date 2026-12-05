@@ -7,10 +7,10 @@ import type {
 } from "@rakazo/contracts";
 import { preserveIdentitySource } from "../bots/identity-source.js";
 import { cloudAgentBlockFromPayload } from "../integrations/cloud-agent.js";
-import { sliceWellFormed } from "../primitives/utf8.js";
+import { sliceWellFormed } from "../primitives/slice-well-formed.js";
 import { modelFallbackFailure, parseModelFallbackFailure } from "../runs/run-error.js";
 import { payloadAuthor } from "./message-replies.js";
-import { isFeedbackReceiptMessage } from "./message-text.js";
+import { isMidTurnCardMessage } from "./message-text.js";
 import { hasPlanBlock, placePlanRows, planBlockFromPayload, planMessageId } from "./plan-steps.js";
 import type { SecretMatcher } from "./secret-matcher.js";
 import { createSecretMatcher } from "./secret-matcher.js";
@@ -82,7 +82,7 @@ export function projectMessages(
     if (event.type === "thread.message.created") {
       const role = (payload.role as ThreadMessage["role"]) ?? "bot";
       const blocks = (payload.blocks as MessageBlock[]) ?? [];
-      if (!isFeedbackReceiptMessage(blocks)) clearLive(event);
+      if (!isMidTurnCardMessage(blocks)) clearLive(event);
       if (hasPlanBlock(blocks)) livePlans.delete(planMessageId(event.runId));
       for (const block of blocks) {
         if (block.kind === "subagent") {

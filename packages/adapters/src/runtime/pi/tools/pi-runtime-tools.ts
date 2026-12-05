@@ -9,7 +9,6 @@ import type {
   ConnectorTool,
   ModelCallObserver,
 } from "@rakazo/adapter-kit";
-import { DEFAULT_CONTEXT_STRATEGY } from "@rakazo/adapter-kit";
 import type { PlanStep } from "@rakazo/contracts";
 import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
 import { batchActions, humanizeToolName } from "@rakazo/core";
@@ -24,6 +23,7 @@ import { liftMcpResultImages } from "../../../mcp/mcp-result-images.js";
 import { isVerbatimMcpResult } from "../../../mcp/verbatim-mcp-result.js";
 import { NO_RESPONSE } from "../../../runs/assembly/silent-reply.js";
 import { providerToolCallId } from "../../../runs/turn/tool-call-ids.js";
+import { toolResultError } from "../../../runs/turn/tool-result-error.js";
 import { settleMsArg, textContentArg } from "../../../runs/turn/tool-text.js";
 import {
   connectionIdArgument,
@@ -36,8 +36,12 @@ import { findTools, partitionTools } from "../../../tools/builtin-tool-bridge.js
 import { CATALOG_EXECUTE } from "../../../tools/lazy-tool-catalog.js";
 import { SCHEDULE_TOOL_NAMES } from "../../../tools/schedule-tools.js";
 import { positiveIntegerArg } from "../../../tools/workspace-file-tools.js";
-import { shortenToolResultText } from "../../context/context-selection.js";
 import { VERBATIM_TOOL_RESULTS } from "../../context/runtime-context.js";
+import { ToolResultRecovery } from "../../context/tool-result-recovery.js";
+import {
+  READ_TOOL_RESULT,
+  readToolResult,
+} from "../../context/tool-result-recovery.tool-definition.js";
 import type { KeptCut } from "../../full-outputs/full-output-keep.js";
 import {
   keepCutResult,
@@ -49,17 +53,14 @@ import { readOutputResult } from "../../full-outputs/read-output.js";
 import { READ_OUTPUT } from "../../full-outputs/read-output.tool-definition.js";
 import type { PiAgentRuntimeOptions } from "../pi-runtime.js";
 import { sanitizeSensitiveText } from "../pi-runtime-errors.js";
-import {
-  clipToolResultContent,
-  clipToolResultText,
-  TOOL_RESULT_TEXT_LIMIT,
-} from "../pi-runtime-limits.js";
+import { clipToolResultText } from "../pi-runtime-limits.js";
 import type { RuntimeModelTarget } from "../pi-runtime-models.js";
 import { recordPiTelemetryContent, withPiTelemetrySpan } from "../usage/pi-telemetry.js";
 import { redactedAskUserDetail } from "./pi-runtime-ask-user.js";
 import { COMPUTER_MODE_TOOLS } from "./pi-runtime-computer-mode.js";
 import { runUpdatePlan } from "./pi-runtime-plan.js";
 import { parametersFor, prepareFleetArguments } from "./pi-runtime-tool-parameters.js";
+import { boundAgentToolResult, serializeToolResult } from "./pi-runtime-tool-result.js";
 import { useToolAgentTool } from "./pi-runtime-use-tool.js";
 
 export interface ToolCallBudget {
@@ -90,15 +91,17 @@ export function maxToolCallsPerTurn(env: NodeJS.ProcessEnv = process.env): numbe
 
 export function toAgentTools(toolDefs: readonly ConnectorTool[], host: ToolHost): AgentTool[] {
   const { listed, deferred } = partitionTools(toolDefs);
+  if (offersToolResultRecovery(listed))
+    host.toolResultRecovery = new ToolResultRecovery(host.request.secrets);
   const named = namedAgentTools(listed);
   const listedByExposedName = named.map(({ tool, name }) => ({ ...tool, name }));
   const tools = named.map(({ tool, name }) =>
     toAgentTool(tool, host, name, { deferred, listed: listedByExposedName }),
   );
-  if (!deferred.length) return tools;
+  if (!listed.some((tool) => tool.name === USE_TOOL && !tool.route)) return tools;
   const runnable = new Map(
     [...tools, ...deferred.map((tool) => toAgentTool(tool, host, tool.name, { viaUseTool: true }))]
-      .filter((tool) => tool.name !== FIND_TOOL && tool.name !== USE_TOOL)
+      .filter((tool) => ![FIND_TOOL, USE_TOOL, READ_TOOL_RESULT].includes(tool.name))
       .map((tool) => [tool.name, tool]),
   );
   // A connector's held-back tools run through its catalog, as find_tool found them.
@@ -133,6 +136,11 @@ export function agentToolDefinitions(toolDefs: readonly ConnectorTool[]) {
 }
 
 /** Shared canonical mapping for checkpoint validation and runtime exposure. */
+// read_output keeps every cut result, connector ones included, so it replaces read_tool_result.
+function offersToolResultRecovery(tools: readonly ConnectorTool[]): boolean {
+  return tools.some((tool) => tool.route) && !tools.some((tool) => tool.name === READ_OUTPUT);
+}
+
 export function namedAgentTools(toolDefs: readonly ConnectorTool[]) {
   // Registration order is incidental. Canonicalize before allocating collision suffixes
   // so both provider-visible names and JSON schema serialization stay stable.
@@ -167,6 +175,8 @@ export function namedAgentTools(toolDefs: readonly ConnectorTool[]) {
               : 0,
     )
     .map(({ tool }) => tool);
+  // The notice must name the local reader even if a connector claims that name.
+  if (offersToolResultRecovery(toolDefs)) ordered.unshift(readToolResult);
   const names = normalizeAgentToolNames(ordered);
   return ordered.map((tool, index) => ({ tool, name: names[index]! }));
 }
@@ -238,9 +248,13 @@ export function describeToolActivity(
   if (toolName === READ_OUTPUT) return "Reading output";
   if (toolName === "write_file") return `Writing ${detail(record.path)}`;
   if (toolName === "list_files") return `Listing ${detail(record.path ?? ".")}`;
-  if (toolName === "attach_file") return `Attaching ${detail(record.path)}`;
+  if (toolName === "attach_file")
+    return record.screenshot === true
+      ? "Attaching a screenshot"
+      : `Attaching ${detail(record.path)}`;
   if (toolName === "open_path") return `Opening ${detail(record.path)}`;
   if (toolName === "render_plot") return "Rendering a chart";
+  if (toolName === "show_products") return "Showing products";
   if (toolName === "save_page") {
     if (record.help === true) return "Reading the page kit reference";
     return record.list === true ? "Checking your pages" : "Writing the page code";
@@ -267,7 +281,6 @@ export function describeToolActivity(
   if (toolName === "delete_shared_memory") return `Deleting shared memory: ${detail(record.path)}`;
   if (toolName === "web_search") return `Searching the web: ${detail(record.query)}`;
   if (toolName === "web_fetch") return `Reading page: ${detail(redactActivityUrl(record.url))}`;
-  if (toolName === "service_search") return `Finding a service: ${detail(record.query)}`;
   if (toolName === "service_call") return `Using service: ${detail(record.service)}`;
   if (toolName === "skill_read")
     return record.file
@@ -554,6 +567,12 @@ function toAgentTool(
           let keptOutput: KeptCut | undefined;
           try {
             result = await (async () => {
+              if (tool.name === READ_TOOL_RESULT && !tool.route && host.toolResultRecovery) {
+                return {
+                  content: [{ type: "text", text: host.toolResultRecovery.read(args) }],
+                  details: undefined,
+                };
+              }
               if (tool.name === "request_takeover") {
                 host.pausePending = true;
                 host.queue.push({
@@ -583,6 +602,16 @@ function toAgentTool(
                   // A blank question is a card nobody can answer, not a way to end quietly.
                   throw new Error(
                     `ask_user requires a question for the person. To finish without a message where staying silent is allowed, reply exactly ${NO_RESPONSE} instead.`,
+                  );
+                }
+                // Schema filler such as "placeholder" with "x"/"y" pauses the run on a card
+                // that asks nothing; a real question has more than one word or real choices.
+                if (
+                  !/\s/.test(args.question.trim()) &&
+                  options.every((option) => option.length === 1)
+                ) {
+                  throw new Error(
+                    "ask_user needs the actual question and choices for the person. If you do not need to ask, continue without it.",
                   );
                 }
                 host.pausePending = true;
@@ -674,11 +703,24 @@ function toAgentTool(
                   toolCallId: executionId,
                   secrets: host.request.secrets,
                 };
-                if (isAgentToolExecutionResult(result)) {
+                const agentResult = isAgentToolExecutionResult(result);
+                const recovery =
+                  tool.route &&
+                  !isInternalTermination(result) &&
+                  toolResultError(agentResult ? result : { details: result }) === undefined
+                    ? host.toolResultRecovery
+                    : undefined;
+                const offerRecovery =
+                  recovery &&
+                  ((text: string, shortening: boolean) => {
+                    recovery.offer(toolCallId, text);
+                    return shortening ? recovery.notice(toolCallId, text) : undefined;
+                  });
+                if (agentResult) {
                   if (isToolPauseResult(result)) host.pausePending = true;
                   if (keepToolResultWhole(tool.name, args)) return result;
                   keptOutput = keepCutResult(host.fullOutputs, kept, result);
-                  return boundAgentToolResult(result);
+                  return boundAgentToolResult(result, offerRecovery);
                 }
                 const lifted = liftMcpResultImages(result);
                 if (!keepToolResultWhole(tool.name, args))
@@ -693,6 +735,7 @@ function toAgentTool(
                         tool.name,
                         args,
                         host.request.verbatimMcpServers,
+                        offerRecovery,
                       ),
                     },
                     ...lifted.images,
@@ -783,39 +826,6 @@ function isAgentToolExecutionResult(result: unknown): result is AgentToolExecuti
   );
 }
 
-export function serializeToolResult(
-  result: unknown,
-  strategy: AgentRunRequest["contextStrategy"],
-  name: string,
-  args: Record<string, unknown>,
-  verbatimMcpServers?: AgentRunRequest["verbatimMcpServers"],
-) {
-  try {
-    const text = JSON.stringify(result);
-    if (!text) return "ok";
-    // skill-tools.ts already bounds skill content; the context budget selector may still shorten it.
-    if (
-      text.length <= TOOL_RESULT_TEXT_LIMIT ||
-      VERBATIM_TOOL_RESULTS.has(name) ||
-      isVerbatimMcpResult(name, args, verbatimMcpServers)
-    )
-      return text;
-    return (strategy ?? DEFAULT_CONTEXT_STRATEGY) === "current"
-      ? clipToolResultText(text)
-      : shortenToolResultText(text, TOOL_RESULT_TEXT_LIMIT, { name, arguments: args });
-  } catch {
-    return "ok";
-  }
-}
-
-function boundAgentToolResult<T>(result: AgentToolResult<T>): AgentToolResult<T> {
-  if (!result || !Array.isArray(result.content)) return result;
-  return {
-    ...result,
-    content: clipToolResultContent(result.content),
-  };
-}
-
 /** Origin + path only for activity chips; drop userinfo, query, and fragment. */
 function redactActivityUrl(value: unknown): string {
   const raw = String(value ?? "").trim();
@@ -870,6 +880,7 @@ export interface ToolHost {
   pendingShells: Array<Promise<FinishedShellCommand>>;
   /** The full text of results this run's model received cut, when it offers read_output. */
   fullOutputs?: FullOutputs;
+  toolResultRecovery?: ToolResultRecovery;
   /** Model responses started by the main agent. Helpers reset it, so each of their calls counts. */
   modelResponses?: number;
   /** Connector tools find_tool found this turn, by id, for use_tool to run. */

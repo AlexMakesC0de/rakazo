@@ -12,6 +12,7 @@ import {
   resolveAskChoice,
   selectedAskActionLabel,
 } from "@rakazo/core";
+import { alwaysAllowActionLabel } from "@rakazo/i18n/approval-action";
 import { routineApprovalActionLabel } from "@rakazo/i18n/routine-approval";
 import {
   Button,
@@ -125,7 +126,7 @@ function approvalActionLabel(
   // The server's label when approving makes the change itself, as replacing another bot's instructions.
   if (id === "allow" && fallback === "Apply now") return t`Apply now`;
   if (id === "allow") return t`Allow once`;
-  if (id === "always") return site ? t`Always allow ${site}` : t`Always allow this tool`;
+  if (id === "always") return alwaysAllowActionLabel(fallback, site);
   if (id === "deny") return t`Deny`;
   return fallback;
 }
@@ -192,6 +193,12 @@ function PromptAskCard({
   const answerable = !answered && canAnswer;
   const chosenOption =
     answered && displayedAnswer ? resolveAskChoice(displayedAnswer, askActions) : undefined;
+  const optionsClosed = answered || !canAnswer;
+  // An answered question keeps only the chosen option; one closed without a choice (answered in the
+  // chat, expired, no longer answerable) keeps every option, dimmed.
+  const shownOptions = chosenOption
+    ? askActions?.filter((action) => action.id === chosenOption.id)
+    : askActions;
   // Typed replies already have their own message; the question must not repeat them.
   const typedAnswer =
     answered &&
@@ -293,7 +300,9 @@ function PromptAskCard({
       className={cn(
         "w-full min-w-0 px-5 py-4",
         routineUpdate ? "max-w-md" : "max-w-xl",
-        answeredQuestion && "opacity-50 [&_button:disabled]:opacity-100",
+        answeredQuestion &&
+          (!optionQuestion || nextStep) &&
+          "opacity-50 [&_button:disabled]:opacity-100",
       )}
     >
       {nextStep ? <p className="mb-2 text-body-sm text-muted-foreground">{block.recap}</p> : null}
@@ -301,6 +310,7 @@ function PromptAskCard({
         className={cn(
           "text-body-lg leading-[1.5] text-foreground",
           routineUpdate && "font-semibold",
+          optionQuestion && optionsClosed && "text-foreground/55",
         )}
       >
         {block.instructionUpdate ? (
@@ -347,56 +357,77 @@ function PromptAskCard({
           </Button>
         </form>
       ) : optionQuestion ? (
-        // Options stay in place once answered: the chosen one is marked, the rest dim.
+        // Next-step answers stay in place once answered: the chosen one is marked, the rest dim.
         <div className={nextStep ? "mt-3 flex flex-wrap gap-2" : "mt-2.5 space-y-0.5"}>
-          {askActions?.map((action, index) => {
-            const label = optionLabel(action);
-            // Only an answered card says which option was chosen; before that they are plain actions.
-            const selected = answered ? chosenOption?.id === action.id : undefined;
-            const disabled = answered || !canAnswer || submitting;
-            const choose = () =>
-              action.id === AGENT_IMPORT_ASK_ACTION_ID
-                ? onOpenAgentImport?.()
-                : void submitAnswer(action.id);
-            return nextStep ? (
-              <Button
-                key={action.id}
-                // The recommended answer comes first, and leads only while it can still be chosen.
-                variant={
-                  answerable
-                    ? index === 0
-                      ? "default"
-                      : "secondary"
-                    : selected
-                      ? "secondary"
-                      : "ghost"
-                }
-                // Wraps long labels like the approval buttons.
-                className={cn(
-                  "h-auto min-h-8 min-w-0 whitespace-normal py-1 text-start",
-                  selected && "disabled:opacity-100",
-                )}
-                aria-pressed={selected}
-                disabled={disabled}
-                onClick={choose}
-              >
-                {selected ? <Check data-icon="inline-start" aria-hidden /> : null}
-                {label}
-              </Button>
-            ) : (
-              <OptionRow
-                key={action.id}
-                letter={askOptionLetter(index)}
-                selected={selected}
-                disabled={disabled}
-                onClick={choose}
-              >
-                {label}
-              </OptionRow>
-            );
-          })}
-          {answered ? (
-            <span className="sr-only">{block.expired ? t`Expired` : t`Answered`}</span>
+          {nextStep
+            ? askActions?.map((action, index) => {
+                // Only an answered card says which option was chosen; before that they are plain actions.
+                const selected = answered ? chosenOption?.id === action.id : undefined;
+                const choose = () =>
+                  action.id === AGENT_IMPORT_ASK_ACTION_ID
+                    ? onOpenAgentImport?.()
+                    : void submitAnswer(action.id);
+                const disabled = optionsClosed || submitting;
+                const label = optionLabel(action);
+                return (
+                  <Button
+                    key={action.id}
+                    // The recommended answer comes first, and leads only while it can still be chosen.
+                    variant={
+                      answerable
+                        ? index === 0
+                          ? "default"
+                          : "secondary"
+                        : selected
+                          ? "secondary"
+                          : "ghost"
+                    }
+                    // Wraps long labels like the approval buttons.
+                    className={cn(
+                      "h-auto min-h-8 min-w-0 whitespace-normal py-1 text-start",
+                      selected && "disabled:opacity-100",
+                    )}
+                    aria-pressed={selected}
+                    disabled={disabled}
+                    onClick={choose}
+                  >
+                    {selected ? <Check data-icon="inline-start" aria-hidden /> : null}
+                    {label}
+                  </Button>
+                );
+              })
+            : shownOptions?.map((action) => (
+                <OptionRow
+                  key={action.id}
+                  letter={askOptionLetter(askActions?.indexOf(action) ?? 0)}
+                  // Only an answered card says which option was chosen; before that they are plain actions.
+                  selected={answered ? chosenOption?.id === action.id : undefined}
+                  dimmed={optionsClosed && !chosenOption}
+                  disabled={optionsClosed || submitting}
+                  onClick={() =>
+                    action.id === AGENT_IMPORT_ASK_ACTION_ID
+                      ? onOpenAgentImport?.()
+                      : void submitAnswer(action.id)
+                  }
+                >
+                  {pendingAction === action.id ? (
+                    <Trans>Sending…</Trans>
+                  ) : action.id === AGENT_IMPORT_ASK_ACTION_ID ? (
+                    <Trans>Move from another assistant</Trans>
+                  ) : (
+                    action.label
+                  )}
+                  {chosenOption ? (
+                    <span className="sr-only">
+                      <Trans>Your answer</Trans>
+                    </span>
+                  ) : null}
+                </OptionRow>
+              ))}
+          {optionsClosed && !chosenOption ? (
+            <span className="sr-only">
+              {block.expired ? t`Expired` : answered ? t`Answered` : t`Dismissed`}
+            </span>
           ) : null}
         </div>
       ) : typedAnswer ? (

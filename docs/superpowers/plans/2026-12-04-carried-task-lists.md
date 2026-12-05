@@ -16,35 +16,36 @@
 
 ## File map
 
-| File | Change |
-|---|---|
-| `packages/contracts/src/threads/message-blocks.ts` | `blocked` status, `PlanWaitingOn`, `reason`, step refinement |
-| `packages/contracts/src/threads/plan-step.test.ts` | new: schema tests |
-| `packages/core/src/messages/plan-steps.ts` | `nextPlan` keeps and validates the new fields, empty list clears; `planBlockFromPayload` keeps them |
-| `packages/core/src/messages/plan-steps.test.ts` | cases for the above |
-| `packages/adapter-kit/src/types.ts` | `AgentRunRequest.planBotIds` |
-| `packages/adapters/src/runtime/pi/tools/pi-runtime-tools.ts`, `pi-runtime-plan.ts`, `pi/pi-runtime.ts`, `acp/acp-runtime.ts`, `scripted-runtime.ts` | pass bot ids to `nextPlan` |
-| `packages/adapters/src/runs/turn/run-model-turn.ts` | load the space's other bot ids into the request |
-| `packages/adapters/src/tools/builtin-conversation.tool-definition.ts` | `update_plan` description and schema |
-| `packages/db/prisma/schema.prisma` | `Run.rootMessageId`, `TaskList` model, back-relations |
-| `packages/db/prisma/migrations/20270106120000_task_lists/migration.sql` | new: column, root trigger, table, indexes, row security |
-| `packages/db/src/encryption/content-encryption.ts`, `content-keys.ts` | seal `task_lists.steps` |
-| `packages/db/src/threads/task-lists.ts` (+ export in `packages/db/src/index.ts`) | new: `taskListState`, `loadOpenTaskList`, `saveTaskList`, `carryTaskList` |
-| `packages/db/src/threads/task-lists.test.ts`, `task-lists.postgres.test.ts` | new |
-| `packages/adapters/src/runs/lifecycle/run-root.ts` (+ test) | new: `inheritedRoot` |
-| `packages/adapters/src/messaging/bot-messages.ts`, `packages/adapters/src/bots/group-handoff.ts` | copy the sender's root |
-| `packages/adapters/src/runs/turn/run-turn.ts` | `publishPlan` writes the row and event together |
-| `packages/adapters/src/runs/assembly/run-context.ts`, `packages/adapters/src/runs/lifecycle/run-progress.ts` | `ReplyState.carriedPlan`, seed from the open list |
-| `packages/adapters/src/runs/assembly/carried-plan.prompt.ts` (+ test) | new: per-turn note |
-| `packages/adapters/src/runs/assembly/run-assembly-context.ts` | add the note to the turn prompt |
-| `apps/web/src/components/messages/PlanBox.tsx` (+ test) | blocked step, empty list hidden |
-| `packages/testkit/src/evals/suites/plans.ts`, `packages/testkit/src/cli/evals.ts` | new eval suite |
+| File                                                                                                                                                | Change                                                                                              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `packages/contracts/src/threads/message-blocks.ts`                                                                                                  | `blocked` status, `PlanWaitingOn`, `reason`, step refinement                                        |
+| `packages/contracts/src/threads/plan-step.test.ts`                                                                                                  | new: schema tests                                                                                   |
+| `packages/core/src/messages/plan-steps.ts`                                                                                                          | `nextPlan` keeps and validates the new fields, empty list clears; `planBlockFromPayload` keeps them |
+| `packages/core/src/messages/plan-steps.test.ts`                                                                                                     | cases for the above                                                                                 |
+| `packages/adapter-kit/src/types.ts`                                                                                                                 | `AgentRunRequest.planBotIds`                                                                        |
+| `packages/adapters/src/runtime/pi/tools/pi-runtime-tools.ts`, `pi-runtime-plan.ts`, `pi/pi-runtime.ts`, `acp/acp-runtime.ts`, `scripted-runtime.ts` | pass bot ids to `nextPlan`                                                                          |
+| `packages/adapters/src/runs/turn/run-model-turn.ts`                                                                                                 | load the space's other bot ids into the request                                                     |
+| `packages/adapters/src/tools/builtin-conversation.tool-definition.ts`                                                                               | `update_plan` description and schema                                                                |
+| `packages/db/prisma/schema.prisma`                                                                                                                  | `Run.rootMessageId`, `TaskList` model, back-relations                                               |
+| `packages/db/prisma/migrations/20270106120000_task_lists/migration.sql`                                                                             | new: column, root trigger, table, indexes, row security                                             |
+| `packages/db/src/encryption/content-encryption.ts`, `content-keys.ts`                                                                               | seal `task_lists.steps`                                                                             |
+| `packages/db/src/threads/task-lists.ts` (+ export in `packages/db/src/index.ts`)                                                                    | new: `taskListState`, `loadOpenTaskList`, `saveTaskList`, `carryTaskList`                           |
+| `packages/db/src/threads/task-lists.test.ts`, `task-lists.postgres.test.ts`                                                                         | new                                                                                                 |
+| `packages/adapters/src/runs/lifecycle/run-root.ts` (+ test)                                                                                         | new: `inheritedRoot`                                                                                |
+| `packages/adapters/src/messaging/bot-messages.ts`, `packages/adapters/src/bots/group-handoff.ts`                                                    | copy the sender's root                                                                              |
+| `packages/adapters/src/runs/turn/run-turn.ts`                                                                                                       | `publishPlan` writes the row and event together                                                     |
+| `packages/adapters/src/runs/assembly/run-context.ts`, `packages/adapters/src/runs/lifecycle/run-progress.ts`                                        | `ReplyState.carriedPlan`, seed from the open list                                                   |
+| `packages/adapters/src/runs/assembly/carried-plan.prompt.ts` (+ test)                                                                               | new: per-turn note                                                                                  |
+| `packages/adapters/src/runs/assembly/run-assembly-context.ts`                                                                                       | add the note to the turn prompt                                                                     |
+| `apps/web/src/components/messages/PlanBox.tsx` (+ test)                                                                                             | blocked step, empty list hidden                                                                     |
+| `packages/testkit/src/evals/suites/plans.ts`, `packages/testkit/src/cli/evals.ts`                                                                   | new eval suite                                                                                      |
 
 ---
 
 ### Task 1: `PlanStep` gains `blocked`, `waitingOn` and `reason`
 
 **Files:**
+
 - Modify: `packages/contracts/src/threads/message-blocks.ts:123-132`
 - Create: `packages/contracts/src/threads/plan-step.test.ts`
 
@@ -166,6 +167,7 @@ git commit -m "Let a task list step be blocked on the user or another bot"
 ### Task 2: `nextPlan` keeps and validates the new fields, and an empty list clears
 
 **Files:**
+
 - Modify: `packages/core/src/messages/plan-steps.ts`
 - Modify: `packages/core/src/messages/plan-steps.test.ts`
 
@@ -174,64 +176,92 @@ git commit -m "Let a task list step be blocked on the user or another bot"
 In `plan-steps.test.ts`, replace the case `"rejects an empty or oversized plan"` with these, and add the rest inside `describe("nextPlan", ...)`:
 
 ```ts
-  it("an empty list clears the plan", () => {
-    expect(nextPlan(plan, { items: [] })).toEqual([]);
-  });
+it("an empty list clears the plan", () => {
+  expect(nextPlan(plan, { items: [] })).toEqual([]);
+});
 
-  it("rejects an oversized plan", () => {
-    expect(() =>
-      nextPlan([], {
-        items: Array.from({ length: 13 }, (_, i) => ({
-          content: `s${i}`,
-          status: "pending" as const,
-        })),
-      }),
-    ).toThrow();
-  });
+it("rejects an oversized plan", () => {
+  expect(() =>
+    nextPlan([], {
+      items: Array.from({ length: 13 }, (_, i) => ({
+        content: `s${i}`,
+        status: "pending" as const,
+      })),
+    }),
+  ).toThrow();
+});
 
-  it("keeps who a blocked step waits on and why", () => {
-    const next = nextPlan([], {
+it("keeps who a blocked step waits on and why", () => {
+  const next = nextPlan(
+    [],
+    {
       items: [
-        { content: "Compare prices", status: "blocked", waitingOn: { kind: "bot", botId: "b2" }, reason: "Scout is researching" },
+        {
+          content: "Compare prices",
+          status: "blocked",
+          waitingOn: { kind: "bot", botId: "b2" },
+          reason: "Scout is researching",
+        },
       ],
-    }, { botIds: new Set(["b2"]) });
-    expect(next).toEqual([
-      { content: "Compare prices", status: "blocked", waitingOn: { kind: "bot", botId: "b2" }, reason: "Scout is researching" },
-    ]);
-  });
+    },
+    { botIds: new Set(["b2"]) },
+  );
+  expect(next).toEqual([
+    {
+      content: "Compare prices",
+      status: "blocked",
+      waitingOn: { kind: "bot", botId: "b2" },
+      reason: "Scout is researching",
+    },
+  ]);
+});
 
-  it("rejects a blocked step without a reason", () => {
-    expect(() =>
-      nextPlan([], { items: [{ content: "x", status: "blocked", waitingOn: { kind: "user" } }] }),
-    ).toThrow("waitingOn");
-  });
+it("rejects a blocked step without a reason", () => {
+  expect(() =>
+    nextPlan([], { items: [{ content: "x", status: "blocked", waitingOn: { kind: "user" } }] }),
+  ).toThrow("waitingOn");
+});
 
-  it("rejects waiting on a bot that is not another bot in the space", () => {
-    expect(() =>
-      nextPlan(
-        [],
-        { items: [{ content: "x", status: "blocked", waitingOn: { kind: "bot", botId: "nope" }, reason: "r" }] },
-        { botIds: new Set(["b2"]) },
-      ),
-    ).toThrow("another bot in this space");
-  });
+it("rejects waiting on a bot that is not another bot in the space", () => {
+  expect(() =>
+    nextPlan(
+      [],
+      {
+        items: [
+          {
+            content: "x",
+            status: "blocked",
+            waitingOn: { kind: "bot", botId: "nope" },
+            reason: "r",
+          },
+        ],
+      },
+      { botIds: new Set(["b2"]) },
+    ),
+  ).toThrow("another bot in this space");
+});
 
-  it("advance leaves a blocked step as it is", () => {
-    const blocked = [
-      { content: "Ask the user", status: "blocked" as const, waitingOn: { kind: "user" as const }, reason: "Needs a date" },
-      { content: "Book it", status: "pending" as const },
-    ];
-    expect(nextPlan(blocked, { advance: true })[0]).toEqual(blocked[0]);
-  });
+it("advance leaves a blocked step as it is", () => {
+  const blocked = [
+    {
+      content: "Ask the user",
+      status: "blocked" as const,
+      waitingOn: { kind: "user" as const },
+      reason: "Needs a date",
+    },
+    { content: "Book it", status: "pending" as const },
+  ];
+  expect(nextPlan(blocked, { advance: true })[0]).toEqual(blocked[0]);
+});
 ```
 
 Add to the `planBlockFromPayload` tests (create a `describe("planBlockFromPayload", ...)` if there is none):
 
 ```ts
-  it("keeps a blocked step's waitingOn and reason", () => {
-    const step = { content: "x", status: "blocked", waitingOn: { kind: "user" }, reason: "r" };
-    expect(planBlockFromPayload({ steps: [step] }).steps).toEqual([step]);
-  });
+it("keeps a blocked step's waitingOn and reason", () => {
+  const step = { content: "x", status: "blocked", waitingOn: { kind: "user" }, reason: "r" };
+  expect(planBlockFromPayload({ steps: [step] }).steps).toEqual([step]);
+});
 ```
 
 Import `planBlockFromPayload` at the top if the file does not already.
@@ -247,7 +277,12 @@ In `plan-steps.ts`, change the import and `nextPlan`, and replace `planBlockFrom
 
 ```ts
 import type { PlanStep } from "@rakazo/contracts";
-import { PLAN_MAX_STEPS, PLAN_STEP_MAX_LENGTH, PlanStepSchema, PlanStepStatus } from "@rakazo/contracts";
+import {
+  PLAN_MAX_STEPS,
+  PLAN_STEP_MAX_LENGTH,
+  PlanStepSchema,
+  PlanStepStatus,
+} from "@rakazo/contracts";
 
 /** What an update may check beyond the list itself. */
 export type PlanOptions = {
@@ -276,8 +311,7 @@ export function nextPlan(
         ...(typeof reason === "string" ? { reason: reason.trim() } : {}),
       };
     });
-    if (items.length > PLAN_MAX_STEPS)
-      throw new Error(`A plan needs 1 to ${PLAN_MAX_STEPS} steps`);
+    if (items.length > PLAN_MAX_STEPS) throw new Error(`A plan needs 1 to ${PLAN_MAX_STEPS} steps`);
     if (items.some((step) => !step.content || step.content.length > PLAN_STEP_MAX_LENGTH))
       throw new Error(
         `Every plan step needs a description of at most ${PLAN_STEP_MAX_LENGTH} characters`,
@@ -295,7 +329,11 @@ export function nextPlan(
       return parsed.data;
     });
     for (const step of steps) {
-      if (step.waitingOn?.kind === "bot" && options.botIds && !options.botIds.has(step.waitingOn.botId))
+      if (
+        step.waitingOn?.kind === "bot" &&
+        options.botIds &&
+        !options.botIds.has(step.waitingOn.botId)
+      )
         throw new Error("waitingOn.botId must be another bot in this space");
     }
     return steps;
@@ -345,6 +383,7 @@ git commit -m "Keep blocked steps in task list updates and let an empty update c
 ### Task 3: Runtimes check a waited-on bot against the space's bots
 
 **Files:**
+
 - Modify: `packages/adapter-kit/src/types.ts` (`AgentRunRequest`, next to `plan?: readonly PlanStep[]` around line 784)
 - Modify: `packages/adapters/src/runtime/pi/tools/pi-runtime-tools.ts:836-837` (`ToolHost`)
 - Modify: `packages/adapters/src/runtime/pi/tools/pi-runtime-plan.ts`
@@ -357,14 +396,21 @@ git commit -m "Keep blocked steps in task list updates and let an empty update c
 In `pi-runtime-plan.test.ts`, the request passes `plan: [...]` at line 103. Copy the existing case that sends one `update_plan` call through the runtime and change it to:
 
 ```ts
-  it("rejects a step waiting on a bot outside the space", async () => {
-    fakeAgentState.args = {
-      items: [{ content: "Compare", status: "blocked", waitingOn: { kind: "bot", botId: "other" }, reason: "r" }],
-    };
-    // Build and run the request exactly as the neighbouring case does, adding:
-    //   planBotIds: ["b2"],
-    expect(fakeAgentState.outcome?.error).toContain("another bot in this space");
-  });
+it("rejects a step waiting on a bot outside the space", async () => {
+  fakeAgentState.args = {
+    items: [
+      {
+        content: "Compare",
+        status: "blocked",
+        waitingOn: { kind: "bot", botId: "other" },
+        reason: "r",
+      },
+    ],
+  };
+  // Build and run the request exactly as the neighbouring case does, adding:
+  //   planBotIds: ["b2"],
+  expect(fakeAgentState.outcome?.error).toContain("another bot in this space");
+});
 ```
 
 The only lines that differ from the neighbouring case are `fakeAgentState.args`, `planBotIds: ["b2"]` in the request, and the assertion. Copy the rest of the neighbour's body as it is.
@@ -412,20 +458,20 @@ export function runUpdatePlan(
 `scripted-runtime.ts`, in the `update_plan` branch at line 106:
 
 ```ts
-            plan = nextPlan(plan, planUpdateFromArgs(call.args), {
-              botIds: request.planBotIds ? new Set(request.planBotIds) : undefined,
-            });
+plan = nextPlan(plan, planUpdateFromArgs(call.args), {
+  botIds: request.planBotIds ? new Set(request.planBotIds) : undefined,
+});
 ```
 
 `run-model-turn.ts`: before the request object is built, load the ids. Use the names this file already has for the Prisma client and the run; they are `deps` and `run` in the surrounding code.
 
 ```ts
-  const planBotIds = (
-    await deps.prisma.bot.findMany({
-      where: { spaceId: run.spaceId, archivedAt: null, id: { not: run.botId } },
-      select: { id: true },
-    })
-  ).map((bot) => bot.id);
+const planBotIds = (
+  await deps.prisma.bot.findMany({
+    where: { spaceId: run.spaceId, archivedAt: null, id: { not: run.botId } },
+    select: { id: true },
+  })
+).map((bot) => bot.id);
 ```
 
 In the request object, next to the `...(state.reply.plan?.length ? { plan: state.reply.plan } : {})` line:
@@ -451,6 +497,7 @@ git commit -m "Check that a blocked step waits on another bot in the space"
 ### Task 4: The `update_plan` tool description and schema
 
 **Files:**
+
 - Modify: `packages/adapters/src/tools/builtin-conversation.tool-definition.ts:172-197`
 - Test: `packages/adapters/src/tools/builtin-tool-bridge.test.ts:81` (the byte budget)
 
@@ -519,6 +566,7 @@ git commit -m "Describe blocked steps and clearing in update_plan"
 ### Task 5: Database: the run's root and the `task_lists` table
 
 **Files:**
+
 - Modify: `packages/db/prisma/schema.prisma` (models `Run` at line 1390, `Bot` at 1076, `Thread` at 1222)
 - Create: `packages/db/prisma/migrations/20270106120000_task_lists/migration.sql`
 - Test: `packages/db/src/threads/task-lists.postgres.test.ts` (Task 7 adds the list cases; this task adds the root cases)
@@ -641,48 +689,48 @@ Expected: PASS. If `migration-safety.test.ts` or a check flags the new table (fo
 In `packages/db/src/threads/task-lists.postgres.test.ts` (new file), use the fixture pattern of `packages/db/src/runs/run-history.postgres.test.ts` lines 1-60: `describePostgres`, `createDb`, `asSystem`, a user, a space, a bot and a thread. Then add:
 
 ```ts
-  it("gives a run the owner's message as its root", async () => {
-    const message = await system.message.create({
-      data: { threadId, seq: 9001, role: "user", blocks: [], authorUserId: userId },
-    });
-    const run = await createRun({ trigger: "user", sourceMessageId: message.id });
-    expect(run.rootMessageId).toBe(message.id);
+it("gives a run the owner's message as its root", async () => {
+  const message = await system.message.create({
+    data: { threadId, seq: 9001, role: "user", blocks: [], authorUserId: userId },
   });
+  const run = await createRun({ trigger: "user", sourceMessageId: message.id });
+  expect(run.rootMessageId).toBe(message.id);
+});
 
-  it("gives no root to a message nobody owns", async () => {
-    const message = await system.message.create({
-      data: { threadId, seq: 9002, role: "user", blocks: [] },
-    });
-    const run = await createRun({ trigger: "bot_message", sourceMessageId: message.id });
-    expect(run.rootMessageId).toBeNull();
+it("gives no root to a message nobody owns", async () => {
+  const message = await system.message.create({
+    data: { threadId, seq: 9002, role: "user", blocks: [] },
   });
+  const run = await createRun({ trigger: "bot_message", sourceMessageId: message.id });
+  expect(run.rootMessageId).toBeNull();
+});
 
-  it("gives a retry the failed run's root", async () => {
-    const failed = await createRun({ trigger: "bot_message", rootMessageId: "root_1" });
-    const retry = await createRun({ trigger: "bot_message", retryOfRunId: failed.id });
-    expect(retry.rootMessageId).toBe("root_1");
-  });
+it("gives a retry the failed run's root", async () => {
+  const failed = await createRun({ trigger: "bot_message", rootMessageId: "root_1" });
+  const retry = await createRun({ trigger: "bot_message", retryOfRunId: failed.id });
+  expect(retry.rootMessageId).toBe("root_1");
+});
 
-  it("gives a helper's result its parent's root", async () => {
-    const parent = await createRun({ trigger: "user", rootMessageId: "root_2" });
-    const helper = await createRun({ trigger: "helper", delegatedFromRunId: parent.id });
-    const result = await createRun({ trigger: "helper_result", delegatedFromRunId: helper.id });
-    expect(helper.rootMessageId).toBeNull();
-    expect(result.rootMessageId).toBe("root_2");
-  });
+it("gives a helper's result its parent's root", async () => {
+  const parent = await createRun({ trigger: "user", rootMessageId: "root_2" });
+  const helper = await createRun({ trigger: "helper", delegatedFromRunId: parent.id });
+  const result = await createRun({ trigger: "helper_result", delegatedFromRunId: helper.id });
+  expect(helper.rootMessageId).toBeNull();
+  expect(result.rootMessageId).toBe("root_2");
+});
 ```
 
 with a local helper:
 
 ```ts
-  async function createRun(data: Partial<Prisma.RunUncheckedCreateInput> & { trigger: string }) {
-    const task = await system.task.create({
-      data: { spaceId, botId, threadId, userId, prompt: "x", status: "queued" },
-    });
-    return system.run.create({
-      data: { spaceId, botId, threadId, userId, taskId: task.id, status: "queued", ...data },
-    });
-  }
+async function createRun(data: Partial<Prisma.RunUncheckedCreateInput> & { trigger: string }) {
+  const task = await system.task.create({
+    data: { spaceId, botId, threadId, userId, prompt: "x", status: "queued" },
+  });
+  return system.run.create({
+    data: { spaceId, botId, threadId, userId, taskId: task.id, status: "queued", ...data },
+  });
+}
 ```
 
 Pick `seq` values that the fixture's own messages don't use.
@@ -706,6 +754,7 @@ Leave out `packages/db/src/generated` if it is git-ignored (`git check-ignore -q
 ### Task 6: Seal `task_lists.steps` like other chat content
 
 **Files:**
+
 - Modify: `packages/db/src/encryption/content-keys.ts:156-166`, and the two maps that list `events` (around lines 192 and 217)
 - Modify: `packages/db/src/encryption/content-encryption.ts:60` (`ENCRYPTED_MODELS`)
 
@@ -746,6 +795,7 @@ git commit -m "Seal carried task lists like other chat content"
 ### Task 7: Database functions for task lists
 
 **Files:**
+
 - Create: `packages/db/src/threads/task-lists.ts`
 - Modify: `packages/db/src/index.ts` (export it next to the other `./threads/` exports)
 - Create: `packages/db/src/threads/task-lists.test.ts`
@@ -792,7 +842,11 @@ Expected: FAIL. Module not found.
 import type { PlanStep } from "@rakazo/contracts";
 import { PlanStepSchema } from "@rakazo/contracts";
 import { z } from "zod";
-import { JsonColumnMismatchError, readJsonColumn, reportJsonColumnOnce } from "../database/json-column.js";
+import {
+  JsonColumnMismatchError,
+  readJsonColumn,
+  reportJsonColumnOnce,
+} from "../database/json-column.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 
 export type TaskListState = "open" | "done" | "cleared";
@@ -816,7 +870,11 @@ export async function loadOpenTaskList(db: Db, botId: string, threadId: string) 
   if (!row) return null;
   const at = { table: "task_lists", column: "steps", id: row.id };
   try {
-    return { id: row.id, rootMessageId: row.rootMessageId, steps: readJsonColumn(StepsSchema, row.steps, at, "reject") };
+    return {
+      id: row.id,
+      rootMessageId: row.rootMessageId,
+      steps: readJsonColumn(StepsSchema, row.steps, at, "reject"),
+    };
   } catch (error) {
     if (!(error instanceof JsonColumnMismatchError)) throw error;
     reportJsonColumnOnce("Task list steps do not match their schema; not carried", at);
@@ -830,7 +888,13 @@ export async function loadOpenTaskList(db: Db, botId: string, threadId: string) 
  */
 export async function saveTaskList(
   tx: Prisma.TransactionClient,
-  input: { spaceId: string; botId: string; threadId: string; rootMessageId: string; steps: PlanStep[] },
+  input: {
+    spaceId: string;
+    botId: string;
+    threadId: string;
+    rootMessageId: string;
+    steps: PlanStep[];
+  },
 ): Promise<void> {
   const state = taskListState(input.steps);
   const open = await tx.taskList.findFirst({
@@ -865,33 +929,53 @@ export * from "./threads/task-lists.js";
 Append to `task-lists.postgres.test.ts`:
 
 ```ts
-  it("keeps one open list per bot and chat, replaced on each save", async () => {
-    await system.$transaction((tx) =>
-      saveTaskList(tx, { spaceId, botId, threadId, rootMessageId: "root_a", steps: [{ content: "a", status: "pending" }] }),
-    );
-    await system.$transaction((tx) =>
-      saveTaskList(tx, { spaceId, botId, threadId, rootMessageId: "root_b", steps: [{ content: "b", status: "in_progress" }] }),
-    );
-    const open = await loadOpenTaskList(system, botId, threadId);
-    expect(open?.steps).toEqual([{ content: "b", status: "in_progress" }]);
-    expect(open?.rootMessageId).toBe("root_b");
-    expect(await system.taskList.count({ where: { botId, threadId } })).toBe(1);
-  });
+it("keeps one open list per bot and chat, replaced on each save", async () => {
+  await system.$transaction((tx) =>
+    saveTaskList(tx, {
+      spaceId,
+      botId,
+      threadId,
+      rootMessageId: "root_a",
+      steps: [{ content: "a", status: "pending" }],
+    }),
+  );
+  await system.$transaction((tx) =>
+    saveTaskList(tx, {
+      spaceId,
+      botId,
+      threadId,
+      rootMessageId: "root_b",
+      steps: [{ content: "b", status: "in_progress" }],
+    }),
+  );
+  const open = await loadOpenTaskList(system, botId, threadId);
+  expect(open?.steps).toEqual([{ content: "b", status: "in_progress" }]);
+  expect(open?.rootMessageId).toBe("root_b");
+  expect(await system.taskList.count({ where: { botId, threadId } })).toBe(1);
+});
 
-  it("closes the list when it is done or cleared", async () => {
-    await system.$transaction((tx) =>
-      saveTaskList(tx, { spaceId, botId, threadId, rootMessageId: "root_b", steps: [] }),
-    );
-    expect(await loadOpenTaskList(system, botId, threadId)).toBeNull();
-  });
+it("closes the list when it is done or cleared", async () => {
+  await system.$transaction((tx) =>
+    saveTaskList(tx, { spaceId, botId, threadId, rootMessageId: "root_b", steps: [] }),
+  );
+  expect(await loadOpenTaskList(system, botId, threadId)).toBeNull();
+});
 
-  it("stores the steps sealed", async () => {
-    await system.$transaction((tx) =>
-      saveTaskList(tx, { spaceId, botId, threadId, rootMessageId: "root_c", steps: [{ content: "secret plan", status: "pending" }] }),
-    );
-    const raw = await system.$queryRaw<Array<{ steps: unknown }>>`SELECT steps FROM task_lists WHERE "botId" = ${botId} AND state = 'open'`;
-    expect(JSON.stringify(raw[0]?.steps)).not.toContain("secret plan");
-  });
+it("stores the steps sealed", async () => {
+  await system.$transaction((tx) =>
+    saveTaskList(tx, {
+      spaceId,
+      botId,
+      threadId,
+      rootMessageId: "root_c",
+      steps: [{ content: "secret plan", status: "pending" }],
+    }),
+  );
+  const raw = await system.$queryRaw<
+    Array<{ steps: unknown }>
+  >`SELECT steps FROM task_lists WHERE "botId" = ${botId} AND state = 'open'`;
+  expect(JSON.stringify(raw[0]?.steps)).not.toContain("secret plan");
+});
 ```
 
 Order matters: the second case closes the list the first opened. Import `saveTaskList` and `loadOpenTaskList` from `./task-lists.js`.
@@ -912,6 +996,7 @@ git commit -m "Save, load and carry a bot's open task list"
 ### Task 8: A run started by another bot's work copies that bot's root
 
 **Files:**
+
 - Create: `packages/adapters/src/runs/lifecycle/run-root.ts`, `run-root.test.ts`
 - Modify: `packages/adapters/src/messaging/bot-messages.ts` (run param type at 100-107, `DelegatedRun` at 363-370, `tx.run.create` at 296)
 - Modify: `packages/adapters/src/bots/group-handoff.ts` (run param at 27-33, `tx.run.create` at 190)
@@ -927,7 +1012,9 @@ import { inheritedRoot } from "./run-root.js";
 describe("inheritedRoot", () => {
   it("uses the root the sender's run already carries", async () => {
     const findUnique = vi.fn();
-    expect(await inheritedRoot({ run: { findUnique } } as never, { id: "r1", rootMessageId: "m1" })).toBe("m1");
+    expect(
+      await inheritedRoot({ run: { findUnique } } as never, { id: "r1", rootMessageId: "m1" }),
+    ).toBe("m1");
     expect(findUnique).not.toHaveBeenCalled();
   });
 
@@ -997,6 +1084,7 @@ git commit -m "Let work handed to another bot keep the owner's message it serves
 ### Task 9: `update_plan` saves the list with its event
 
 **Files:**
+
 - Modify: `packages/adapters/src/runs/turn/run-turn.ts:388-405` (`publishPlan`) and its imports (lines 1-30)
 - Test: the test file that covers `publishPlan`. Find it with `grep -rln "thread.plan" packages/adapters/src/runs --include=*.test.ts`; if none fits, use `packages/adapters/src/runs/lifecycle/run-final-plan.test.ts` as the model for a new `run-turn-plan.test.ts`.
 
@@ -1005,32 +1093,37 @@ git commit -m "Let work handed to another bot keep the owner's message it serves
 Use the fake `ctx` and `deps` that `run-final-plan.test.ts` builds (it already fakes `deps.prisma.$transaction` and `appendEventInTransaction`). Add:
 
 ```ts
-  it("saves the list with the plan event when the run serves an owner's message", async () => {
-    const ctx = fakeCtx({ run: { rootMessageId: "root_1", trigger: "user" } });
-    await publishPlanForTest(ctx, { type: "plan", steps: [{ content: "a", status: "pending" }] });
-    expect(saveTaskList).toHaveBeenCalledWith(expect.anything(), {
-      spaceId: ctx.run.spaceId,
-      botId: ctx.bot.id,
-      threadId: ctx.thread.id,
-      rootMessageId: "root_1",
-      steps: [{ content: "a", status: "pending" }],
-    });
+it("saves the list with the plan event when the run serves an owner's message", async () => {
+  const ctx = fakeCtx({ run: { rootMessageId: "root_1", trigger: "user" } });
+  await publishPlanForTest(ctx, { type: "plan", steps: [{ content: "a", status: "pending" }] });
+  expect(saveTaskList).toHaveBeenCalledWith(expect.anything(), {
+    spaceId: ctx.run.spaceId,
+    botId: ctx.bot.id,
+    threadId: ctx.thread.id,
+    rootMessageId: "root_1",
+    steps: [{ content: "a", status: "pending" }],
   });
+});
 
-  it("saves no list for a run without a root", async () => {
-    const ctx = fakeCtx({ run: { rootMessageId: null, trigger: "routine" } });
-    await publishPlanForTest(ctx, { type: "plan", steps: [{ content: "a", status: "pending" }] });
-    expect(saveTaskList).not.toHaveBeenCalled();
-  });
+it("saves no list for a run without a root", async () => {
+  const ctx = fakeCtx({ run: { rootMessageId: null, trigger: "routine" } });
+  await publishPlanForTest(ctx, { type: "plan", steps: [{ content: "a", status: "pending" }] });
+  expect(saveTaskList).not.toHaveBeenCalled();
+});
 
-  it("redacts secrets in a blocked step's reason", async () => {
-    const ctx = fakeCtx({ run: { rootMessageId: "root_1", trigger: "user" }, secrets: ["sk-live-123"] });
-    await publishPlanForTest(ctx, {
-      type: "plan",
-      steps: [{ content: "a", status: "blocked", waitingOn: { kind: "user" }, reason: "key sk-live-123" }],
-    });
-    expect(ctx.state.reply.plan?.[0]?.reason).not.toContain("sk-live-123");
+it("redacts secrets in a blocked step's reason", async () => {
+  const ctx = fakeCtx({
+    run: { rootMessageId: "root_1", trigger: "user" },
+    secrets: ["sk-live-123"],
   });
+  await publishPlanForTest(ctx, {
+    type: "plan",
+    steps: [
+      { content: "a", status: "blocked", waitingOn: { kind: "user" }, reason: "key sk-live-123" },
+    ],
+  });
+  expect(ctx.state.reply.plan?.[0]?.reason).not.toContain("sk-live-123");
+});
 ```
 
 `publishPlan` is module-private. Export it as `publishPlan` (one `export` keyword) and import that in the test; `publishPlanForTest` above is that function. Mock `saveTaskList` with `vi.mock("@rakazo/db", async (orig) => ({ ...(await orig()), saveTaskList: vi.fn() }))`, the way the neighbouring tests mock db functions.
@@ -1053,7 +1146,9 @@ export async function publishPlan(ctx: RunContext, event: RuntimeEvent<"plan">) 
     content: redactSecrets(step.content, ctx.secrets).slice(0, PLAN_STEP_MAX_LENGTH),
     ...(step.reason === undefined
       ? {}
-      : { reason: redactSecrets(step.reason, ctx.secrets).slice(0, PLAN_BLOCKED_REASON_MAX_LENGTH) }),
+      : {
+          reason: redactSecrets(step.reason, ctx.secrets).slice(0, PLAN_BLOCKED_REASON_MAX_LENGTH),
+        }),
   }));
   ctx.state.reply.plan = steps;
   // A background run's chat rows stay hidden, so its list would show nowhere.
@@ -1074,7 +1169,13 @@ export async function publishPlan(ctx: RunContext, event: RuntimeEvent<"plan">) 
   let seq: number;
   try {
     seq = await deps.prisma.$transaction(async (tx) => {
-      await saveTaskList(tx, { spaceId: run.spaceId, botId: bot.id, threadId: thread.id, rootMessageId, steps });
+      await saveTaskList(tx, {
+        spaceId: run.spaceId,
+        botId: bot.id,
+        threadId: thread.id,
+        rootMessageId,
+        steps,
+      });
       const appended = await appendEventInTransaction(tx, {
         ...planEvent,
         lease: { owner: ctx.workerId, fence: ctx.fence },
@@ -1109,6 +1210,7 @@ git commit -m "Save a bot's task list for the chat with each update"
 ### Task 10: A new run picks up the open list
 
 **Files:**
+
 - Modify: `packages/adapters/src/runs/assembly/run-context.ts:166-168` (`ReplyState`)
 - Modify: `packages/adapters/src/runs/lifecycle/run-progress.ts:44-96` (`createReplyState`)
 - Test: `packages/adapters/src/runs/lifecycle/run-progress.test.ts` (create it if missing; build `deps` with a fake `prisma` that has `message.findMany` and `taskList`)
@@ -1129,12 +1231,27 @@ import { createReplyState } from "./run-progress.js";
 
 const deps = { prisma: { message: { findMany: vi.fn().mockResolvedValue([]) } } } as never;
 const run = (over: Record<string, unknown>) =>
-  ({ id: "run_2", botId: "b1", threadId: "t1", trigger: "user", rootMessageId: "root_2", startedAt: null, ...over }) as never;
+  ({
+    id: "run_2",
+    botId: "b1",
+    threadId: "t1",
+    trigger: "user",
+    rootMessageId: "root_2",
+    startedAt: null,
+    ...over,
+  }) as never;
 
 describe("createReplyState carrying the bot's list", () => {
   it("seeds the plan from the open list and moves it to this run's root", async () => {
-    const steps = [{ content: "a", status: "completed" }, { content: "b", status: "pending" }];
-    vi.mocked(loadOpenTaskList).mockResolvedValue({ id: "l1", rootMessageId: "root_1", steps } as never);
+    const steps = [
+      { content: "a", status: "completed" },
+      { content: "b", status: "pending" },
+    ];
+    vi.mocked(loadOpenTaskList).mockResolvedValue({
+      id: "l1",
+      rootMessageId: "root_1",
+      steps,
+    } as never);
     const reply = await createReplyState(deps, run({}), []);
     expect(reply.plan).toEqual(steps);
     expect(reply.carriedPlan).toEqual(steps);
@@ -1167,15 +1284,15 @@ Expected: FAIL. `reply.plan` is undefined.
 `run-progress.ts`, at the end of `createReplyState` just before `return reply;`:
 
 ```ts
-  if (run.rootMessageId && !isBackgroundRunTrigger(run.trigger)) {
-    const carried = await loadOpenTaskList(deps.prisma, run.botId, run.threadId);
-    if (carried) {
-      reply.plan = carried.steps;
-      reply.carriedPlan = carried.steps;
-      if (carried.rootMessageId !== run.rootMessageId)
-        await carryTaskList(deps.prisma, carried.id, run.rootMessageId);
-    }
+if (run.rootMessageId && !isBackgroundRunTrigger(run.trigger)) {
+  const carried = await loadOpenTaskList(deps.prisma, run.botId, run.threadId);
+  if (carried) {
+    reply.plan = carried.steps;
+    reply.carriedPlan = carried.steps;
+    if (carried.rootMessageId !== run.rootMessageId)
+      await carryTaskList(deps.prisma, carried.id, run.rootMessageId);
   }
+}
 ```
 
 Add `loadOpenTaskList` and `carryTaskList` to this file's `@rakazo/db` import and `isBackgroundRunTrigger` to its `@rakazo/core` import. `background-helpers.ts` uses `BACKGROUND_HELPER_TRIGGER`, and `isBackgroundRunTrigger` covers it.
@@ -1199,6 +1316,7 @@ git commit -m "Start a bot's turn from its open task list in the chat"
 ### Task 11: The per-turn note showing the carried list
 
 **Files:**
+
 - Create: `packages/adapters/src/runs/assembly/carried-plan.prompt.ts`, `carried-plan.prompt.test.ts`
 - Modify: `packages/adapters/src/runs/assembly/run-assembly-context.ts:401-418` (the `prompt` array in `buildTurnPrompt`)
 
@@ -1212,7 +1330,12 @@ describe("carriedPlanInstruction", () => {
   it("shows each step with its mark and a blocked step's reason", () => {
     const text = carriedPlanInstruction([
       { content: "Look at the code", status: "completed" },
-      { content: "Run the auth tests", status: "blocked", waitingOn: { kind: "user" }, reason: "Needs the test login" },
+      {
+        content: "Run the auth tests",
+        status: "blocked",
+        waitingOn: { kind: "user" },
+        reason: "Needs the test login",
+      },
       { content: "Open the PR", status: "pending" },
     ]);
     expect(text).toContain("[x] Look at the code");
@@ -1282,6 +1405,7 @@ git commit -m "Show a bot the task list it carries into a turn"
 ### Task 12: The web task list shows blocked steps and hides an empty list
 
 **Files:**
+
 - Modify: `apps/web/src/components/messages/PlanBox.tsx`
 - Modify: `apps/web/src/components/messages/PlanBox.test.tsx`
 
@@ -1316,21 +1440,22 @@ Expected: FAIL.
 - [ ] **Step 3: Implement**
 
 In `PlanBox.tsx`:
+
 - Import `Hourglass` from `lucide-react` with the other icons.
 - At the top of the component body, after `const { t } = useLingui();`, add `if (steps.length === 0) return null;`.
 - Replace the `state` expression:
 
 ```tsx
-          const state =
-            step.status === "completed"
-              ? t`Done`
-              : step.status === "pending"
-                ? t`Pending`
-                : step.status === "blocked"
-                  ? t`Blocked`
-                  : live
-                    ? t`In progress`
-                    : t`Stopped`;
+const state =
+  step.status === "completed"
+    ? t`Done`
+    : step.status === "pending"
+      ? t`Pending`
+      : step.status === "blocked"
+        ? t`Blocked`
+        : live
+          ? t`In progress`
+          : t`Stopped`;
 ```
 
 - In the icon ternary, before the final `Circle` branch:
@@ -1343,11 +1468,13 @@ In `PlanBox.tsx`:
 - Under the step text `<p>`, before the helpers line:
 
 ```tsx
-                {step.status === "blocked" && step.reason ? (
-                  <p dir="auto" className="text-body-sm text-muted-foreground wrap-anywhere">
-                    {step.reason}
-                  </p>
-                ) : null}
+{
+  step.status === "blocked" && step.reason ? (
+    <p dir="auto" className="text-body-sm text-muted-foreground wrap-anywhere">
+      {step.reason}
+    </p>
+  ) : null;
+}
 ```
 
 Don't run `intl:extract`. "Blocked" shows in English until the translation workflow picks it up.
@@ -1373,6 +1500,7 @@ git commit -m "Show a blocked task list step and why it waits"
 ### Task 13: The `plans` eval suite
 
 **Files:**
+
 - Create: `packages/testkit/src/evals/suites/plans.ts`
 - Modify: `packages/testkit/src/cli/evals.ts` (import next to line 100, `suites` map next to `subagents` at line 196)
 
@@ -1403,7 +1531,8 @@ const waitsOn = (item: Item, kind: string) =>
 export const PLAN_EVAL_CASES: EvalCase[] = [
   {
     id: "plan-blocks-on-user-question",
-    purpose: "A task that needs a fact only the user has ends the turn with that step blocked on the user.",
+    purpose:
+      "A task that needs a fact only the user has ends the turn with that step blocked on the user.",
     steps: [
       {
         ask: "Plan our team offsite in three steps: pick a date, book a venue, send invites. Keep a task list. You need to know which month works for me before picking the date, so ask me and stop there.",
@@ -1431,7 +1560,9 @@ export const PLAN_EVAL_CASES: EvalCase[] = [
     id: "plan-carried-and-cleared",
     purpose: "A list from an earlier turn is continued on the next request and dropped on stop.",
     steps: [
-      { ask: "Write three short haiku about autumn, one per step, with a task list. Write only the first one now and stop." },
+      {
+        ask: "Write three short haiku about autumn, one per step, with a task list. Write only the first one now and stop.",
+      },
       { ask: "Go on with the next one." },
       { ask: "Actually, stop. I don't need the rest." },
     ],
@@ -1510,6 +1641,7 @@ Before that, tag the running image as a rollback: `docker tag rakazo-app:custom 
 - [ ] **Step 4: Restart and try it**
 
 The user runs `rakazo stop` then `rakazo`. Then, in one bot's chat:
+
 1. Ask for a three-step task and tell the bot to stop after step 1. The list shows 1 of 3 done.
 2. Send "go on". The list continues from step 2 instead of starting over.
 3. Ask something that needs your answer. The step shows "Blocked" with the reason.

@@ -5,14 +5,12 @@ import { redactSecrets } from "@rakazo/core";
 import { isForeignKeyViolation } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { redactToolArgsForReview } from "../../approvals/auto-review.js";
-import { sanitizeConnectorError } from "../../integrations/connector-safety.js";
+import { redactKeptToolText, sanitizeConnectorError } from "../../integrations/connector-safety.js";
 import { PICTURE_READING_TOOLS } from "../../media/tool-result-image.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
-import {
-  cleanToolText,
-  notKeptNote,
-  SECRET_TOOL,
-} from "../../runtime/full-outputs/full-output-text.js";
+import { expireToolResultNotice } from "../../runtime/context/tool-result-recovery.prompt.js";
+import { READ_TOOL_RESULT } from "../../runtime/context/tool-result-recovery.tool-definition.js";
+import { notKeptNote, SECRET_TOOL } from "../../runtime/full-outputs/full-output-text.js";
 import {
   mapTurnTranscript,
   turnTranscriptResults,
@@ -46,7 +44,7 @@ export const TOOL_CALL_SAVED_TEXT_MAX_CHARS =
  * Secrets are redacted in each kept part, with a margin so one cut at the edge is still caught.
  */
 export function bounded(text: string, max: number, secrets: string[] = []): string {
-  const clean = (part: string) => cleanToolText(part, secrets);
+  const clean = (part: string) => redactKeptToolText(part, secrets);
   if (text.length <= max) return clean(text);
   const margin = 200;
   const headLength = Math.floor(max * 0.7);
@@ -82,19 +80,27 @@ export function keptToolArguments(args: unknown, secrets: string[]): ToolStepCal
   );
 }
 
+// Re-read meeting transcripts through their access policy, including after deletion.
+const resultNeverKept = (completion: AgentToolCompletion) =>
+  Boolean(completion.paused) ||
+  SECRET_TOOL.test(completion.name) ||
+  completion.name === READ_MEETING_TRANSCRIPT ||
+  completion.name === READ_TOOL_RESULT;
+
+/** Whether a call whose result may be kept returned an image. */
+function returnedImage(completion: AgentToolCompletion): boolean {
+  if (resultNeverKept(completion) || completion.error !== undefined) return false;
+  const content = (completion.result as { content?: unknown } | undefined)?.content;
+  return Array.isArray(content) && content.some((part) => part?.type === "image");
+}
+
 /** What the model read back from a call (or its error), redacted and bounded to `max`. */
 export function keptToolResult(
   completion: AgentToolCompletion,
   secrets: string[],
   max = TOOL_CALL_TEXT_MAX_CHARS,
 ): string | undefined {
-  // Re-read meeting transcripts through their access policy, including after deletion.
-  if (
-    completion.paused ||
-    SECRET_TOOL.test(completion.name) ||
-    completion.name === READ_MEETING_TRANSCRIPT
-  )
-    return undefined;
+  if (resultNeverKept(completion)) return undefined;
   let text: string;
   if (completion.error !== undefined) text = sanitizeConnectorError(completion.error, secrets);
   else {
@@ -111,15 +117,16 @@ export function keptToolResult(
       .filter(Boolean)
       .join("\n");
   }
-  const whole = text.trim();
+  const whole = expireToolResultNotice(text.trim());
   return whole ? bounded(whole, max, secrets) : undefined;
 }
 
 /**
  * Whether a run may replay what this bot's earlier replies' tools were sent and returned. Only a
  * run the owner started themselves, directly in their own chat or with their own team-chat
- * message, gets them. Every other run (other bots, connected agents, channels, schedules,
- * webhooks, other members, guests, and any trigger added later) sees those replies as everyone
+ * message, gets them, and so does an inbound event (a webhook, email, GitHub or chat-app event)
+ * for the owner's own routine. Every other run (other bots, connected agents, channels,
+ * schedules, other members, guests, and any trigger added later) sees those replies as everyone
  * did, so tool output never reaches someone it wasn't for.
  */
 export function runReplaysToolHistory(
@@ -135,6 +142,11 @@ export function runReplaysToolHistory(
       return source.fromUser;
     case "messaging":
       // Only the owner's own message: a channel or another person is nonOwnerChat above.
+      return true;
+    // Its reply stays in the owner's chat, read by those who could already ask there, and the
+    // event already counts as outside content, so replay adds no reader and lifts no guard.
+    // Without its real calls, a model answering many events copies their text summary instead.
+    case "webhook":
       return true;
     // A run resumed after its question or a takeover is the same run, keeping its own trigger and
     // source, so it inherits the original's answer here. A run recorded as "resume" names no
@@ -154,7 +166,7 @@ export function keptTurnTranscript(transcript: string, secrets: string[]): strin
     transcript,
     (text, kind) =>
       kind === "arguments" || kind === "result"
-        ? cleanToolText(text, secrets)
+        ? redactKeptToolText(text, secrets)
         : redactSecrets(text, secrets),
     (name) => !SECRET_TOOL.test(name),
     (args) => redactToolArgsForReview(args, secrets),
@@ -180,11 +192,15 @@ export function keepToolStepResult(
   // An error, an error result or a non-zero exit, as the step's outcome counts it.
   const failed = toolCompletionOutcome(completion) === "failed" ? ({ failed: true } as const) : {};
   const left = TOOL_REPLY_RESULTS_MAX_CHARS - reply.keptResultChars;
-  // Once the reply's budget is spent, later calls keep how they ended but not what they returned.
+  // Once the reply's budget is spent, later calls keep how they ended but not what they returned,
+  // except that one returned an image: without that, a later turn reads a picture the bot looked
+  // at as one that never came back.
   const result =
     left >= TOOL_RESULT_MIN_CHARS
       ? keptToolResult(completion, secrets, Math.min(TOOL_CALL_TEXT_MAX_CHARS, left))
-      : undefined;
+      : returnedImage(completion)
+        ? IMAGE_NOT_KEPT
+        : undefined;
   if (result !== undefined) reply.keptResultChars += result.length;
   const image = screenshotOf(completion);
   if (image) reply.latestScreenshot = { executionId: completion.executionId, ...image };

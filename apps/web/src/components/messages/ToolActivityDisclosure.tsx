@@ -2,6 +2,7 @@ import { Plural, Trans } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
 import type { ThreadMessage, ToolStepCall } from "@rakazo/contracts";
 import { formatCompactDuration, toolCallSummary } from "@rakazo/core";
+import { Badge } from "@rakazo/ui-web/components/ui/badge";
 import { Button } from "@rakazo/ui-web/components/ui/button";
 import {
   Collapsible,
@@ -82,9 +83,9 @@ function RowText({
         </span>
       ) : null}
       {state === "failed" ? (
-        <span className="shrink-0 text-label text-destructive">
+        <Badge variant="destructive" className="shrink-0">
           <Trans>failed</Trans>
-        </span>
+        </Badge>
       ) : null}
     </>
   );

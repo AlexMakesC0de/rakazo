@@ -80,13 +80,13 @@ The job loads the ended run (the stalled run), its bot, its root and the bot's o
 
 **Otherwise**, steps are read one by one, and the first rule that applies wins:
 
-| Situation | Action |
-|---|---|
-| A step blocked on bot B, and B never had a run with this root | Nudge: B never received this; send it to B or unblock the step. |
-| A step blocked on bot B, B has no active or waiting run with this root, and B's list for the root is `done`, or B has no open list and its latest run with the root `completed` | Nudge: B has finished its part; continue. |
-| A step `pending` or `in_progress` | Nudge: continue from the first unfinished step (`unfinished_plan`). |
-| The stalled run `failed` (retryable kinds only, see above) | Nudge: retry from where you stopped (`failed_no_retry`). |
-| Only steps blocked on the user, or on bots that are still working or waiting | Nothing. |
+| Situation                                                                                                                                                                       | Action                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| A step blocked on bot B, and B never had a run with this root                                                                                                                   | Nudge: B never received this; send it to B or unblock the step.     |
+| A step blocked on bot B, B has no active or waiting run with this root, and B's list for the root is `done`, or B has no open list and its latest run with the root `completed` | Nudge: B has finished its part; continue.                           |
+| A step `pending` or `in_progress`                                                                                                                                               | Nudge: continue from the first unfinished step (`unfinished_plan`). |
+| The stalled run `failed` (retryable kinds only, see above)                                                                                                                      | Nudge: retry from where you stopped (`failed_no_retry`).            |
+| Only steps blocked on the user, or on bots that are still working or waiting                                                                                                    | Nothing.                                                            |
 
 A bot is only ever nudged from its own stalled run. A bot that stalls on its own part gets its own check when its own run ends. If two bots each have a step blocked on the other, neither rule applies, and both wait quietly.
 
@@ -134,6 +134,7 @@ Table `watcher_nudges`: `id`, `spaceId`, `botId`, `rootMessageId`, `stalledRunId
 ## Testing
 
 Part 1:
+
 - Root assignment at run creation, one case per bullet under "Root", including a retry, a connection follow-up, a held-steering continuation and a helper (null).
 - A typed answer to an ask card and a steering message create no new list and leave the current one open.
 - Carry: a later run with a root starts with the open list seeded and moves the list's root.
@@ -144,6 +145,7 @@ Part 1:
 - Evals, run before and after (none cover `update_plan` today): a task that waits on another bot ends with a step blocked on that bot; a turn ending in a question marks the step blocked on the user; a carried list gets continued, replaced on a change of direction, and cleared on "stop".
 
 Part 2:
+
 - One test per "nothing happens" condition and per table row, including mutual blocking and the user-caused-failure case with pending steps.
 - Caps and the progress check, including that toggling a step blocked does not count as progress.
 - A real-Postgres test: a status change to `completed` adds the job; the job writes one row and queues one `watcher_nudge` run; running it twice adds nothing; a helper run adds no job.
@@ -161,6 +163,7 @@ Round 1 removed `handoff_died`, `repeated_failure`, `long_silence`, steering-mes
 The user then asked for formal task lists that the watcher can read (Part 1), one list per bot.
 
 Round 2 changes:
+
 - Lists are carried per bot per chat instead of per request. A new message no longer closes older lists, so typed answers, steering and "looks good, continue" don't drop work. The bot replaces or clears its list itself.
 - Helpers don't touch the parent's list.
 - The list seeds the run's plan, because a note in the prompt alone can't continue it.

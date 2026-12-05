@@ -1,5 +1,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
+import { storedRoutinesStartedBy } from "@rakazo/adapters";
+import type { EventFieldValue, RoutineEvent } from "@rakazo/core";
+import { INBOUND_ROUTINE_MAX } from "@rakazo/core";
+import { spacePaused } from "@rakazo/db";
 import type { Hono } from "hono";
 import { readBoundedBytes } from "../http/http-body.js";
 import { githubEventMetadataPrompt } from "../messaging/inbound-delivery.prompt.js";
@@ -10,6 +14,7 @@ import {
   parseWebhookPayload,
   WEBHOOK_MAX_BODY_BYTES,
   webhookDeliveryResponse,
+  webhookMatchText,
 } from "./webhook-inbound.js";
 
 export function hasValidGithubSignature(
@@ -268,6 +273,70 @@ function githubDeliveryMetadata(
   return metadata;
 }
 
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value ? value : undefined;
+}
+
+/**
+ * A Git event as a routine's condition reads it, with the fields `ROUTINE_EVENT_FIELDS.git` names:
+ * the pull request a change, a comment or a CI run belongs to, the branch it is on, and how CI
+ * ended (a workflow run's, workflow job's, check suite's or check run's conclusion, or a status's
+ * or deployment status's state).
+ */
+export function githubRoutineEvent(
+  payload: Record<string, unknown>,
+  eventText: string,
+): RoutineEvent {
+  const pullRequest = record(payload.pull_request);
+  const issue = record(payload.issue);
+  const run =
+    record(payload.workflow_run) ??
+    record(payload.workflow_job) ??
+    record(payload.check_suite) ??
+    record(payload.check_run);
+  const runSuite = record(record(payload.check_run)?.check_suite);
+  const ref = text(payload.ref);
+  // A check run's pull requests can be listed on it, on its check suite, or both.
+  const runPulls = [run?.pull_requests, runSuite?.pull_requests].flatMap((list) =>
+    Array.isArray(list) ? list : [],
+  );
+  // A commit status names every branch that holds its commit.
+  const statusBranches = Array.isArray(payload.branches)
+    ? payload.branches.flatMap((branch) => text(record(branch)?.name) ?? [])
+    : [];
+  const pulls = [
+    ...new Set(
+      [
+        pullRequest?.number,
+        issue?.pull_request ? issue.number : undefined,
+        ...runPulls.map((pull) => record(pull)?.number),
+      ].filter((number): number is number => safeInteger(number) !== undefined),
+    ),
+  ];
+  const fields: Record<string, EventFieldValue | EventFieldValue[] | undefined> = {
+    action: text(payload.action),
+    repository: text(record(payload.repository)?.full_name),
+    pull_request: pulls.length ? pulls : undefined,
+    from: text(record(payload.sender)?.login),
+    branch:
+      (ref?.startsWith("refs/heads/") ? ref.slice("refs/heads/".length) : undefined) ??
+      (payload.ref_type === "branch" ? ref : undefined) ??
+      text(record(pullRequest?.head)?.ref) ??
+      text(run?.head_branch) ??
+      text(runSuite?.head_branch) ??
+      text(record(payload.deployment)?.ref) ??
+      (statusBranches.length ? statusBranches : undefined),
+    result:
+      text(run?.conclusion) ??
+      text(record(payload.deployment_status)?.state) ??
+      (statusBranches.length || safeSha(payload.sha) ? text(payload.state) : undefined),
+  };
+  return {
+    text: eventText,
+    field: (name) => (Object.hasOwn(fields, name) ? fields[name] : undefined),
+  };
+}
+
 export function formatGithubEventPrompt(event: string, payload: Record<string, unknown>): string {
   return githubEventMetadataPrompt(event, githubDeliveryMetadata(event, payload));
 }
@@ -304,6 +373,27 @@ export function mountGithubWebhookRoute(
     if (!hasValidGithubSignature(c.req.header("x-hub-signature-256"), target.expected, raw)) {
       return unauthorized();
     }
+    // A paused Space drops deliveries: accepted, so the sender does not retry them later.
+    if (await spacePaused(deps.prisma, target.bot.spaceId)) {
+      return c.json({ ok: true, ignored: true });
+    }
+
+    const candidates = await deps.prisma.routine.findMany({
+      where: {
+        botId: target.bot.id,
+        spaceId: target.bot.spaceId,
+        // The delivery runs as the bot's creator, so only their own routines may ride on it.
+        userId: target.bot.userId,
+        active: true,
+        githubEnabled: true,
+      },
+      select: { ...INBOUND_ROUTINE_SELECT, eventFilters: true },
+      // Repairs first, so newer any-event routines never crowd one out.
+      orderBy: [{ gitEventFilter: "desc" }, { updatedAt: "desc" }],
+    });
+    if (candidates.length === 0) {
+      return c.json({ ok: true, ignored: true });
+    }
 
     const contentType = c.req.header("content-type");
     // GitHub's default form content type sends the JSON in the `payload` field.
@@ -317,21 +407,15 @@ export function mountGithubWebhookRoute(
     const githubEvent = githubEventName(c.req.header("x-github-event"));
     const failedCi = failedCiDelivery(githubEvent, payload);
 
-    const githubRoutines = await deps.prisma.routine.findMany({
-      where: {
-        botId: target.bot.id,
-        spaceId: target.bot.spaceId,
-        // The delivery runs as the bot's creator, so only their own routines may ride on it.
-        userId: target.bot.userId,
-        active: true,
-        githubEnabled: true,
-        ...(failedCi ? {} : { gitEventFilter: "all" }),
-      },
-      select: INBOUND_ROUTINE_SELECT,
-      // Repairs first, so newer any-event routines never crowd one out of the five.
-      orderBy: [{ gitEventFilter: "desc" }, { updatedAt: "desc" }],
-      take: 5,
-    });
+    // Narrowed before the cap, so routines this event does not start never crowd out one it does.
+    // A form's payload field is already decoded into `body`, so it is read as JSON here. A
+    // routine for failed CI runs starts only on one of a same-repository pull request.
+    const githubRoutines = storedRoutinesStartedBy(
+      candidates.filter((routine) => failedCi || routine.gitEventFilter !== "failed_ci"),
+      "git",
+      githubRoutineEvent(payload, webhookMatchText(body, payload)),
+      INBOUND_ROUTINE_MAX,
+    );
     if (githubRoutines.length === 0) {
       return c.json({ ok: true, ignored: true });
     }

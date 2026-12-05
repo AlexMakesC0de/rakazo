@@ -1,9 +1,10 @@
+import { redactKeptToolText } from "../../../integrations/connector-safety.js";
 import {
   DIGEST_FIRST_LINES,
   DIGEST_LABEL,
   DIGEST_LAST_LINES,
 } from "../../context/runtime-context.prompt.js";
-import { agentResultTexts, cleanToolText, isShellResult } from "../full-output-text.js";
+import { agentResultTexts, isShellResult } from "../full-output-text.js";
 import { headLines, tailLines } from "./digest-text.js";
 import { jsonDigest } from "./json-digest.js";
 import { logDigest } from "./log-digest.js";
@@ -45,7 +46,7 @@ function cleanedJson(text: string, secrets: readonly string[]): unknown {
   if (start !== "{" && start !== "[") return undefined;
   const escaped = secrets.map((secret) => JSON.stringify(secret).slice(1, -1));
   try {
-    return JSON.parse(cleanToolText(text, [...secrets, ...escaped]));
+    return JSON.parse(redactKeptToolText(text, [...secrets, ...escaped]));
   } catch (error) {
     if (error instanceof SyntaxError) return undefined;
     throw error;

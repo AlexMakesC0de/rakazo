@@ -1,9 +1,15 @@
 import type { MemoryPromptBudget, MemoryPromptDocumentUse } from "@rakazo/contracts";
 import { isSharedProjectPagePath, MEMORY_INDEX_PATH, memoryMaxBytes } from "@rakazo/contracts";
 import { byteLength, escapePromptData, truncateUtf8 } from "@rakazo/core";
+import { botMemoryMaxBytes } from "@rakazo/core/node/bot-memory-limit";
 
-/** How much durable memory a prompt carries before the rest is left out. */
-export const AGENT_MEMORY_MAX_BYTES = 32 * 1024;
+/**
+ * How much durable memory a prompt carries before the rest is left out: 32 KB, or four times what
+ * a bot may write when that is more, so a full memory still leaves room for shared memory.
+ */
+export function agentMemoryMaxBytes(): number {
+  return Math.max(32 * 1024, 4 * botMemoryMaxBytes());
+}
 
 export type MemoryPromptDocument = {
   scope: "bot" | "user";
@@ -21,10 +27,10 @@ const SCOPE_LABELS = { bot: "Your memory", user: "Shared memory" } as const;
 const NEARLY_FULL_FREE_BYTES = 512;
 
 // The bot sees how full its memory is, so it tidies before a save is refused.
-function memoryUsage(used: number, max: number) {
-  const usage = `, ${used} of ${max} bytes`;
-  return max - used < NEARLY_FULL_FREE_BYTES
-    ? `${usage}, nearly full: make room in the same remember call by removing what ended or is outdated, merging duplicates and rewriting dated histories as how things now stand, never by abbreviating`
+function memoryUsage(used: number, limit: number) {
+  const usage = `, ${used} of ${limit} bytes`;
+  return limit - used < NEARLY_FULL_FREE_BYTES
+    ? `${usage}, nearly full: make room in the same remember call by rewriting any dated history, all of it, as how things now stand, removing what ended or is outdated and merging duplicates, never by abbreviating`
     : usage;
 }
 
@@ -34,7 +40,7 @@ function memoryUsage(used: number, max: number) {
  */
 export function buildAgentMemoryPrompt(
   input: readonly MemoryPromptDocument[],
-  maxBytes = AGENT_MEMORY_MAX_BYTES,
+  maxBytes = agentMemoryMaxBytes(),
 ): { text?: string; plan: MemoryPromptBudget } {
   const plan: MemoryPromptBudget = {
     limitBytes: maxBytes,
@@ -65,7 +71,10 @@ export function buildAgentMemoryPrompt(
     const usage =
       document.path === MEMORY_INDEX_PATH ||
       (document.scope === "user" && isSharedProjectPagePath(document.path))
-        ? memoryUsage(byteLength(document.content), memoryMaxBytes(document.scope, document.path))
+        ? memoryUsage(
+            byteLength(document.content),
+            memoryMaxBytes(document.scope, document.path, botMemoryMaxBytes()),
+          )
         : "";
     const heading = `${sections.length === 0 ? "" : "\n\n"}## ${SCOPE_LABELS[document.scope]}: ${escapePromptData(document.path)} (revision ${document.revision}${usage})\n`;
     const headingBytes = byteLength(heading);

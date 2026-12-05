@@ -34,47 +34,48 @@
 
 ## File structure
 
-| File | Responsibility |
-|---|---|
-| `packages/adapters/src/runtime/full-outputs/full-output-text.ts` (new) | `cleanToolText`, `SECRET_TOOL`, and rendering a result (shell, JSON, agent text parts) or context text as lines |
-| `packages/adapters/src/runtime/full-outputs/full-output-text.test.ts` (new) | Rendering tests |
-| `packages/adapters/src/runtime/full-outputs/full-outputs.ts` (new) | The `FullOutputs` store, its limits and ids, `outputLines`, `fullOutputOf`, `withFullOutputDetails` |
-| `packages/adapters/src/runtime/full-outputs/full-outputs.test.ts` (new) | Store tests |
-| `packages/adapters/src/runtime/full-outputs/read-output.ts` (new) | `read_output`'s ranges, find, caps and answer |
-| `packages/adapters/src/runtime/full-outputs/read-output.test.ts` (new) | `read_output` tests |
-| `packages/adapters/src/runtime/full-outputs/read-output.tool-definition.ts` (new) | `READ_OUTPUT` name, description and input schema |
-| `packages/adapters/src/runtime/full-outputs/full-output-keep.ts` (new) | Which results are kept, keeping at execute, context and shell time, the trailer part, splitting it off |
-| `packages/adapters/src/runtime/full-outputs/full-output-keep.test.ts` (new) | Keep rule tests |
-| `packages/adapters/src/runtime/context/runtime-context.prompt.ts` | Trailer, gone message and `read_output` headers |
-| `packages/adapters/src/runs/turn/tool-step-calls.ts` | Imports `cleanToolText` and `SECRET_TOOL` from the new module |
-| `packages/adapters/src/runtime/pi/tools/pi-runtime-tools.ts` | `ToolHost.fullOutputs`; keep before clipping; trailer; answer `read_output`; activity label |
-| `packages/adapters/src/runtime/pi/tools/pi-runtime-tool-dispatch.test.ts` | Delivery trailer and runtime-answered `read_output` |
-| `packages/adapters/src/runtime/pi/pi-runtime.ts` | Creates the store; passes it to the context policy and finished shells |
-| `packages/adapters/src/runtime/acp/acp-runtime.ts` | Creates the store; passes it to finished shells |
-| `packages/adapters/src/runtime/context/context-selection.ts` | `ContextMessage.details`, `keepFullOutput` option, trailer kept through truncation |
-| `packages/adapters/src/runtime/context/context-selection.test.ts` | Truncation trailer tests |
-| `packages/adapters/src/runtime/context/runtime-context.ts` | `fullOutputs` option; after-use trailer and keeping |
-| `packages/adapters/src/runtime/context/runtime-context.test.ts` | After-use trailer tests |
-| `packages/adapters/src/computers/sandbox/shell-command-stream.ts` | Keep and name each cut finished stream |
-| `packages/adapters/src/computers/sandbox/shell-command-stream.test.ts` | Finished stream test |
-| `packages/adapters/src/tools/builtin.tool-definition.ts` | Adds `readOutputTool` to `builtinAgentTools` |
-| `packages/adapters/src/tools/builtin-tool-bridge.ts` | `read_output` in `CORE_BUILTIN_TOOL_NAMES` |
-| `packages/adapters/src/tools/builtin-tool-bridge.test.ts` | Listed names and byte budget |
-| `packages/adapters/src/runs/tools/run-tool-selection.ts` | `READ_ONLY_AGENT_TOOLS`, `OWN_PROMPT_ONLY_TOOLS` |
-| `packages/adapters/src/runs/tools/run-tool-selection.test.ts` | Offered to helper, webhook and own-computer routine runs |
-| `packages/adapters/src/runs/executor/executor-readonly-approval.test.ts` | Own-computer routine's allowed list gains `read_output` |
-| `packages/contracts/src/bots/builtin-tools.ts` | `BUILTIN_TOOL_NAMES` |
-| `packages/core/src/runs/action-approval.ts` | `OUTSIDE_RUN_SAFE_BUILTIN_TOOLS` |
-| `packages/core/src/runs/action-approval.test.ts` | No approval in a webhook run |
-| `packages/core/src/avatars/logo-avatar-activity.ts` | `READING_TOOLS` |
-| `packages/testkit/src/evals/suites/full-outputs.ts` (new) | Eval case: read the cut log back instead of rerunning |
-| `packages/testkit/src/cli/evals.ts` | Registers the `full-outputs` suite |
+| File                                                                              | Responsibility                                                                                                  |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `packages/adapters/src/runtime/full-outputs/full-output-text.ts` (new)            | `cleanToolText`, `SECRET_TOOL`, and rendering a result (shell, JSON, agent text parts) or context text as lines |
+| `packages/adapters/src/runtime/full-outputs/full-output-text.test.ts` (new)       | Rendering tests                                                                                                 |
+| `packages/adapters/src/runtime/full-outputs/full-outputs.ts` (new)                | The `FullOutputs` store, its limits and ids, `outputLines`, `fullOutputOf`, `withFullOutputDetails`             |
+| `packages/adapters/src/runtime/full-outputs/full-outputs.test.ts` (new)           | Store tests                                                                                                     |
+| `packages/adapters/src/runtime/full-outputs/read-output.ts` (new)                 | `read_output`'s ranges, find, caps and answer                                                                   |
+| `packages/adapters/src/runtime/full-outputs/read-output.test.ts` (new)            | `read_output` tests                                                                                             |
+| `packages/adapters/src/runtime/full-outputs/read-output.tool-definition.ts` (new) | `READ_OUTPUT` name, description and input schema                                                                |
+| `packages/adapters/src/runtime/full-outputs/full-output-keep.ts` (new)            | Which results are kept, keeping at execute, context and shell time, the trailer part, splitting it off          |
+| `packages/adapters/src/runtime/full-outputs/full-output-keep.test.ts` (new)       | Keep rule tests                                                                                                 |
+| `packages/adapters/src/runtime/context/runtime-context.prompt.ts`                 | Trailer, gone message and `read_output` headers                                                                 |
+| `packages/adapters/src/runs/turn/tool-step-calls.ts`                              | Imports `cleanToolText` and `SECRET_TOOL` from the new module                                                   |
+| `packages/adapters/src/runtime/pi/tools/pi-runtime-tools.ts`                      | `ToolHost.fullOutputs`; keep before clipping; trailer; answer `read_output`; activity label                     |
+| `packages/adapters/src/runtime/pi/tools/pi-runtime-tool-dispatch.test.ts`         | Delivery trailer and runtime-answered `read_output`                                                             |
+| `packages/adapters/src/runtime/pi/pi-runtime.ts`                                  | Creates the store; passes it to the context policy and finished shells                                          |
+| `packages/adapters/src/runtime/acp/acp-runtime.ts`                                | Creates the store; passes it to finished shells                                                                 |
+| `packages/adapters/src/runtime/context/context-selection.ts`                      | `ContextMessage.details`, `keepFullOutput` option, trailer kept through truncation                              |
+| `packages/adapters/src/runtime/context/context-selection.test.ts`                 | Truncation trailer tests                                                                                        |
+| `packages/adapters/src/runtime/context/runtime-context.ts`                        | `fullOutputs` option; after-use trailer and keeping                                                             |
+| `packages/adapters/src/runtime/context/runtime-context.test.ts`                   | After-use trailer tests                                                                                         |
+| `packages/adapters/src/computers/sandbox/shell-command-stream.ts`                 | Keep and name each cut finished stream                                                                          |
+| `packages/adapters/src/computers/sandbox/shell-command-stream.test.ts`            | Finished stream test                                                                                            |
+| `packages/adapters/src/tools/builtin.tool-definition.ts`                          | Adds `readOutputTool` to `builtinAgentTools`                                                                    |
+| `packages/adapters/src/tools/builtin-tool-bridge.ts`                              | `read_output` in `CORE_BUILTIN_TOOL_NAMES`                                                                      |
+| `packages/adapters/src/tools/builtin-tool-bridge.test.ts`                         | Listed names and byte budget                                                                                    |
+| `packages/adapters/src/runs/tools/run-tool-selection.ts`                          | `READ_ONLY_AGENT_TOOLS`, `OWN_PROMPT_ONLY_TOOLS`                                                                |
+| `packages/adapters/src/runs/tools/run-tool-selection.test.ts`                     | Offered to helper, webhook and own-computer routine runs                                                        |
+| `packages/adapters/src/runs/executor/executor-readonly-approval.test.ts`          | Own-computer routine's allowed list gains `read_output`                                                         |
+| `packages/contracts/src/bots/builtin-tools.ts`                                    | `BUILTIN_TOOL_NAMES`                                                                                            |
+| `packages/core/src/runs/action-approval.ts`                                       | `OUTSIDE_RUN_SAFE_BUILTIN_TOOLS`                                                                                |
+| `packages/core/src/runs/action-approval.test.ts`                                  | No approval in a webhook run                                                                                    |
+| `packages/core/src/avatars/logo-avatar-activity.ts`                               | `READING_TOOLS`                                                                                                 |
+| `packages/testkit/src/evals/suites/full-outputs.ts` (new)                         | Eval case: read the cut log back instead of rerunning                                                           |
+| `packages/testkit/src/cli/evals.ts`                                               | Registers the `full-outputs` suite                                                                              |
 
 ---
 
 ### Task 1: Render and clean a tool result as lines
 
 **Files:**
+
 - Create: `packages/adapters/src/runtime/full-outputs/full-output-text.ts`
 - Create: `packages/adapters/src/runtime/full-outputs/full-output-text.test.ts`
 - Modify: `packages/adapters/src/runs/turn/tool-step-calls.ts:1-66,94-95`
@@ -284,7 +285,6 @@ Replace:
 ```ts
 /** Tools whose results carry secret values or their names are not kept. */
 const SECRET_TOOL = /secret/i;
-
 ```
 
 with nothing (delete those three lines). `redactSecrets` stays imported: `keptTurnTranscript` still uses it.
@@ -307,6 +307,7 @@ git commit -m "Render a tool result as lines and share its cleaning"
 ### Task 2: The `FullOutputs` store and its limits
 
 **Files:**
+
 - Create: `packages/adapters/src/runtime/full-outputs/full-outputs.ts`
 - Create: `packages/adapters/src/runtime/full-outputs/full-outputs.test.ts`
 
@@ -514,6 +515,7 @@ git commit -m "Keep full tool outputs in memory for a run"
 ### Task 3: `read_output`: ranges, find, caps and gone ids
 
 **Files:**
+
 - Modify: `packages/adapters/src/runtime/context/runtime-context.prompt.ts` (append at the end)
 - Create: `packages/adapters/src/runtime/full-outputs/read-output.ts`
 - Create: `packages/adapters/src/runtime/full-outputs/read-output.tool-definition.ts`
@@ -566,7 +568,9 @@ describe("readOutput", () => {
 
   it("finds lines ignoring case, with context, merging windows that overlap", () => {
     const text = numbered(40, (n) => ([10, 13, 30].includes(n) ? `Error at ${n}` : `ok ${n}`));
-    expect(readOutput(storeWith(text), { id: "out_test0001", find: "ERROR", context: 2 }).text).toBe(
+    expect(
+      readOutput(storeWith(text), { id: "out_test0001", find: "ERROR", context: 2 }).text,
+    ).toBe(
       [
         readOutputMatchesHeader(1, 3, 3, 40, false),
         "8-ok 8",
@@ -588,7 +592,11 @@ describe("readOutput", () => {
   });
 
   it("matches find as plain text, never as a pattern", () => {
-    const result = readOutput(storeWith("a.b\naxb"), { id: "out_test0001", find: "A.B", context: 0 });
+    const result = readOutput(storeWith("a.b\naxb"), {
+      id: "out_test0001",
+      find: "A.B",
+      context: 0,
+    });
     expect(result.text).toBe(`${readOutputMatchesHeader(1, 1, 1, 2, false)}\n1:a.b`);
   });
 
@@ -606,7 +614,9 @@ describe("readOutput", () => {
   });
 
   it("says an unknown or dropped id is gone", () => {
-    expect(readOutput(new FullOutputs(), { id: "out_missing0" })).toEqual({ text: FULL_OUTPUT_GONE });
+    expect(readOutput(new FullOutputs(), { id: "out_missing0" })).toEqual({
+      text: FULL_OUTPUT_GONE,
+    });
   });
 
   it("refuses a range past the end or backwards", () => {
@@ -838,8 +848,7 @@ export function readOutput(
   const context = args.context ?? READ_OUTPUT_DEFAULT_CONTEXT;
   let rendered = numberedLines(lines, around(picked, context, total), matched, room);
   // Context lines long enough to fill the room before the first match: show the matches alone.
-  if (rendered.shown.at(-1)! < picked[0]!)
-    rendered = numberedLines(lines, picked, matched, room);
+  if (rendered.shown.at(-1)! < picked[0]!) rendered = numberedLines(lines, picked, matched, room);
   const last = rendered.shown.at(-1)!;
   const shownCount = picked.filter((n) => n <= last).length;
   const before = matches.filter((n) => n < from).length;
@@ -882,6 +891,7 @@ git commit -m "Read a kept full output by line range or matching text"
 ### Task 4: Keep cut results at execute time and name them in a trailer
 
 **Files:**
+
 - Modify: `packages/adapters/src/runtime/context/runtime-context.prompt.ts` (append the trailer)
 - Create: `packages/adapters/src/runtime/full-outputs/full-output-keep.ts`
 - Create: `packages/adapters/src/runtime/full-outputs/full-output-keep.test.ts`
@@ -926,7 +936,11 @@ describe("keepCutResult", () => {
 
   it("keeps nothing the model receives whole", () => {
     expect(
-      keepCutResult(new FullOutputs(), { toolName: "shell" }, { stdout: "ok", stderr: "", code: 0 }),
+      keepCutResult(
+        new FullOutputs(),
+        { toolName: "shell" },
+        { stdout: "ok", stderr: "", code: 0 },
+      ),
     ).toBeUndefined();
   });
 
@@ -981,7 +995,10 @@ describe("withFullOutput", () => {
   it("adds the trailer as the last part and records the full output in details", () => {
     const fullOutput = { id: "out_test0001", lines: 12 };
     expect(
-      withFullOutput({ content: [{ type: "text", text: "cut…" }], details: { code: 1 } }, fullOutput),
+      withFullOutput(
+        { content: [{ type: "text", text: "cut…" }], details: { code: 1 } },
+        fullOutput,
+      ),
     ).toEqual({
       content: [
         { type: "text", text: "cut…" },
@@ -1007,112 +1024,112 @@ import { readOutputTool } from "../../full-outputs/read-output.tool-definition.j
 The existing test "clips structured tool results to one aggregate text budget" sends text parts that together pass the limit, so its result is now kept and gains a trailer part. Replace its last four lines:
 
 ```ts
-    expect(result.content).toHaveLength(3);
-    expect(result.content[0]).toEqual({ type: "text", text: first });
-    expect(result.content[1]).toEqual(image);
-    expect(result.content[2]).toEqual({ type: "text", text: "bbbbb…" });
+expect(result.content).toHaveLength(3);
+expect(result.content[0]).toEqual({ type: "text", text: first });
+expect(result.content[1]).toEqual(image);
+expect(result.content[2]).toEqual({ type: "text", text: "bbbbb…" });
 ```
 
 with (the kept text is the three text parts joined with blank lines, so 5 lines):
 
 ```ts
-    expect(result.content).toHaveLength(4);
-    expect(result.content[0]).toEqual({ type: "text", text: first });
-    expect(result.content[1]).toEqual(image);
-    expect(result.content[2]).toEqual({ type: "text", text: "bbbbb…" });
-    const { fullOutput } = (
-      fakeAgentState.toolResult as { details: { fullOutput: { id: string; lines: number } } }
-    ).details;
-    expect(fullOutput.lines).toBe(5);
-    expect(result.content[3]).toEqual({ type: "text", text: fullOutputTrailer(fullOutput) });
+expect(result.content).toHaveLength(4);
+expect(result.content[0]).toEqual({ type: "text", text: first });
+expect(result.content[1]).toEqual(image);
+expect(result.content[2]).toEqual({ type: "text", text: "bbbbb…" });
+const { fullOutput } = (
+  fakeAgentState.toolResult as { details: { fullOutput: { id: string; lines: number } } }
+).details;
+expect(fullOutput.lines).toBe(5);
+expect(result.content[3]).toEqual({ type: "text", text: fullOutputTrailer(fullOutput) });
 ```
 
 Then add these two tests directly after the test "clips structured tool results to one aggregate text budget" (same `describe`, so the `beforeEach` that resets `fakeAgentState` applies):
 
 ```ts
-  it("names a cut result's full output after its text and in its details", async () => {
-    const log = Array.from(
-      { length: 2_000 },
-      (_, line) => `line ${line + 1}: build step finished`,
-    ).join("\n");
-    fakeAgentState.invoke = {
-      name: "destination_write",
-      args: { collection: "notes", title: "Result", body: "Done" },
-    };
-    const executeTool = vi.fn(async () => ({ stdout: log, stderr: "", code: 1 }));
+it("names a cut result's full output after its text and in its details", async () => {
+  const log = Array.from(
+    { length: 2_000 },
+    (_, line) => `line ${line + 1}: build step finished`,
+  ).join("\n");
+  fakeAgentState.invoke = {
+    name: "destination_write",
+    args: { collection: "notes", title: "Result", body: "Done" },
+  };
+  const executeTool = vi.fn(async () => ({ stdout: log, stderr: "", code: 1 }));
 
-    for await (const _event of new PiAgentRuntime().run(
-      {
-        botId: "b",
-        threadId: "t",
-        runId: "full-output",
-        prompt: "build it",
-        instructions: "Use the destination.",
-        history: [],
-        tools: [destinationTool, readOutputTool],
-        model: { provider: "test", id: "dispatch-test-model" },
-        executeTool,
-      },
-      {
-        operationId: "full-output",
-        traceId: "full-output",
-        spaceId: "w",
-        userId: "u",
-        signal: new AbortController().signal,
-      },
-    )) {
-      // Exhaust so the fake agent executes the tool.
-    }
+  for await (const _event of new PiAgentRuntime().run(
+    {
+      botId: "b",
+      threadId: "t",
+      runId: "full-output",
+      prompt: "build it",
+      instructions: "Use the destination.",
+      history: [],
+      tools: [destinationTool, readOutputTool],
+      model: { provider: "test", id: "dispatch-test-model" },
+      executeTool,
+    },
+    {
+      operationId: "full-output",
+      traceId: "full-output",
+      spaceId: "w",
+      userId: "u",
+      signal: new AbortController().signal,
+    },
+  )) {
+    // Exhaust so the fake agent executes the tool.
+  }
 
-    const result = fakeAgentState.toolResult as {
-      content: Array<{ type: string; text: string }>;
-      details: { fullOutput: { id: string; lines: number } };
-    };
-    expect(result.details.fullOutput).toEqual({
-      id: expect.stringMatching(/^out_[a-z0-9]{8}$/),
-      lines: 2_003,
-    });
-    expect(result.content).toHaveLength(2);
-    expect(result.content[0]!.text.length).toBeLessThanOrEqual(TOOL_RESULT_TEXT_LIMIT + 1);
-    expect(result.content[1]).toEqual({
-      type: "text",
-      text: fullOutputTrailer(result.details.fullOutput),
-    });
+  const result = fakeAgentState.toolResult as {
+    content: Array<{ type: string; text: string }>;
+    details: { fullOutput: { id: string; lines: number } };
+  };
+  expect(result.details.fullOutput).toEqual({
+    id: expect.stringMatching(/^out_[a-z0-9]{8}$/),
+    lines: 2_003,
   });
-
-  it("answers read_output inside the runtime without the executor", async () => {
-    fakeAgentState.invoke = { name: "read_output", args: { id: "out_missing0" } };
-    const executeTool = vi.fn();
-
-    for await (const _event of new PiAgentRuntime().run(
-      {
-        botId: "b",
-        threadId: "t",
-        runId: "read-output",
-        prompt: "read it",
-        instructions: "Read the output.",
-        history: [],
-        tools: [readOutputTool],
-        model: { provider: "test", id: "dispatch-test-model" },
-        executeTool,
-      },
-      {
-        operationId: "read-output",
-        traceId: "read-output",
-        spaceId: "w",
-        userId: "u",
-        signal: new AbortController().signal,
-      },
-    )) {
-      // Exhaust so the fake agent executes the tool.
-    }
-
-    expect(executeTool).not.toHaveBeenCalled();
-    expect(fakeAgentState.toolResult).toEqual({
-      content: [{ type: "text", text: FULL_OUTPUT_GONE }],
-      details: {},
-    });
+  expect(result.content).toHaveLength(2);
+  expect(result.content[0]!.text.length).toBeLessThanOrEqual(TOOL_RESULT_TEXT_LIMIT + 1);
+  expect(result.content[1]).toEqual({
+    type: "text",
+    text: fullOutputTrailer(result.details.fullOutput),
   });
+});
+
+it("answers read_output inside the runtime without the executor", async () => {
+  fakeAgentState.invoke = { name: "read_output", args: { id: "out_missing0" } };
+  const executeTool = vi.fn();
+
+  for await (const _event of new PiAgentRuntime().run(
+    {
+      botId: "b",
+      threadId: "t",
+      runId: "read-output",
+      prompt: "read it",
+      instructions: "Read the output.",
+      history: [],
+      tools: [readOutputTool],
+      model: { provider: "test", id: "dispatch-test-model" },
+      executeTool,
+    },
+    {
+      operationId: "read-output",
+      traceId: "read-output",
+      spaceId: "w",
+      userId: "u",
+      signal: new AbortController().signal,
+    },
+  )) {
+    // Exhaust so the fake agent executes the tool.
+  }
+
+  expect(executeTool).not.toHaveBeenCalled();
+  expect(fakeAgentState.toolResult).toEqual({
+    content: [{ type: "text", text: FULL_OUTPUT_GONE }],
+    details: {},
+  });
+});
 ```
 
 - [ ] **Step 2: Run them to see them fail**
@@ -1221,7 +1238,8 @@ export function keepShortenedText(
 
 /** Keeps a finished background shell's long stream, which has no tool call of its own. */
 export function shellStreamKeeper(store: FullOutputs, secrets?: readonly string[]) {
-  return (text: string) => keep(store, { toolName: "shell", ...(secrets ? { secrets } : {}) }, text);
+  return (text: string) =>
+    keep(store, { toolName: "shell", ...(secrets ? { secrets } : {}) }, text);
 }
 
 export function trailerContent(fullOutput: FullOutputRef | undefined) {
@@ -1259,16 +1277,16 @@ import { READ_OUTPUT } from "../../full-outputs/read-output.tool-definition.js";
 Replace:
 
 ```ts
-          let result: unknown;
-          let failure: unknown;
+let result: unknown;
+let failure: unknown;
 ```
 
 with:
 
 ```ts
-          let result: unknown;
-          let failure: unknown;
-          let fullOutput: FullOutputRef | undefined;
+let result: unknown;
+let failure: unknown;
+let fullOutput: FullOutputRef | undefined;
 ```
 
 Replace:
@@ -1335,17 +1353,17 @@ with:
 In `interface ToolHost`, replace:
 
 ```ts
-  /** Shell commands that returned output and are still running. */
-  pendingShells: Array<Promise<FinishedShellCommand>>;
+/** Shell commands that returned output and are still running. */
+pendingShells: Array<Promise<FinishedShellCommand>>;
 ```
 
 with:
 
 ```ts
-  /** Shell commands that returned output and are still running. */
-  pendingShells: Array<Promise<FinishedShellCommand>>;
-  /** The full text of results this run's model received cut, for read_output. */
-  fullOutputs: FullOutputs;
+/** Shell commands that returned output and are still running. */
+pendingShells: Array<Promise<FinishedShellCommand>>;
+/** The full text of results this run's model received cut, for read_output. */
+fullOutputs: FullOutputs;
 ```
 
 In `packages/adapters/src/runtime/pi/pi-runtime.ts`, add `import { FullOutputs } from "../full-outputs/full-outputs.js";` and in the `const host: ToolHost = {` literal replace:
@@ -1402,6 +1420,7 @@ git commit -m "Keep a cut tool result whole for the run and name it after the cu
 ### Task 5: Shortening after use and context truncation keep the trailer
 
 **Files:**
+
 - Modify: `packages/adapters/src/runtime/full-outputs/full-output-keep.ts` (add `splitFullOutputTrailer`)
 - Modify: `packages/adapters/src/runtime/context/context-selection.ts:1-57,688-715`
 - Modify: `packages/adapters/src/runtime/context/runtime-context.ts:1-30,182-200,563-605`
@@ -1414,78 +1433,83 @@ git commit -m "Keep a cut tool result whole for the run and name it after the cu
 In `packages/adapters/src/runtime/context/context-selection.test.ts`, add `import { fullOutputTrailer } from "./runtime-context.prompt.js";` and, after the test "marks a protected result as read when an assistant reply follows it", add:
 
 ```ts
-  it("names a shortened result's full output after its shortened text", () => {
-    const body = "evidence line\n".repeat(1_000);
-    const kept: string[] = [];
-    const fullOutput = { id: "out_test0001", lines: 1_000 };
-    const selected = selectContext(
-      [
-        user("objective"),
-        {
-          role: "assistant",
-          content: [{ type: "toolCall", id: "run", name: "shell", arguments: {} }],
-        },
-        {
-          role: "toolResult",
-          toolCallId: "run",
-          toolName: "shell",
-          content: [{ type: "text", text: body }],
-        },
-        { role: "assistant", content: [{ type: "text", text: "It printed evidence." }] },
-        user("next"),
-      ],
+it("names a shortened result's full output after its shortened text", () => {
+  const body = "evidence line\n".repeat(1_000);
+  const kept: string[] = [];
+  const fullOutput = { id: "out_test0001", lines: 1_000 };
+  const selected = selectContext(
+    [
+      user("objective"),
       {
-        budget,
-        strategy: "retrieval",
-        protectedIndexes: [1],
-        keepFullOutput: (_message, text) => {
-          kept.push(text);
-          return fullOutput;
-        },
+        role: "assistant",
+        content: [{ type: "toolCall", id: "run", name: "shell", arguments: {} }],
       },
-    );
-    const parts = selected.messages[2]!.content as Array<{ type: string; text: string }>;
-    expect(kept).toEqual([body]);
-    expect(parts[0]!.text).toContain("Earlier result shortened after you read it");
-    expect(parts.at(-1)).toEqual({ type: "text", text: fullOutputTrailer(fullOutput) });
-    expect(selected.messages[2]).toMatchObject({ details: { fullOutput } });
-  });
+      {
+        role: "toolResult",
+        toolCallId: "run",
+        toolName: "shell",
+        content: [{ type: "text", text: body }],
+      },
+      { role: "assistant", content: [{ type: "text", text: "It printed evidence." }] },
+      user("next"),
+    ],
+    {
+      budget,
+      strategy: "retrieval",
+      protectedIndexes: [1],
+      keepFullOutput: (_message, text) => {
+        kept.push(text);
+        return fullOutput;
+      },
+    },
+  );
+  const parts = selected.messages[2]!.content as Array<{ type: string; text: string }>;
+  expect(kept).toEqual([body]);
+  expect(parts[0]!.text).toContain("Earlier result shortened after you read it");
+  expect(parts.at(-1)).toEqual({ type: "text", text: fullOutputTrailer(fullOutput) });
+  expect(selected.messages[2]).toMatchObject({ details: { fullOutput } });
+});
 
-  it("keeps a re-shortened result's trailer and its after-use marker", () => {
-    const fullOutput = { id: "out_test0002", lines: 1_000 };
-    const once = shortenToolResultText("evidence line\n".repeat(1_000), 8_000, {}, { afterUse: true });
-    const selected = selectContext(
-      [
-        user("objective"),
-        {
-          role: "assistant",
-          content: [{ type: "toolCall", id: "run", name: "shell", arguments: {} }],
-        },
-        {
-          role: "toolResult",
-          toolCallId: "run",
-          toolName: "shell",
-          details: { fullOutput },
-          content: [
-            { type: "text", text: once },
-            { type: "text", text: fullOutputTrailer(fullOutput) },
-          ],
-        },
-      ],
+it("keeps a re-shortened result's trailer and its after-use marker", () => {
+  const fullOutput = { id: "out_test0002", lines: 1_000 };
+  const once = shortenToolResultText(
+    "evidence line\n".repeat(1_000),
+    8_000,
+    {},
+    { afterUse: true },
+  );
+  const selected = selectContext(
+    [
+      user("objective"),
       {
-        budget,
-        strategy: "retrieval",
-        keepFullOutput: () => {
-          throw new Error("A result that names its full output is not kept again");
-        },
+        role: "assistant",
+        content: [{ type: "toolCall", id: "run", name: "shell", arguments: {} }],
       },
-    );
-    const parts = selected.messages[2]!.content as Array<{ type: string; text: string }>;
-    expect(parts[0]!.text.length).toBeLessThan(once.length);
-    expect(parts[0]!.text).toContain("Earlier result shortened after you read it");
-    expect(parts[0]!.text).not.toContain("unavailable");
-    expect(parts.at(-1)).toEqual({ type: "text", text: fullOutputTrailer(fullOutput) });
-  });
+      {
+        role: "toolResult",
+        toolCallId: "run",
+        toolName: "shell",
+        details: { fullOutput },
+        content: [
+          { type: "text", text: once },
+          { type: "text", text: fullOutputTrailer(fullOutput) },
+        ],
+      },
+    ],
+    {
+      budget,
+      strategy: "retrieval",
+      keepFullOutput: () => {
+        throw new Error("A result that names its full output is not kept again");
+      },
+    },
+  );
+  const parts = selected.messages[2]!.content as Array<{ type: string; text: string }>;
+  expect(parts[0]!.text.length).toBeLessThan(once.length);
+  expect(parts[0]!.text).toContain("Earlier result shortened after you read it");
+  expect(parts[0]!.text).not.toContain("unavailable");
+  expect(parts.at(-1)).toEqual({ type: "text", text: fullOutputTrailer(fullOutput) });
+});
 ```
 
 At the end of `packages/adapters/src/runtime/context/runtime-context.test.ts`, add (with `import { FullOutputs } from "../full-outputs/full-outputs.js";` and `import { fullOutputTrailer } from "./runtime-context.prompt.js";` at the top):
@@ -1682,21 +1706,21 @@ In `createRuntimeContextPolicy`'s `options` type, after `credentialScope?: strin
 Directly after `const cache = options.cacheTracker ?? sharedCacheTracker;` add:
 
 ```ts
-  const fullOutputs = options.fullOutputs;
-  const keepFullOutput = fullOutputs
-    ? (message: ContextMessage, body: string) =>
-        message.toolName === undefined
-          ? undefined
-          : keepShortenedText(
-              fullOutputs,
-              {
-                toolName: message.toolName,
-                toolCallId: message.toolCallId,
-                secrets: request.secrets,
-              },
-              body,
-            )
-    : undefined;
+const fullOutputs = options.fullOutputs;
+const keepFullOutput = fullOutputs
+  ? (message: ContextMessage, body: string) =>
+      message.toolName === undefined
+        ? undefined
+        : keepShortenedText(
+            fullOutputs,
+            {
+              toolName: message.toolName,
+              toolCallId: message.toolCallId,
+              secrets: request.secrets,
+            },
+            body,
+          )
+  : undefined;
 ```
 
 In `shortenOlderResults`, replace:
@@ -1762,31 +1786,31 @@ In `const selectionOptions = {`, after `verbatimMcpServers: request.verbatimMcpS
 In `packages/adapters/src/runtime/pi/pi-runtime.ts`, replace:
 
 ```ts
-        let contextPolicy = createRuntimeContextPolicy(request, context, {
-          credentialScope: apiKey,
-          imageTokens: estimatePiImageTokens,
-        });
-        const contextPolicyFor = (target: RuntimeModelTarget) =>
-          createRuntimeContextPolicy({ ...request, model: target.config }, context, {
-            credentialScope: target.credentials?.accessToken ?? target.apiKey,
-            imageTokens: estimatePiImageTokens,
-          });
+let contextPolicy = createRuntimeContextPolicy(request, context, {
+  credentialScope: apiKey,
+  imageTokens: estimatePiImageTokens,
+});
+const contextPolicyFor = (target: RuntimeModelTarget) =>
+  createRuntimeContextPolicy({ ...request, model: target.config }, context, {
+    credentialScope: target.credentials?.accessToken ?? target.apiKey,
+    imageTokens: estimatePiImageTokens,
+  });
 ```
 
 with:
 
 ```ts
-        let contextPolicy = createRuntimeContextPolicy(request, context, {
-          credentialScope: apiKey,
-          imageTokens: estimatePiImageTokens,
-          fullOutputs: host.fullOutputs,
-        });
-        const contextPolicyFor = (target: RuntimeModelTarget) =>
-          createRuntimeContextPolicy({ ...request, model: target.config }, context, {
-            credentialScope: target.credentials?.accessToken ?? target.apiKey,
-            imageTokens: estimatePiImageTokens,
-            fullOutputs: host.fullOutputs,
-          });
+let contextPolicy = createRuntimeContextPolicy(request, context, {
+  credentialScope: apiKey,
+  imageTokens: estimatePiImageTokens,
+  fullOutputs: host.fullOutputs,
+});
+const contextPolicyFor = (target: RuntimeModelTarget) =>
+  createRuntimeContextPolicy({ ...request, model: target.config }, context, {
+    credentialScope: target.credentials?.accessToken ?? target.apiKey,
+    imageTokens: estimatePiImageTokens,
+    fullOutputs: host.fullOutputs,
+  });
 ```
 
 - [ ] **Step 4: Run the tests to see them pass**
@@ -1807,6 +1831,7 @@ git commit -m "Name the full output of results shortened in context"
 ### Task 6: Finished background shells keep each cut stream
 
 **Files:**
+
 - Modify: `packages/adapters/src/computers/sandbox/shell-command-stream.ts:1-115`
 - Modify: `packages/adapters/src/runtime/pi/pi-runtime.ts:688-695`
 - Modify: `packages/adapters/src/runtime/acp/acp-runtime.ts:277-283,514-520`
@@ -1825,21 +1850,21 @@ import { FullOutputs } from "../../runtime/full-outputs/full-outputs.js";
 and after the test "hands the bot the end of long output, where failures are printed" add:
 
 ```ts
-  it("names the full stream after a long finished stream", async () => {
-    const store = new FullOutputs(undefined, () => "out_test0001");
-    const followUps: string[] = [];
-    await deliverFinishedShells(
-      (text) => followUps.push(text),
-      [Promise.resolve({ stdout: LONG_OUTPUT, stderr: "", code: 1 })],
-      { toolResults: [] },
-      undefined,
-      shellStreamKeeper(store),
-    );
-    expect(
-      followUps[0]!.endsWith(`\n${fullOutputTrailer({ id: "out_test0001", lines: 3_002 })}`),
-    ).toBe(true);
-    expect(store.get("out_test0001")?.text).toBe(LONG_OUTPUT);
-  });
+it("names the full stream after a long finished stream", async () => {
+  const store = new FullOutputs(undefined, () => "out_test0001");
+  const followUps: string[] = [];
+  await deliverFinishedShells(
+    (text) => followUps.push(text),
+    [Promise.resolve({ stdout: LONG_OUTPUT, stderr: "", code: 1 })],
+    { toolResults: [] },
+    undefined,
+    shellStreamKeeper(store),
+  );
+  expect(
+    followUps[0]!.endsWith(`\n${fullOutputTrailer({ id: "out_test0001", lines: 3_002 })}`),
+  ).toBe(true);
+  expect(store.get("out_test0001")?.text).toBe(LONG_OUTPUT);
+});
 ```
 
 - [ ] **Step 2: Run it to see it fail**
@@ -1921,13 +1946,13 @@ with:
 and replace:
 
 ```ts
-  deliver(texts.map((result) => formatFinishedShellCommand(result)).join("\n\n"));
+deliver(texts.map((result) => formatFinishedShellCommand(result)).join("\n\n"));
 ```
 
 with:
 
 ```ts
-  deliver(texts.map((result) => formatFinishedShellCommand(result, keep)).join("\n\n"));
+deliver(texts.map((result) => formatFinishedShellCommand(result, keep)).join("\n\n"));
 ```
 
 In `packages/adapters/src/runtime/pi/pi-runtime.ts`, add `import { shellStreamKeeper } from "../full-outputs/full-output-keep.js";` and replace:
@@ -2005,6 +2030,7 @@ git commit -m "Keep the full stream of a finished background shell"
 ### Task 7: Register `read_output` as a built-in tool
 
 **Files:**
+
 - Modify: `packages/adapters/src/tools/builtin.tool-definition.ts:1-31`
 - Modify: `packages/adapters/src/tools/builtin-tool-bridge.ts:1-67`
 - Modify: `packages/adapters/src/tools/builtin-tool-bridge.test.ts:36-81`
@@ -2022,28 +2048,28 @@ git commit -m "Keep the full stream of a finished background shell"
 In `packages/adapters/src/tools/builtin-tool-bridge.test.ts`, in "lists a pinned tool set within a byte budget on an owner chat run": add `"read_output",` to the sorted list between `"read_history",` and `"remember",`; append to the comment above the budget, after "a lookup before each step of a plan would cost one.": ` read_output is listed for the same reason, and its result reads back a cut output the run already received.`; and replace `expect(definitionBytes(listed)).toBeLessThanOrEqual(39_730);` with:
 
 ```ts
-    expect(definitionBytes(listed)).toBeLessThanOrEqual(40_204);
+expect(definitionBytes(listed)).toBeLessThanOrEqual(40_204);
 ```
 
 In `packages/adapters/src/runs/tools/run-tool-selection.test.ts`, add `import { BACKGROUND_HELPER_TRIGGER } from "@rakazo/core";` and `import { READ_OUTPUT } from "../../runtime/full-outputs/read-output.tool-definition.js";`, and inside `describe("selectBuiltinToolsForRun", ...)` add:
 
 ```ts
-  it("offers read_output to helper, webhook and own-computer routine runs", () => {
-    for (const run of [
-      { trigger: BACKGROUND_HELPER_TRIGGER },
-      { trigger: "webhook" },
-      { trigger: "routine", ownPromptOnly: true },
-    ]) {
-      const offered = selectBuiltinToolsForRun({
-        graphicalToolsAllowed: false,
-        groupId: null,
-        semanticMemoryEnabled: false,
-        messagingChannelRun: false,
-        ...run,
-      }).map((tool) => tool.name);
-      expect(offered, run.trigger).toContain(READ_OUTPUT);
-    }
-  });
+it("offers read_output to helper, webhook and own-computer routine runs", () => {
+  for (const run of [
+    { trigger: BACKGROUND_HELPER_TRIGGER },
+    { trigger: "webhook" },
+    { trigger: "routine", ownPromptOnly: true },
+  ]) {
+    const offered = selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      groupId: null,
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+      ...run,
+    }).map((tool) => tool.name);
+    expect(offered, run.trigger).toContain(READ_OUTPUT);
+  }
+});
 ```
 
 In `packages/core/src/runs/action-approval.test.ts`, after the test "gates built-ins that change something only in runs outside text started", add:
@@ -2235,6 +2261,7 @@ git commit -m "Offer read_output as a built-in tool"
 The eval needs the bots' main model, so it is written here and only listed. Run it before and after the change when that model is available (`pnpm test:evals --suite full-outputs`, then `pnpm test:evals:compare <baseline.json> <candidate.json>`), and say in the PR whether it ran.
 
 **Files:**
+
 - Create: `packages/testkit/src/evals/suites/full-outputs.ts`
 - Modify: `packages/testkit/src/cli/evals.ts:82,257`
 
@@ -2394,21 +2421,21 @@ Expected: the one case line from Task 8.
 
 ## Spec coverage
 
-| Spec section | Task |
-|---|---|
-| The store: per-run tool host, shared by Pi and ACP, `out_` ids, tool name, namespaced call id, text, line count | 2, 4 |
-| Limits: 2 MB per entry cut at a line break, 16 MB per run dropping the oldest, gone ids | 2, 3 |
-| Rendering: shell, JSON, agent text parts; cleaning | 1 |
-| Keeping inside execute before `serializeToolResult` and `boundAgentToolResult` | 4 |
-| Never kept: verbatim and unshortened (callers), secret tool, transcripts, paging tools, `read_output` | 4 |
-| Background shells, one entry per cut stream | 6 |
-| Trailer after the result's text; markers unchanged; `details.fullOutput` | 4 |
-| After-use and `selectContext` shortening read `details.fullOutput`, keep when needed, `OMITTED_AFTER_USE` still detected | 5 |
-| Wording in `runtime-context.prompt.ts` | 3, 4 |
-| `read_output`: id, from/to, find (200 chars, context 3 up to 10, merged windows, 50 matches, plain substring), numbered lines, headers, 12,000 cap, next from, gone message | 3 |
-| `read_output` shortened after use names the same id and range | 5 |
-| Answered inside the runtime, no handler, taint unchanged | 4, 7 |
-| Registration: `BUILTIN_TOOL_NAMES`, bridge, `READ_ONLY_AGENT_TOOLS`, `OUTSIDE_RUN_SAFE_BUILTIN_TOOLS`, helper runs, activity label, `READING_TOOLS` | 7 |
-| Tool byte budget raised to the measured size | 7 |
-| Eval: cut log, read back with `read_output` rather than rerunning | 8 |
-| Checks: `pnpm check`, `pnpm checks`, byte budget | 7, 9 |
+| Spec section                                                                                                                                                                | Task |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| The store: per-run tool host, shared by Pi and ACP, `out_` ids, tool name, namespaced call id, text, line count                                                             | 2, 4 |
+| Limits: 2 MB per entry cut at a line break, 16 MB per run dropping the oldest, gone ids                                                                                     | 2, 3 |
+| Rendering: shell, JSON, agent text parts; cleaning                                                                                                                          | 1    |
+| Keeping inside execute before `serializeToolResult` and `boundAgentToolResult`                                                                                              | 4    |
+| Never kept: verbatim and unshortened (callers), secret tool, transcripts, paging tools, `read_output`                                                                       | 4    |
+| Background shells, one entry per cut stream                                                                                                                                 | 6    |
+| Trailer after the result's text; markers unchanged; `details.fullOutput`                                                                                                    | 4    |
+| After-use and `selectContext` shortening read `details.fullOutput`, keep when needed, `OMITTED_AFTER_USE` still detected                                                    | 5    |
+| Wording in `runtime-context.prompt.ts`                                                                                                                                      | 3, 4 |
+| `read_output`: id, from/to, find (200 chars, context 3 up to 10, merged windows, 50 matches, plain substring), numbered lines, headers, 12,000 cap, next from, gone message | 3    |
+| `read_output` shortened after use names the same id and range                                                                                                               | 5    |
+| Answered inside the runtime, no handler, taint unchanged                                                                                                                    | 4, 7 |
+| Registration: `BUILTIN_TOOL_NAMES`, bridge, `READ_ONLY_AGENT_TOOLS`, `OUTSIDE_RUN_SAFE_BUILTIN_TOOLS`, helper runs, activity label, `READING_TOOLS`                         | 7    |
+| Tool byte budget raised to the measured size                                                                                                                                | 7    |
+| Eval: cut log, read back with `read_output` rather than rerunning                                                                                                           | 8    |
+| Checks: `pnpm check`, `pnpm checks`, byte budget                                                                                                                            | 7, 9 |

@@ -1,4 +1,5 @@
 import { getLogger } from "@rakazo/logging";
+import { redactKeptToolText } from "../../integrations/connector-safety.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import {
   FULL_OUTPUT_TRAILER,
@@ -13,7 +14,6 @@ import { digestOutput } from "./digests/output-digest.js";
 import {
   agentResultTexts,
   cleanTerminalText,
-  cleanToolText,
   isAgentToolResult,
   NOT_KEPT_NOTE,
   renderContextText,
@@ -70,7 +70,7 @@ function keep(
   text: () => string,
 ): KeptOutput | undefined {
   if (!store || SECRET_TOOL.test(call.toolName) || NEVER_KEPT.has(call.toolName)) return undefined;
-  const clean = wrapLongLines(cleanToolText(text(), call.secrets ?? []));
+  const clean = wrapLongLines(redactKeptToolText(text(), call.secrets ?? []));
   if (!clean.trim()) return undefined;
   const fullOutput = store.keep({
     toolName: call.toolName,

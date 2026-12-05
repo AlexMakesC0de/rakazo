@@ -531,6 +531,7 @@ import {
   FULL_OUTPUT_GONE,
   fullOutputTrailer,
 } from "../../context/runtime-context.prompt.js";
+import { READ_TOOL_RESULT } from "../../context/tool-result-recovery.tool-definition.js";
 import { FULL_OUTPUT_LINE_MAX_CHARS } from "../../full-outputs/full-outputs.js";
 import { readOutputTool } from "../../full-outputs/read-output.tool-definition.js";
 import { MISSING_TOOL_FINAL_RESPONSE_ERROR, PiAgentRuntime } from "../pi-runtime.js";
@@ -1055,13 +1056,49 @@ describe("Pi connector tool dispatch", () => {
       // Exhaust the runtime event stream so tool execution completes.
     }
 
-    expect(fakeAgentState.tools.map((tool) => tool.name)).toEqual(["destination_write"]);
+    expect(fakeAgentState.tools.map((tool) => tool.name)).toEqual([
+      READ_TOOL_RESULT,
+      "destination_write",
+    ]);
     expect(executeTool).toHaveBeenCalledWith(
       "destination.write",
       { collection: "notes", title: "Result", body: "Done" },
       JSON.stringify(["pi-tool", "main", "call-1"]),
       { connectorId: "destination", toolName: "destination.write" },
       { onShellStillRunning: expect.any(Function) },
+    );
+  });
+
+  it("runs a connected search result through use_tool when paid search is the only bridge", async () => {
+    const serviceCall = builtinAgentTools.find((tool) => tool.name === "service_call")!;
+    const executeTool = vi.fn(async () => ({ ok: true }));
+    const args = { collection: "notes", title: "Result" };
+    fakeAgentState.invoke = {
+      name: "use_tool",
+      args: { name: "destination_write", arguments: args },
+    };
+    for await (const _event of new PiAgentRuntime().run(
+      {
+        botId: "b",
+        threadId: "t",
+        runId: "r",
+        prompt: "write the result",
+        instructions: "",
+        history: [],
+        tools: [serviceCall, destinationTool],
+        model: { provider: "test", id: "dispatch-test-model" },
+        executeTool,
+      },
+      { signal: new AbortController().signal },
+    )) {
+      // Exhaust the runtime event stream so tool execution completes.
+    }
+    expect(executeTool).toHaveBeenCalledWith(
+      destinationTool.name,
+      args,
+      expect.any(String),
+      destinationTool.route,
+      expect.anything(),
     );
   });
 
@@ -1396,7 +1433,7 @@ describe("Pi connector tool dispatch", () => {
 
   it("refuses a guessed connector name that was never returned by find_tool", async () => {
     const executeTool = vi.fn(async () => ({ ok: true }));
-    const searchTools = vi.fn(async () => []);
+    const searchTools = vi.fn(async () => ({ hits: [] }));
     fakeAgentState.invoke = {
       name: "use_tool",
       args: { name: "get_calendar", arguments: { week: "next" } },
@@ -2894,7 +2931,7 @@ describe("Pi connector tool dispatch", () => {
         prompt: "write it",
         instructions: "Use the destination.",
         history: [],
-        tools: [destinationTool, readOutputTool],
+        tools: [{ ...destinationTool, route: undefined }, readOutputTool],
         model: { provider: "test", id: "dispatch-test-model" },
         executeTool,
       },

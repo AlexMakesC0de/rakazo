@@ -1,5 +1,6 @@
 import { Trans } from "@lingui/react/macro";
 import type { ToolStepCall } from "@rakazo/contracts";
+import { Badge } from "@rakazo/ui-web/components/ui/badge";
 
 const BLOCK =
   "rk-scroll max-h-72 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-lg border border-border bg-muted px-3 py-2 text-start font-mono text-body-sm leading-[1.6] text-foreground";
@@ -28,9 +29,9 @@ export function ToolCallDetails({ call }: { call: ToolStepCall }) {
       {call.result ? (
         <div className="space-y-1">
           {call.failed ? (
-            <p className="text-label text-destructive">
+            <Badge variant="destructive">
               <Trans>Error</Trans>
-            </p>
+            </Badge>
           ) : null}
           <pre className={BLOCK}>{call.result}</pre>
         </div>

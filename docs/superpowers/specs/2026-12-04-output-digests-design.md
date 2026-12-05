@@ -9,6 +9,7 @@ Part 1 keeps the full text of a cut tool result for the run, and the model can r
 Part 2 replaces the cut text with a short digest when one can be made reliably. A digest is the errors, outcome and key values, plus a little of the start and end. The full output stays one `read_output` call away.
 
 Two things limit the saving, so it is measured rather than assumed:
+
 - Later model calls send earlier results from the prompt cache, at about a tenth of the price. The full saving applies once, on the turn the result arrives, and the cached share after that.
 - Each time the model has to open the full output, it costs an extra turn. A digest that is often opened costs more than it saves.
 
@@ -20,6 +21,7 @@ The work follows the System 1 pattern: plain code makes the digest when it relia
 - **2b, model digests (deferred):** a small extraction model behind a new model role. The reviews showed it has little to work on once private data is kept out (see "2b: deferred" below), and it needs a lot of new plumbing. It waits until 2a's measurements show what code digests miss. Its revised requirements are kept below so nothing found in review is lost.
 
 Not in scope:
+
 - results that are not cut (12,000 characters or fewer);
 - shortening after use, which stays as it is, with no model calls;
 - recipes (part 3);
@@ -28,6 +30,7 @@ Not in scope:
 ## Terminal cleaning (part 1 rendering)
 
 `renderToolResult` and the background shell stream get one more cleaning step, before keeping and before any digest:
+
 - CRLF becomes LF;
 - within a line, only the text after the last bare `\r` is kept (progress bars redraw with `\r`);
 - ANSI escape sequences are removed.
@@ -47,6 +50,7 @@ Once made, a digest never changes, so the cached prefix stays stable.
 ### Inputs
 
 Reducers get:
+
 - the tool name;
 - the rendered, cleaned text before the store cuts it, so "last lines" and test summaries of an output over the store's 2 MB entry limit still come from its real end;
 - for the JSON reducer, the parsed result value (the lifted result, or the single text part parsed as JSON), not the rendered text. Rendering turns `\n` escapes in strings into real line breaks, so the rendered text of JSON with multi-line strings no longer parses.
@@ -77,6 +81,7 @@ It is followed by part 1's unchanged trailer part:
 ```
 
 Rules:
+
 - First and last lines are cut at line breaks and have repeated lines collapsed (see Repetition).
 - The whole part is capped at 4,000 characters for log and repetition digests and 6,000 for JSON.
 - Images in the result are kept.
@@ -93,6 +98,7 @@ Reducers are pure functions. They run in this order, and the first that returns 
 ### 1. JSON
 
 Applies to any kept tool whose result is JSON (input as above). The digest is the same JSON, reduced breadth-first within a 6,000-character budget:
+
 - every level shows its keys before any level is cut deeper;
 - arrays show as many items as fit, then a string `"... 312 more items"`;
 - strings over 300 characters keep their first 300 and add `"... (1,240 more characters)"`;
@@ -105,11 +111,13 @@ It is used only when it is at most half the length of the rendered text. Otherwi
 Applies only to `shell`, `user_computer_shell` and finished background shells. Email, connector and other results never go through it, since prose with "Error:" in it is not a log.
 
 An error line matches a fixed set of anchored patterns, checked with plain string tests at the line start (after leading spaces) or as whole tokens, never a substring anywhere in prose:
+
 - test runners: `FAIL`, `✗`, `×`, `--- FAIL`, Jest's `●`, mocha's `N failing`, pytest's `FAILED` and `ERROR` at a line start;
 - compilers and tools: `error TS\d+`, `error[E\d+]`, `error:`, `Error:`, `ERROR`, `fatal:`, `npm ERR!`, `make: *** ... Error N`;
 - crashes: `Traceback (most recent call last)`, `panicked at`, `Segmentation fault`, `Killed`, `command not found`, a line starting with a `...Error:` or `...Exception:` class name.
 
 The digest, in this order, with neutral labels and counts:
+
 1. the exit code line, and the summary lines (`Tests:`, `Test Files`, counts of passed and failed, at most 10);
 2. `Errors (N):` each error line with its line number (`L412: ...`) and up to 6 following lines, stopping at a blank line or the next error line;
 3. `Locations (N):` each distinct `path:line[:col]` reference, at most 20.

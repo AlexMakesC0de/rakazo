@@ -23,12 +23,12 @@ All four start off for every account, existing ones included. A person's choices
 
 Each switch changes only what that person sees. What bots do is the same either way: their instructions are shared by everyone, so they cannot differ per viewer.
 
-| Feature | On | Off (the official look) |
-|---|---|---|
-| Step details | Each tool call is a row with its input summary that opens to the kept input and output. | Upstream's tool activity: the steps summary, with no per-call rows or details. |
-| Plain-text replies | Bot replies without a bubble. | Bot replies in bubbles. |
-| Next-step box | The question card shows the bot's recap above the question. | The question card without the recap. The bot still writes it. |
-| Live task list | The task list box in the chat. | No task list box. The bot still saves its list; the watcher needs it. |
+| Feature            | On                                                                                      | Off (the official look)                                                        |
+| ------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Step details       | Each tool call is a row with its input summary that opens to the kept input and output. | Upstream's tool activity: the steps summary, with no per-call rows or details. |
+| Plain-text replies | Bot replies without a bubble.                                                           | Bot replies in bubbles.                                                        |
+| Next-step box      | The question card shows the bot's recap above the question.                             | The question card without the recap. The bot still writes it.                  |
+| Live task list     | The task list box in the chat.                                                          | No task list box. The bot still saves its list; the watcher needs it.          |
 
 Step details applies only where tool activity is shown at all: with Show tool activity off, no tool rows appear either way, as today. Show tool activity is saved per device and starts off, so turning **Show how bots work** on also turns Show tool activity on for that device; turning it off leaves Show tool activity as it is.
 

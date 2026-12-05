@@ -1,20 +1,5 @@
-import { redactSecrets } from "@rakazo/core";
-import { sanitizeSensitiveText } from "../pi/pi-runtime-errors.js";
-
 /** Tools whose results carry secret values or their names: never kept, here or in history. */
 export const SECRET_TOOL = /secret/i;
-
-/** A JSON field whose name says it holds a credential, with its string value. */
-const CREDENTIAL_FIELD =
-  /("[\w-]*(?:api[_-]?key|token|password|passwd|secret|authorization|credential)[\w-]*"\s*:\s*)"(?:[^"\\]|\\.)*"/gi;
-
-/** Tool text with the run's secrets, sensitive-looking values and credential-named fields redacted. */
-export function cleanToolText(text: string, secrets: readonly string[]): string {
-  return sanitizeSensitiveText(redactSecrets(text, secrets)).replace(
-    CREDENTIAL_FIELD,
-    '$1"[redacted]"',
-  );
-}
 
 /** Stands in for the middle of a text kept for later turns (`bounded`), saying how much went. */
 export const notKeptNote = (chars: number) => `\n… [${chars} characters not kept] …\n`;

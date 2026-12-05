@@ -45,47 +45,48 @@ These are choices the plan makes because the spec's wording does not match the c
 
 ## File map
 
-| File | Change |
-|---|---|
-| `packages/contracts/src/routines/routine.ts`, `routines-rpc.ts` (+ `routines-rpc.test.ts`) | `GitEventFilterSchema`, `RUN_FIRST_MAX_LENGTH`, fields on the routine, create and update |
-| `packages/core/src/routines/bot-commit-email.ts` (+ test, export in `packages/core/src/index.ts`) | new: `botCommitEmail` |
-| `packages/core/src/routines/routine-draft.ts` (+ test) | `routineCopy` drops `runFirst` |
-| `packages/db/prisma/schema.prisma` | `Routine.gitEventFilter`, `Routine.runFirst`, `Task.inbound`, `RoutineEventRun` |
-| `packages/db/prisma/migrations/20270107120000_routine_ci_repair/migration.sql` | new: columns, trigger function, table, indexes, RLS |
-| `packages/db/src/database/row-security.ts` | `RoutineEventRun` in `ROW_SECURITY_MODELS` |
-| `packages/db/src/database/routine-computer-trigger.postgres.test.ts` | a `runFirst` change clears the approval |
-| `packages/db/src/encryption/content-encryption.ts`, `content-migration.ts` (+ `content-encryption.postgres.test.ts`) | seal `tasks.inbound` |
-| `packages/db/src/runs/task-inbound.ts` (+ test, export) | new: `TaskInboundSchema`, `readTaskInbound` |
-| `packages/db/src/threads/events.ts` (+ `send-inbound.postgres.test.ts`) | `sendUserMessage` writes `routineId` and `inbound` |
-| `packages/db/src/runs/routine-event-runs.ts` (+ postgres test, export) | new: `claimRoutineEventRun`, `noteRoutineRepairsStopped` |
-| `apps/api/src/routines/routines.ts`, `apps/api/src/routes/routines.ts` (+ `routine-run-first.test.ts`) | store, map and force `inChat` off |
-| `apps/api/src/webhooks/github-webhook.ts` (+ `github-failed-ci.test.ts`) | `failedCiDelivery`, metadata, event variables, the query |
-| `apps/api/src/webhooks/routine-delivery.ts` (+ test) | new: own-message delivery, repair limits, stop note |
-| `apps/api/src/webhooks/webhook-inbound.ts`, `webhook.ts` (+ `webhook.test.ts`) | `own` delivery input, `notify`, generic webhook uses the new delivery |
-| `packages/adapters/src/runs/assembly/run-routines.ts` (+ postgres test) | scheduled runs write `inbound`; retries copy it |
-| `packages/adapters/src/runs/tools/run-tools-computer.ts` | export `appendComputerCommand` and `shellCommandArgv` |
-| `packages/adapters/src/runs/assembly/run-context.ts`, `run-assembly-capabilities.ts` | `"run_first"` computer reason |
-| `packages/adapters/src/runs/assembly/run-first-step.ts` (+ test) | new: run, save, reuse, exit 78 |
-| `packages/adapters/src/runs/assembly/run-assembly.ts` | call the step |
-| `packages/adapters/src/runtime/full-outputs/opening-outputs.ts` (+ test), `full-output-keep.ts` | new: view and keep the opening output |
-| `packages/adapter-kit/src/types.ts` | `AgentRunRequest.openingOutputs` |
-| `packages/adapters/src/runtime/pi/pi-runtime.ts`, `acp/acp-runtime.ts` | keep opening outputs at start |
-| `packages/adapters/src/runs/assembly/run-first.prompt.ts` (+ test) | new: the prompt text |
-| `packages/adapters/src/runs/assembly/run-assembly-context.ts`, `runs/turn/run-model-turn.ts` | render and pass on the opening output |
-| `packages/adapters/src/runs/tools/run-tool-gate.ts` (+ `executor-readonly-approval.test.ts`) | a bot setting `runFirst` asks once |
-| `packages/adapters/src/tools/schedule-tools.ts`, `schedule-update-view.ts`, `builtin-work.tool-definition.ts`, `runs/tools/run-tools-tasks.ts`, `routines/routine-triggers.prompt.ts` (+ `schedule-tools.test.ts`) | schedule tools take `runFirst` |
-| `packages/adapters/src/runtime/full-outputs/digests/log-digest.ts` (+ test) | `##[error]` |
-| `apps/web/src/lib/routines/routine-draft.ts`, `pages/shell/use-routine-editor.ts`, `pages/routines/RoutineEditor.tsx`, `routine-editor/trigger-cards.tsx`, `RoutineList.tsx` (+ tests, e2e, marketing fixture) | web settings |
-| `apps/mobile/lib/routines/routine-draft.ts`, `routine.ts`, `app/routine.tsx` (+ tests) | mobile settings |
-| `plugins/ci-repair/*` | new plugin: `plugin.json`, `NOTICE`, `README.md`, `run-first.sh`, `skills/repair-ci/SKILL.md` |
-| `packages/testkit/src/infra/ci-repair-run-first.test.ts`, `vitest.processes.json` | offline script test with a fake `gh` |
-| `packages/testkit/src/evals/cases.ts`, `runner.ts`, `suites/ci-repair.ts`, `cli/evals.ts` | eval suite `ci-repair` |
+| File                                                                                                                                                                                                               | Change                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `packages/contracts/src/routines/routine.ts`, `routines-rpc.ts` (+ `routines-rpc.test.ts`)                                                                                                                         | `GitEventFilterSchema`, `RUN_FIRST_MAX_LENGTH`, fields on the routine, create and update      |
+| `packages/core/src/routines/bot-commit-email.ts` (+ test, export in `packages/core/src/index.ts`)                                                                                                                  | new: `botCommitEmail`                                                                         |
+| `packages/core/src/routines/routine-draft.ts` (+ test)                                                                                                                                                             | `routineCopy` drops `runFirst`                                                                |
+| `packages/db/prisma/schema.prisma`                                                                                                                                                                                 | `Routine.gitEventFilter`, `Routine.runFirst`, `Task.inbound`, `RoutineEventRun`               |
+| `packages/db/prisma/migrations/20270107120000_routine_ci_repair/migration.sql`                                                                                                                                     | new: columns, trigger function, table, indexes, RLS                                           |
+| `packages/db/src/database/row-security.ts`                                                                                                                                                                         | `RoutineEventRun` in `ROW_SECURITY_MODELS`                                                    |
+| `packages/db/src/database/routine-computer-trigger.postgres.test.ts`                                                                                                                                               | a `runFirst` change clears the approval                                                       |
+| `packages/db/src/encryption/content-encryption.ts`, `content-migration.ts` (+ `content-encryption.postgres.test.ts`)                                                                                               | seal `tasks.inbound`                                                                          |
+| `packages/db/src/runs/task-inbound.ts` (+ test, export)                                                                                                                                                            | new: `TaskInboundSchema`, `readTaskInbound`                                                   |
+| `packages/db/src/threads/events.ts` (+ `send-inbound.postgres.test.ts`)                                                                                                                                            | `sendUserMessage` writes `routineId` and `inbound`                                            |
+| `packages/db/src/runs/routine-event-runs.ts` (+ postgres test, export)                                                                                                                                             | new: `claimRoutineEventRun`, `noteRoutineRepairsStopped`                                      |
+| `apps/api/src/routines/routines.ts`, `apps/api/src/routes/routines.ts` (+ `routine-run-first.test.ts`)                                                                                                             | store, map and force `inChat` off                                                             |
+| `apps/api/src/webhooks/github-webhook.ts` (+ `github-failed-ci.test.ts`)                                                                                                                                           | `failedCiDelivery`, metadata, event variables, the query                                      |
+| `apps/api/src/webhooks/routine-delivery.ts` (+ test)                                                                                                                                                               | new: own-message delivery, repair limits, stop note                                           |
+| `apps/api/src/webhooks/webhook-inbound.ts`, `webhook.ts` (+ `webhook.test.ts`)                                                                                                                                     | `own` delivery input, `notify`, generic webhook uses the new delivery                         |
+| `packages/adapters/src/runs/assembly/run-routines.ts` (+ postgres test)                                                                                                                                            | scheduled runs write `inbound`; retries copy it                                               |
+| `packages/adapters/src/runs/tools/run-tools-computer.ts`                                                                                                                                                           | export `appendComputerCommand` and `shellCommandArgv`                                         |
+| `packages/adapters/src/runs/assembly/run-context.ts`, `run-assembly-capabilities.ts`                                                                                                                               | `"run_first"` computer reason                                                                 |
+| `packages/adapters/src/runs/assembly/run-first-step.ts` (+ test)                                                                                                                                                   | new: run, save, reuse, exit 78                                                                |
+| `packages/adapters/src/runs/assembly/run-assembly.ts`                                                                                                                                                              | call the step                                                                                 |
+| `packages/adapters/src/runtime/full-outputs/opening-outputs.ts` (+ test), `full-output-keep.ts`                                                                                                                    | new: view and keep the opening output                                                         |
+| `packages/adapter-kit/src/types.ts`                                                                                                                                                                                | `AgentRunRequest.openingOutputs`                                                              |
+| `packages/adapters/src/runtime/pi/pi-runtime.ts`, `acp/acp-runtime.ts`                                                                                                                                             | keep opening outputs at start                                                                 |
+| `packages/adapters/src/runs/assembly/run-first.prompt.ts` (+ test)                                                                                                                                                 | new: the prompt text                                                                          |
+| `packages/adapters/src/runs/assembly/run-assembly-context.ts`, `runs/turn/run-model-turn.ts`                                                                                                                       | render and pass on the opening output                                                         |
+| `packages/adapters/src/runs/tools/run-tool-gate.ts` (+ `executor-readonly-approval.test.ts`)                                                                                                                       | a bot setting `runFirst` asks once                                                            |
+| `packages/adapters/src/tools/schedule-tools.ts`, `schedule-update-view.ts`, `builtin-work.tool-definition.ts`, `runs/tools/run-tools-tasks.ts`, `routines/routine-triggers.prompt.ts` (+ `schedule-tools.test.ts`) | schedule tools take `runFirst`                                                                |
+| `packages/adapters/src/runtime/full-outputs/digests/log-digest.ts` (+ test)                                                                                                                                        | `##[error]`                                                                                   |
+| `apps/web/src/lib/routines/routine-draft.ts`, `pages/shell/use-routine-editor.ts`, `pages/routines/RoutineEditor.tsx`, `routine-editor/trigger-cards.tsx`, `RoutineList.tsx` (+ tests, e2e, marketing fixture)     | web settings                                                                                  |
+| `apps/mobile/lib/routines/routine-draft.ts`, `routine.ts`, `app/routine.tsx` (+ tests)                                                                                                                             | mobile settings                                                                               |
+| `plugins/ci-repair/*`                                                                                                                                                                                              | new plugin: `plugin.json`, `NOTICE`, `README.md`, `run-first.sh`, `skills/repair-ci/SKILL.md` |
+| `packages/testkit/src/infra/ci-repair-run-first.test.ts`, `vitest.processes.json`                                                                                                                                  | offline script test with a fake `gh`                                                          |
+| `packages/testkit/src/evals/cases.ts`, `runner.ts`, `suites/ci-repair.ts`, `cli/evals.ts`                                                                                                                          | eval suite `ci-repair`                                                                        |
 
 ---
 
 ### Task 1: Contracts gain the filter and the run-first command (simple)
 
 **Files:**
+
 - Modify: `packages/contracts/src/routines/routine.ts`
 - Modify: `packages/contracts/src/routines/routines-rpc.ts`
 - Test: `packages/contracts/src/routines/routines-rpc.test.ts`
@@ -140,7 +141,10 @@ describe("run first and the Git event filter", () => {
       nextRunAt: null,
       createdAt: "2026-12-05T00:00:00.000Z",
     });
-    expect({ gitEventFilter, runFirst }).toEqual({ gitEventFilter: undefined, runFirst: undefined });
+    expect({ gitEventFilter, runFirst }).toEqual({
+      gitEventFilter: undefined,
+      runFirst: undefined,
+    });
   });
 });
 ```
@@ -210,6 +214,7 @@ git commit -m "Add the Git event filter and run-first command to routine contrac
 ### Task 2: Schema, migration, row security and sealing (integration)
 
 **Files:**
+
 - Modify: `packages/db/prisma/schema.prisma` (models `Task` at line 1349 and `Routine` at line 1696; new model after `TaskList`)
 - Create: `packages/db/prisma/migrations/20270107120000_routine_ci_repair/migration.sql`
 - Modify: `packages/db/src/database/row-security.ts` (the `ROW_SECURITY_MODELS` set, next to `"TaskList"`)
@@ -229,36 +234,40 @@ In `routine-computer-trigger.postgres.test.ts`, add a row to the `it.each` table
 In `content-encryption.postgres.test.ts`, after the task_lists migration case (line 422):
 
 ```ts
-  it("keeps a task's inbound data sealed, out of ordinary reads, and migrates it", () =>
-    runAsSystem("test fixture", async () => {
-      const inbound = {
-        routineId: "routine-1",
-        runFirst: "gh run view 1 --log-failed",
-        eventEnv: { EVENT_REPOSITORY: "acme/GANNET-shop" },
-      };
-      const task = await prisma.task.create({
-        data: { spaceId, botId, threadId, userId, prompt: "Repair", status: "queued", inbound },
-      });
-      const stored = async () =>
-        JSON.stringify(
-          (await raw.query<{ inbound: unknown }>(`SELECT inbound FROM tasks WHERE id = $1`, [task.id]))
-            .rows[0]!.inbound,
-        );
-      expect(await stored()).not.toContain("GANNET");
-      expect(await prisma.task.findUnique({ where: { id: task.id } })).not.toHaveProperty("inbound");
-      expect(
-        (await prisma.task.findUnique({ where: { id: task.id }, select: { inbound: true } }))?.inbound,
-      ).toEqual(inbound);
-      await migrateContent(prisma, { mode: "decrypt" });
-      expect(await stored()).toContain("GANNET");
-      const plaintext = (await contentEncryptionStatus(prisma)).tables.find(
-        (t) => t.table === "tasks.inbound",
-      )!.plaintext;
-      expect(plaintext).toBeGreaterThan(0);
-      await migrateContent(prisma, { mode: "encrypt" });
-      expect(await stored()).not.toContain("GANNET");
-      await prisma.task.delete({ where: { id: task.id }, select: { id: true } });
-    }));
+it("keeps a task's inbound data sealed, out of ordinary reads, and migrates it", () =>
+  runAsSystem("test fixture", async () => {
+    const inbound = {
+      routineId: "routine-1",
+      runFirst: "gh run view 1 --log-failed",
+      eventEnv: { EVENT_REPOSITORY: "acme/GANNET-shop" },
+    };
+    const task = await prisma.task.create({
+      data: { spaceId, botId, threadId, userId, prompt: "Repair", status: "queued", inbound },
+    });
+    const stored = async () =>
+      JSON.stringify(
+        (
+          await raw.query<{ inbound: unknown }>(`SELECT inbound FROM tasks WHERE id = $1`, [
+            task.id,
+          ])
+        ).rows[0]!.inbound,
+      );
+    expect(await stored()).not.toContain("GANNET");
+    expect(await prisma.task.findUnique({ where: { id: task.id } })).not.toHaveProperty("inbound");
+    expect(
+      (await prisma.task.findUnique({ where: { id: task.id }, select: { inbound: true } }))
+        ?.inbound,
+    ).toEqual(inbound);
+    await migrateContent(prisma, { mode: "decrypt" });
+    expect(await stored()).toContain("GANNET");
+    const plaintext = (await contentEncryptionStatus(prisma)).tables.find(
+      (t) => t.table === "tasks.inbound",
+    )!.plaintext;
+    expect(plaintext).toBeGreaterThan(0);
+    await migrateContent(prisma, { mode: "encrypt" });
+    expect(await stored()).not.toContain("GANNET");
+    await prisma.task.delete({ where: { id: task.id }, select: { id: true } });
+  }));
 ```
 
 (The file already defines `prisma`, `raw`, `spaceId`, `botId`, `threadId`, `userId`, `migrateContent` and `contentEncryptionStatus` for its neighbouring cases; use the names it uses, and the same `migrateContent` options the task_lists case passes.)
@@ -445,6 +454,7 @@ Expected: the lease check passes (`rerunNumber`, `stopNotedAt` and `runId` match
 ### Task 3: The routine API stores the filter and command (integration)
 
 **Files:**
+
 - Modify: `apps/api/src/routines/routines.ts` (`routineRowData`, `mapRoutine`)
 - Modify: `apps/api/src/routes/routines.ts` (update handler)
 - Create: `apps/api/src/routines/routine-run-first.test.ts`
@@ -540,16 +550,15 @@ In `mapRoutine`, add to the row type `gitEventFilter?: string; runFirst?: string
 In `apps/api/src/routes/routines.ts` update handler, after the line that computes `githubEnabled`:
 
 ```ts
-        const runFirst =
-          input.runFirst === undefined ? existing.runFirst : input.runFirst || null;
+const runFirst = input.runFirst === undefined ? existing.runFirst : input.runFirst || null;
 ```
 
 (add `runFirst: true` to the `existing` select if it selects fields), replace `const inChat = watch ? false : input.inChat;` with:
 
 ```ts
-        // What a watch or a run-first command read is not the owner's words, so neither runs as
-        // a turn in the chat.
-        const inChat = watch || runFirst ? false : input.inChat;
+// What a watch or a run-first command read is not the owner's words, so neither runs as
+// a turn in the chat.
+const inChat = watch || runFirst ? false : input.inChat;
 ```
 
 and in the `writeRoutine` data object, after `githubEnabled: input.githubEnabled,`:
@@ -581,6 +590,7 @@ git commit -m "Save a routine's Git event filter and run-first command"
 ### Task 4: Task inbound data and the bot's commit identity (simple)
 
 **Files:**
+
 - Create: `packages/db/src/runs/task-inbound.ts`, `packages/db/src/runs/task-inbound.test.ts`
 - Modify: `packages/db/src/index.ts` (add `export * from "./runs/task-inbound.js";` next to `./runs/cancel-runs.js`)
 - Create: `packages/core/src/routines/bot-commit-email.ts`, `packages/core/src/routines/bot-commit-email.test.ts`
@@ -712,6 +722,7 @@ git commit -m "Add the task inbound schema and the bot's commit address"
 ### Task 5: The failed-CI filter (integration)
 
 **Files:**
+
 - Modify: `apps/api/src/webhooks/github-webhook.ts`
 - Create: `apps/api/src/webhooks/github-failed-ci.test.ts`
 
@@ -770,7 +781,10 @@ describe("failedCiDelivery", () => {
   it("ignores pull requests from a fork, another repository or an older head", () => {
     const run = (entry: unknown) => payload({}, { pull_requests: [entry] });
     expect(
-      failedCiDelivery("workflow_run", run(pullRequest(12, { head: { sha: HEAD, repo: { id: 66 } } }))),
+      failedCiDelivery(
+        "workflow_run",
+        run(pullRequest(12, { head: { sha: HEAD, repo: { id: 66 } } })),
+      ),
     ).toBeNull();
     expect(
       failedCiDelivery("workflow_run", run(pullRequest(12, { base: { repo: { id: 66 } } }))),
@@ -935,17 +949,17 @@ export function githubEventEnv(
 In `githubDeliveryMetadata`, widen the type to `Record<string, string | number | boolean | number[]>` (both the return type and the `metadata` constant), and before `return metadata;` (using the workflow run record the function already reads; name it `workflowRun` if it has another name):
 
 ```ts
-  if (typeof workflowRun?.conclusion === "string" && GITHUB_CONCLUSIONS.has(workflowRun.conclusion))
-    metadata.conclusion = workflowRun.conclusion;
-  const pullRequestNumbers = (
-    Array.isArray(workflowRun?.pull_requests) ? workflowRun.pull_requests : []
-  )
-    .slice(0, PULL_REQUEST_NUMBERS_MAX)
-    .flatMap((entry) => {
-      const number = safeInteger(record(entry)?.number);
-      return number === undefined ? [] : [number];
-    });
-  if (pullRequestNumbers.length) metadata.pullRequestNumbers = pullRequestNumbers;
+if (typeof workflowRun?.conclusion === "string" && GITHUB_CONCLUSIONS.has(workflowRun.conclusion))
+  metadata.conclusion = workflowRun.conclusion;
+const pullRequestNumbers = (
+  Array.isArray(workflowRun?.pull_requests) ? workflowRun.pull_requests : []
+)
+  .slice(0, PULL_REQUEST_NUMBERS_MAX)
+  .flatMap((entry) => {
+    const number = safeInteger(record(entry)?.number);
+    return number === undefined ? [] : [number];
+  });
+if (pullRequestNumbers.length) metadata.pullRequestNumbers = pullRequestNumbers;
 ```
 
 `githubEventMetadataPrompt` takes `Record<string, unknown>`, so the wider type needs no prompt edit. The route change (query and delivery) is Task 6.
@@ -969,6 +983,7 @@ git commit -m "Recognize a failed CI run on a same-repository pull request"
 ### Task 6: Routines that run first or repair CI get their own run (integration)
 
 **Files:**
+
 - Modify: `packages/db/src/threads/events.ts` (`SendUserMessageInput` at line 204, `tx.task.create` and `tx.run.create` at lines 563-596)
 - Create: `packages/db/src/threads/send-inbound.postgres.test.ts`
 - Modify: `apps/api/src/webhooks/webhook-inbound.ts`
@@ -1137,18 +1152,18 @@ describe("deliverRoutineEvent", () => {
 In `apps/api/src/webhooks/webhook.test.ts`, in `createDeps` add `const notify = vi.fn(async () => undefined);` and change `events: { sendUserMessage },` to `events: { sendUserMessage, notify },`; do the same at the second deps literal around line 1348. Then add to the GitHub route describe:
 
 ```ts
-  it("asks for failed-CI routines first on a failed run and any-event routines otherwise", async () => {
-    const deps = createDeps({ routines: [WEBHOOK_ROUTINE] });
-    const app = mount(deps);
-    await app.request(
-      "/api/v1/bots/bot-1/github",
-      await githubRequest(JSON.stringify({ ref: "refs/heads/main" })),
-    );
-    expect(deps.findRoutines.mock.calls[0]![0]).toMatchObject({
-      where: { gitEventFilter: "all" },
-      orderBy: [{ gitEventFilter: "desc" }, { updatedAt: "desc" }],
-    });
+it("asks for failed-CI routines first on a failed run and any-event routines otherwise", async () => {
+  const deps = createDeps({ routines: [WEBHOOK_ROUTINE] });
+  const app = mount(deps);
+  await app.request(
+    "/api/v1/bots/bot-1/github",
+    await githubRequest(JSON.stringify({ ref: "refs/heads/main" })),
+  );
+  expect(deps.findRoutines.mock.calls[0]![0]).toMatchObject({
+    where: { gitEventFilter: "all" },
+    orderBy: [{ gitEventFilter: "desc" }, { updatedAt: "desc" }],
   });
+});
 ```
 
 (Use the file's own helpers for building a signed GitHub request: `GithubWebhookEmulator.buildDeliveryRequest({ botId, event, deliveryId, secret, payload })` and its mount helper; the names above stand for those.)
@@ -1402,6 +1417,7 @@ git commit -m "Give routines that run first or repair CI a run of their own"
 ### Task 7: Repair limits (integration)
 
 **Files:**
+
 - Create: `packages/db/src/runs/routine-event-runs.ts`, `packages/db/src/runs/routine-event-runs.postgres.test.ts`
 - Modify: `packages/db/src/index.ts` (export the module next to `./runs/task-inbound.js`)
 - Modify: `apps/api/src/webhooks/routine-delivery.ts`, `apps/api/src/webhooks/github-webhook.ts`
@@ -1412,84 +1428,84 @@ git commit -m "Give routines that run first or repair CI a run of their own"
 `packages/db/src/runs/routine-event-runs.postgres.test.ts`: copy the whole fixture (imports, `describePostgres`, `beforeAll`, `afterAll`, `ids`) from `send-inbound.postgres.test.ts`, add `beforeEach` to the vitest import, import `claimRoutineEventRun` and `noteRoutineRepairsStopped` from `./routine-event-runs.js`, and put these inside the describe:
 
 ```ts
-  let routineId: string;
-  let next = 0;
-  const head = () => `${(++next).toString(16)}`.padStart(40, "0");
-  const key = () => ({ routineId, repository: "acme/shop", pullRequest: 12 });
+let routineId: string;
+let next = 0;
+const head = () => `${(++next).toString(16)}`.padStart(40, "0");
+const key = () => ({ routineId, repository: "acme/shop", pullRequest: 12 });
 
-  beforeEach(async () => {
-    const routine = await runAsSystem("test", () =>
-      system.routine.create({
-        data: { ...ids, name: "Repair CI", prompt: "Fix it.", crons: [], githubEnabled: true },
-      }),
-    );
-    routineId = routine.id;
-  });
+beforeEach(async () => {
+  const routine = await runAsSystem("test", () =>
+    system.routine.create({
+      data: { ...ids, name: "Repair CI", prompt: "Fix it.", crons: [], githubEnabled: true },
+    }),
+  );
+  routineId = routine.id;
+});
 
-  /** One delivery's claim, in its own transaction, as sendUserMessage runs it. */
-  const claim = (headSha: string, botCommit: boolean, rerunNumber = 1, runId: string | null = null) =>
-    runAsSystem("test", () =>
-      prisma.$transaction((tx) =>
-        claimRoutineEventRun(
-          tx,
-          { spaceId: ids.spaceId, ...key(), headSha, rerunNumber, botCommit },
-          runId,
-        ),
+/** One delivery's claim, in its own transaction, as sendUserMessage runs it. */
+const claim = (headSha: string, botCommit: boolean, rerunNumber = 1, runId: string | null = null) =>
+  runAsSystem("test", () =>
+    prisma.$transaction((tx) =>
+      claimRoutineEventRun(
+        tx,
+        { spaceId: ids.spaceId, ...key(), headSha, rerunNumber, botCommit },
+        runId,
       ),
-    );
+    ),
+  );
 
-  it("starts one run per failing commit and another for a rerun", async () => {
-    const sha = head();
-    expect(await claim(sha, false)).toBe("started");
-    expect(await claim(sha, false)).toBe("duplicate");
-    expect(await claim(sha, false, 2)).toBe("started");
-  });
+it("starts one run per failing commit and another for a rerun", async () => {
+  const sha = head();
+  expect(await claim(sha, false)).toBe("started");
+  expect(await claim(sha, false)).toBe("duplicate");
+  expect(await claim(sha, false, 2)).toBe("started");
+});
 
-  it("stops after three repair runs since a person's commit, and a person's commit resets", async () => {
-    expect(await claim(head(), false)).toBe("started");
-    expect(await claim(head(), true)).toBe("started");
-    expect(await claim(head(), true)).toBe("started");
-    expect(await claim(head(), true)).toBe("stopped");
-    expect(await runAsSystem("test", () => noteRoutineRepairsStopped(prisma, key()))).toBe(true);
-    expect(await runAsSystem("test", () => noteRoutineRepairsStopped(prisma, key()))).toBe(false);
-    expect(await claim(head(), false)).toBe("started");
-  });
+it("stops after three repair runs since a person's commit, and a person's commit resets", async () => {
+  expect(await claim(head(), false)).toBe("started");
+  expect(await claim(head(), true)).toBe("started");
+  expect(await claim(head(), true)).toBe("started");
+  expect(await claim(head(), true)).toBe("stopped");
+  expect(await runAsSystem("test", () => noteRoutineRepairsStopped(prisma, key()))).toBe(true);
+  expect(await runAsSystem("test", () => noteRoutineRepairsStopped(prisma, key()))).toBe(false);
+  expect(await claim(head(), false)).toBe("started");
+});
 
-  it("cancels the active repair of an older head", async () => {
-    const task = await runAsSystem("test", () =>
-      system.task.create({ data: { ...ids, prompt: "Fix", status: "queued" } }),
-    );
-    const older = await runAsSystem("test", () =>
-      system.run.create({
-        data: { ...ids, taskId: task.id, status: "queued", trigger: "webhook", routineId },
-      }),
-    );
-    expect(await claim(head(), false, 1, older.id)).toBe("started");
-    expect(await claim(head(), false)).toBe("started");
-    const cancelled = await runAsSystem("test", () =>
-      system.run.findUniqueOrThrow({ where: { id: older.id } }),
-    );
-    expect(cancelled.status).toBe("cancelled");
-    const events = await runAsSystem("test", () =>
-      system.event.findMany({ where: { runId: older.id, type: "run.cancelled" } }),
-    );
-    expect(events.map((event) => event.payload)).toEqual([{ reason: "superseded" }]);
-  });
+it("cancels the active repair of an older head", async () => {
+  const task = await runAsSystem("test", () =>
+    system.task.create({ data: { ...ids, prompt: "Fix", status: "queued" } }),
+  );
+  const older = await runAsSystem("test", () =>
+    system.run.create({
+      data: { ...ids, taskId: task.id, status: "queued", trigger: "webhook", routineId },
+    }),
+  );
+  expect(await claim(head(), false, 1, older.id)).toBe("started");
+  expect(await claim(head(), false)).toBe("started");
+  const cancelled = await runAsSystem("test", () =>
+    system.run.findUniqueOrThrow({ where: { id: older.id } }),
+  );
+  expect(cancelled.status).toBe("cancelled");
+  const events = await runAsSystem("test", () =>
+    system.event.findMany({ where: { runId: older.id, type: "run.cancelled" } }),
+  );
+  expect(events.map((event) => event.payload)).toEqual([{ reason: "superseded" }]);
+});
 
-  it("forgets rows older than thirty days", async () => {
-    const old = head();
-    await claim(old, false);
-    await runAsSystem("test", () =>
-      system.routineEventRun.updateMany({
-        where: { headSha: old },
-        data: { createdAt: new Date(Date.now() - 31 * 24 * 60 * 60_000) },
-      }),
-    );
-    await claim(head(), false);
-    expect(
-      await runAsSystem("test", () => system.routineEventRun.count({ where: { headSha: old } })),
-    ).toBe(0);
-  });
+it("forgets rows older than thirty days", async () => {
+  const old = head();
+  await claim(old, false);
+  await runAsSystem("test", () =>
+    system.routineEventRun.updateMany({
+      where: { headSha: old },
+      data: { createdAt: new Date(Date.now() - 31 * 24 * 60 * 60_000) },
+    }),
+  );
+  await claim(head(), false);
+  expect(
+    await runAsSystem("test", () => system.routineEventRun.count({ where: { headSha: old } })),
+  ).toBe(0);
+});
 ```
 
 (If `run.create` requires more fields, copy the required ones from the run fixture in `run-routines.postgres.test.ts`.)
@@ -1673,37 +1689,37 @@ describe("repairsStoppedNote", () => {
 and to `webhook.test.ts`'s GitHub describe (import `SendClaimLostError` from `@rakazo/db`; use the file's signed-request helper as in Task 6):
 
 ```ts
-  it("sends a failed-CI routine alone with a claim and answers ignored when it is lost", async () => {
-    const deps = createDeps({
-      routines: [{ ...WEBHOOK_ROUTINE, gitEventFilter: "failed_ci", runFirst: null } as never],
-    });
-    deps.sendUserMessage.mockImplementationOnce(async (input: { claim?: unknown }) => {
-      expect(input).toMatchObject({ allowParallelRun: true, routineId: WEBHOOK_ROUTINE.id });
-      expect(typeof input.claim).toBe("function");
-      throw new SendClaimLostError();
-    });
-    const app = mount(deps);
-    const head = "c".repeat(40);
-    const res = await app.request(
-      "/api/v1/bots/bot-1/github",
-      await githubRequest(
-        JSON.stringify({
-          action: "completed",
-          repository: { id: 55, full_name: "acme/shop" },
-          workflow_run: {
-            id: 7,
-            conclusion: "failure",
-            head_sha: head,
-            pull_requests: [
-              { number: 3, head: { sha: head, repo: { id: 55 } }, base: { repo: { id: 55 } } },
-            ],
-          },
-        }),
-        "workflow_run",
-      ),
-    );
-    expect(await res.json()).toEqual({ ok: true, ignored: true });
+it("sends a failed-CI routine alone with a claim and answers ignored when it is lost", async () => {
+  const deps = createDeps({
+    routines: [{ ...WEBHOOK_ROUTINE, gitEventFilter: "failed_ci", runFirst: null } as never],
   });
+  deps.sendUserMessage.mockImplementationOnce(async (input: { claim?: unknown }) => {
+    expect(input).toMatchObject({ allowParallelRun: true, routineId: WEBHOOK_ROUTINE.id });
+    expect(typeof input.claim).toBe("function");
+    throw new SendClaimLostError();
+  });
+  const app = mount(deps);
+  const head = "c".repeat(40);
+  const res = await app.request(
+    "/api/v1/bots/bot-1/github",
+    await githubRequest(
+      JSON.stringify({
+        action: "completed",
+        repository: { id: 55, full_name: "acme/shop" },
+        workflow_run: {
+          id: 7,
+          conclusion: "failure",
+          head_sha: head,
+          pull_requests: [
+            { number: 3, head: { sha: head, repo: { id: 55 } }, base: { repo: { id: 55 } } },
+          ],
+        },
+      }),
+      "workflow_run",
+    ),
+  );
+  expect(await res.json()).toEqual({ ok: true, ignored: true });
+});
 ```
 
 - [ ] **Step 6: Wire the claim and the stop note**
@@ -1818,6 +1834,7 @@ git commit -m "Limit CI repairs to one run per failing commit and three in a row
 ### Task 8: Scheduled runs carry the command too (simple)
 
 **Files:**
+
 - Modify: `packages/adapters/src/runs/assembly/run-routines.ts` (`current` select near line 248, `tx.task.create` at line 287, the retry's task read near line 435 and `retryTask` at line 480)
 - Test: `packages/adapters/src/runs/assembly/run-routines.postgres.test.ts`
 
@@ -1826,31 +1843,31 @@ git commit -m "Limit CI repairs to one run per failing commit and three in a row
 Add to `run-routines.postgres.test.ts`, inside the describe (it uses the file's own `testExecutor()` helper at line 309 and its `identity` fixture):
 
 ```ts
-  it("saves a scheduled routine's run-first command on its task", async () => {
-    const dueAt = new Date(Date.now() - 60_000);
-    const routine = await system.routine.create({
-      data: {
-        ...identity,
-        name: "nightly",
-        prompt: "Report",
-        crons: ["* * * * *"],
-        active: true,
-        nextRunAt: dueAt,
-        runFirst: "gh run list --limit 5",
-      },
-    });
-    await testExecutor().wakeRoutine(routine.id, dueAt.toISOString());
-    const run = await system.run.findFirstOrThrow({ where: { routineId: routine.id } });
-    const task = await system.task.findUniqueOrThrow({
-      where: { id: run.taskId },
-      select: { inbound: true },
-    });
-    expect(task.inbound).toEqual({
-      routineId: routine.id,
+it("saves a scheduled routine's run-first command on its task", async () => {
+  const dueAt = new Date(Date.now() - 60_000);
+  const routine = await system.routine.create({
+    data: {
+      ...identity,
+      name: "nightly",
+      prompt: "Report",
+      crons: ["* * * * *"],
+      active: true,
+      nextRunAt: dueAt,
       runFirst: "gh run list --limit 5",
-      eventEnv: {},
-    });
+    },
   });
+  await testExecutor().wakeRoutine(routine.id, dueAt.toISOString());
+  const run = await system.run.findFirstOrThrow({ where: { routineId: routine.id } });
+  const task = await system.task.findUniqueOrThrow({
+    where: { id: run.taskId },
+    select: { inbound: true },
+  });
+  expect(task.inbound).toEqual({
+    routineId: routine.id,
+    runFirst: "gh run list --limit 5",
+    eventEnv: {},
+  });
+});
 ```
 
 (Call `wakeRoutine` the way the neighbouring case "runs the prompt that was saved with the model it claims" does.)
@@ -1918,6 +1935,7 @@ git commit -m "Save a scheduled routine's run-first command on its task"
 ### Task 9: Share the shell tool's argv and activity entry (simple)
 
 **Files:**
+
 - Modify: `packages/adapters/src/runs/tools/run-tools-computer.ts` (`appendComputerCommand` near line 79, the shell handler's argv near lines 628-643)
 
 - [ ] **Step 1: Export the two pieces**
@@ -1972,6 +1990,7 @@ git commit -m "Share the shell tool's argv and activity entry"
 ### Task 10: The run-first step runs the command and saves the result (integration)
 
 **Files:**
+
 - Modify: `packages/adapters/src/runs/assembly/run-context.ts` (line 85 `RunComputerUseState.reason`, line 280 `RunComputerContext.get`)
 - Modify: `packages/adapters/src/runs/assembly/run-assembly-capabilities.ts` (line 302 `getRunComputer`)
 - Create: `packages/adapters/src/runs/assembly/run-first-step.ts`, `run-first-step.test.ts`
@@ -2028,7 +2047,10 @@ function fixture(options: {
       prisma,
       secretStore: {},
       sandbox: {
-        execute: (_computer: unknown, request: { argv: string[]; env?: Record<string, string> }) => {
+        execute: (
+          _computer: unknown,
+          request: { argv: string[]; env?: Record<string, string> },
+        ) => {
           requests.push(request);
           return options.events
             ? options.events()
@@ -2448,6 +2470,7 @@ git commit -m "Run a routine's run-first command before the model and save its r
 ### Task 11: Opening outputs in the runtimes (integration)
 
 **Files:**
+
 - Create: `packages/adapters/src/runtime/full-outputs/opening-outputs.ts`, `opening-outputs.test.ts`
 - Modify: `packages/adapters/src/runtime/full-outputs/full-output-keep.ts` (export `recordDigest`)
 - Modify: `packages/adapter-kit/src/types.ts` (`AgentRunRequest`, around line 709)
@@ -2619,6 +2642,7 @@ git commit -m "Keep a run's opening outputs for read_output under the id its pro
 ### Task 12: The prompt shows the run-first output (integration, prompt change)
 
 **Files:**
+
 - Create: `packages/adapters/src/runs/assembly/run-first.prompt.ts`, `run-first.prompt.test.ts`
 - Modify: `packages/adapters/src/runs/assembly/run-assembly-context.ts` (`buildTurnPrompt`; the prompt array; the return)
 - Modify: `packages/adapters/src/runs/assembly/run-assembly.ts`
@@ -2702,36 +2726,35 @@ export function runFirstOutputPrompt(opening: {
 - [ ] **Step 4: Render it after the task prompt**
 
 In `run-assembly-context.ts`:
+
 - import `type { RunFirstResult } from "@rakazo/db"`, `outputDigestsEnabled` from the full-outputs module that exports it, `openingOutput, openingOutputView` from `../../runtime/full-outputs/opening-outputs.js`, the `read_output` tool name constant from wherever `fullOutputsFor` reads it, and `runFirstOutputPrompt` from `./run-first.prompt.js`;
 - add `runFirst?: RunFirstResult;` to `buildTurnPrompt`'s `parts`;
 - before the prompt array (use the names the function already has for the run's tool list and secrets):
 
 ```ts
-  // The owner's words stay the routine prompt's: the output is shown after it and never enters
-  // task.prompt. The runtime keeps a long one under the id the trailer names.
-  const runFirst = parts.runFirst;
-  const opening =
-    runFirst && runFirst.status !== "nothing_to_do"
-      ? openingOutput(runFirst, runSecrets)
-      : undefined;
-  const openingView =
-    opening &&
-    openingOutputView(opening, {
-      kept: tools.some((tool) => tool.name === READ_OUTPUT),
-      digests: outputDigestsEnabled(),
-    });
-  const runFirstNote =
-    runFirst && openingView && runFirst.status !== "nothing_to_do"
-      ? runFirstOutputPrompt({
-          status: runFirst.status,
-          body:
-            runFirst.status === "failed" && !runFirst.stdout && !runFirst.stderr
-              ? ""
-              : openingView.body,
-          ...(openingView.trailer ? { trailer: openingView.trailer } : {}),
-          ...(runFirst.reason ? { reason: runFirst.reason } : {}),
-        })
-      : undefined;
+// The owner's words stay the routine prompt's: the output is shown after it and never enters
+// task.prompt. The runtime keeps a long one under the id the trailer names.
+const runFirst = parts.runFirst;
+const opening =
+  runFirst && runFirst.status !== "nothing_to_do" ? openingOutput(runFirst, runSecrets) : undefined;
+const openingView =
+  opening &&
+  openingOutputView(opening, {
+    kept: tools.some((tool) => tool.name === READ_OUTPUT),
+    digests: outputDigestsEnabled(),
+  });
+const runFirstNote =
+  runFirst && openingView && runFirst.status !== "nothing_to_do"
+    ? runFirstOutputPrompt({
+        status: runFirst.status,
+        body:
+          runFirst.status === "failed" && !runFirst.stdout && !runFirst.stderr
+            ? ""
+            : openingView.body,
+        ...(openingView.trailer ? { trailer: openingView.trailer } : {}),
+        ...(runFirst.reason ? { reason: runFirst.reason } : {}),
+      })
+    : undefined;
 ```
 
 - in the prompt array, right after the `basePrompt` entry: `runFirstNote,`;
@@ -2768,6 +2791,7 @@ git commit -m "Open a run with its run-first output, fenced as data after the ta
 ### Task 13: Who may set run first, and copies drop it (integration, prompt change)
 
 **Files:**
+
 - Modify: `packages/adapters/src/runs/tools/run-tool-gate.ts:233`
 - Test: `packages/adapters/src/runs/executor/executor-readonly-approval.test.ts` (describe "command watch creation approval", line 3400)
 - Modify: `packages/adapters/src/tools/builtin-work.tool-definition.ts` (`scheduleCreateProperties`, lines 15-27)
@@ -2783,30 +2807,30 @@ git commit -m "Open a run with its run-first output, fenced as data after the ta
 In `executor-readonly-approval.test.ts`, inside `describe("command watch creation approval", ...)`, copying the shape of its existing allow-rule case:
 
 ```ts
-  it.each(["schedule_create", "schedule_update"])(
-    "asks a person once when %s sets a run-first command, even with an allow rule",
-    async (name) => {
-      const f = fixture({
-        name,
-        builtin: true,
-        autoReview: true,
-        rules: [{ effect: "always_allow", matchKind: "tool", matchValue: name }],
-      });
-      f.setCalls([
-        {
-          args:
-            name === "schedule_create"
-              ? { name: "Repair", prompt: "Fix CI", runFirst: "gh run list", crons: ["0 9 * * *"] }
-              : { routineId: "routine-1", runFirst: "gh run list" },
-          executionId: "call-1",
-        },
-      ]);
-      await f.run();
-      expect(f.pauseRunForInput).toHaveBeenCalledOnce();
-      expect(reviewMock).not.toHaveBeenCalled();
-      expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
-    },
-  );
+it.each(["schedule_create", "schedule_update"])(
+  "asks a person once when %s sets a run-first command, even with an allow rule",
+  async (name) => {
+    const f = fixture({
+      name,
+      builtin: true,
+      autoReview: true,
+      rules: [{ effect: "always_allow", matchKind: "tool", matchValue: name }],
+    });
+    f.setCalls([
+      {
+        args:
+          name === "schedule_create"
+            ? { name: "Repair", prompt: "Fix CI", runFirst: "gh run list", crons: ["0 9 * * *"] }
+            : { routineId: "routine-1", runFirst: "gh run list" },
+        executionId: "call-1",
+      },
+    ]);
+    await f.run();
+    expect(f.pauseRunForInput).toHaveBeenCalledOnce();
+    expect(reviewMock).not.toHaveBeenCalled();
+    expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
+  },
+);
 ```
 
 (If the neighbouring cases pass rules, routines or call args in another shape, use their shape; the assertions stay.)
@@ -2814,9 +2838,9 @@ In `executor-readonly-approval.test.ts`, inside `describe("command watch creatio
 In `packages/core/src/routines/routine-draft.test.ts`, next to the copy test at line 88:
 
 ```ts
-  it("drops the run-first command, which would run with the copier's credentials", () => {
-    expect(routineCopy({ ...routine, runFirst: "gh run list" }, "Deals (copy)")?.runFirst).toBeNull();
-  });
+it("drops the run-first command, which would run with the copier's credentials", () => {
+  expect(routineCopy({ ...routine, runFirst: "gh run list" }, "Deals (copy)")?.runFirst).toBeNull();
+});
 ```
 
 In `packages/adapters/src/tools/schedule-tools.test.ts`, next to the existing `createScheduleFromTool` happy-path case, add two cases built from it: one passing `runFirst: "gh run list"` and `inChat: true` that expects the created row data (read from the file's fake `routine.create` spy) to contain `runFirst: "gh run list"` and `inChat: false`; one passing `runFirst: "x".repeat(8_001)` that expects the result `{ error: "runFirst must be at most 8000 characters." }`.
@@ -2835,13 +2859,13 @@ Expected: FAIL.
 In `run-tool-gate.ts`, replace line 233 with:
 
 ```ts
-  // A run-first command runs before each later run with no model and no approval, like a
-  // command watch.
-  const setsRunFirst =
-    (name === "schedule_create" || name === "schedule_update") &&
-    typeof args.runFirst === "string" &&
-    args.runFirst.trim() !== "";
-  const unattendedWatch = watch?.kind === "command" || httpWatch || setsRunFirst;
+// A run-first command runs before each later run with no model and no approval, like a
+// command watch.
+const setsRunFirst =
+  (name === "schedule_create" || name === "schedule_update") &&
+  typeof args.runFirst === "string" &&
+  args.runFirst.trim() !== "";
+const unattendedWatch = watch?.kind === "command" || httpWatch || setsRunFirst;
 ```
 
 (Use the variable names the gate already has for the tool name and its arguments.)
@@ -2869,6 +2893,7 @@ export const ROUTINE_RUN_FIRST_NOTE =
 - [ ] **Step 5: The schedule tools take `runFirst`**
 
 In `schedule-tools.ts`:
+
 - import `RUN_FIRST_MAX_LENGTH` from `@rakazo/contracts` and `ROUTINE_RUN_FIRST_NOTE` with the other note imports;
 - add `runFirst?: string;` to `createScheduleFromTool`'s input, and after the "prompt is required" check:
 
@@ -2962,6 +2987,7 @@ git commit -m "Let schedule tools set a run-first command with one approval, and
 ### Task 14: The log digest finds GitHub's `##[error]` lines (simple)
 
 **Files:**
+
 - Modify: `packages/adapters/src/runtime/full-outputs/digests/log-digest.ts` (`ERROR_PREFIXES`)
 - Test: `packages/adapters/src/runtime/full-outputs/digests/log-digest.test.ts`
 
@@ -2970,26 +2996,26 @@ git commit -m "Let schedule tools set a run-first command with one approval, and
 Add to `log-digest.test.ts` (import `isErrorLine` next to `logDigest` from `./log-digest.js`):
 
 ```ts
-  // The shape of `gh run view --log-failed` after the run-first script strips the job, step and
-  // timestamp columns. Built from GitHub's documented markers; no real capture was available offline.
-  const failedLog = [
-    "##[group]Run pnpm vitest run",
-    "pnpm vitest run",
-    "##[endgroup]",
-    ...Array.from({ length: 30 }, (_, n) => ` ✓ src/case-${n}.test.ts (4 tests) 3ms`),
-    " ❯ src/cart.test.ts (3 tests | 1 failed) 12ms",
-    "##[error]AssertionError: expected 10.04 to equal 10.05",
-    " ❯ src/cart.test.ts:42:18",
-    " Test Files  1 failed | 30 passed (31)",
-    "##[error]Process completed with exit code 1.",
-  ].join("\n");
+// The shape of `gh run view --log-failed` after the run-first script strips the job, step and
+// timestamp columns. Built from GitHub's documented markers; no real capture was available offline.
+const failedLog = [
+  "##[group]Run pnpm vitest run",
+  "pnpm vitest run",
+  "##[endgroup]",
+  ...Array.from({ length: 30 }, (_, n) => ` ✓ src/case-${n}.test.ts (4 tests) 3ms`),
+  " ❯ src/cart.test.ts (3 tests | 1 failed) 12ms",
+  "##[error]AssertionError: expected 10.04 to equal 10.05",
+  " ❯ src/cart.test.ts:42:18",
+  " Test Files  1 failed | 30 passed (31)",
+  "##[error]Process completed with exit code 1.",
+].join("\n");
 
-  it("finds GitHub's ##[error] lines in a failed job's log", () => {
-    expect(isErrorLine("##[error]Process completed with exit code 1.")).toBe(true);
-    expect(logDigest(failedLog, 1)).toContain(
-      "##[error]AssertionError: expected 10.04 to equal 10.05",
-    );
-  });
+it("finds GitHub's ##[error] lines in a failed job's log", () => {
+  expect(isErrorLine("##[error]Process completed with exit code 1.")).toBe(true);
+  expect(logDigest(failedLog, 1)).toContain(
+    "##[error]AssertionError: expected 10.04 to equal 10.05",
+  );
+});
 ```
 
 (Call `logDigest` with the arguments the file's existing cases use; the second argument above stands for the exit code.)
@@ -3033,6 +3059,7 @@ git commit -m "Find GitHub Actions error annotations in log digests"
 ### Task 15: Web settings (integration)
 
 **Files:**
+
 - Modify: `apps/web/src/lib/routines/routine-draft.ts`
 - Modify: `apps/web/src/pages/shell/use-routine-editor.ts` (update at line 286, create at line 321)
 - Modify: `apps/web/src/pages/routines/routine-editor/trigger-cards.tsx` (`InboundTriggerCard`)
@@ -3065,7 +3092,12 @@ describe("the Git filter and run first in a draft", () => {
 ```ts
 it("names failed CI runs in the trigger summary", () => {
   expect(
-    routineTriggerSummary({ ...routine(1), crons: [], githubEnabled: true, gitEventFilter: "failed_ci" }),
+    routineTriggerSummary({
+      ...routine(1),
+      crons: [],
+      githubEnabled: true,
+      gitEventFilter: "failed_ci",
+    }),
   ).toBe("Failed CI runs");
 });
 ```
@@ -3080,9 +3112,9 @@ Expected: FAIL.
 In `apps/web/src/lib/routines/routine-draft.ts`, import `type { GitEventFilter } from "@rakazo/contracts"`, and add to `RoutineDraftState`:
 
 ```ts
-  gitEventFilter: GitEventFilter;
-  /** Empty runs nothing first. */
-  runFirst: string;
+gitEventFilter: GitEventFilter;
+/** Empty runs nothing first. */
+runFirst: string;
 ```
 
 to `emptyRoutineDraftState()`: `gitEventFilter: "all", runFirst: "",`, and to `draftStateFromRoutine`: `gitEventFilter: routine.gitEventFilter ?? "all", runFirst: routine.runFirst ?? "",`. Add the same two fields (`gitEventFilter: "all", runFirst: ""`) to the literal in `apps/web/e2e/fixtures/marketing-shots.tsx`, and to any other `RoutineDraftState` literal `pnpm check` reports.
@@ -3121,19 +3153,21 @@ In `trigger-cards.tsx`, import `type { GitEventFilter } from "@rakazo/contracts"
 and render, right after the card's header row and before its key rows:
 
 ```tsx
-      {kind === "github" && filter && onFilterChange ? (
-        <div className="mt-2.5">
-          <OptionSelect<GitEventFilter>
-            aria-label={t`Which Git events`}
-            value={filter}
-            onValueChange={onFilterChange}
-            options={[
-              { value: "all", label: t`Any event` },
-              { value: "failed_ci", label: t`Failed CI runs` },
-            ]}
-          />
-        </div>
-      ) : null}
+{
+  kind === "github" && filter && onFilterChange ? (
+    <div className="mt-2.5">
+      <OptionSelect<GitEventFilter>
+        aria-label={t`Which Git events`}
+        value={filter}
+        onValueChange={onFilterChange}
+        options={[
+          { value: "all", label: t`Any event` },
+          { value: "failed_ci", label: t`Failed CI runs` },
+        ]}
+      />
+    </div>
+  ) : null;
+}
 ```
 
 (Import `OptionSelect` the way `RoutineEditor.tsx` does if `trigger-cards.tsx` does not yet.)
@@ -3150,21 +3184,21 @@ In `RoutineEditor.tsx`, pass to the `kind="github"` card:
 In `RoutineEditor.tsx`, after the block that lists the trigger cards and before `AddTriggerMenu`, add:
 
 ```tsx
-          <Field className="mt-3">
-            <FieldLabel htmlFor={`${fieldId}-run-first`} className="font-normal">
-              <Trans>Run first</Trans>
-            </FieldLabel>
-            <Textarea
-              id={`${fieldId}-run-first`}
-              value={draft.runFirst}
-              placeholder="gh run list --limit 5"
-              spellCheck={false}
-              readOnly={readOnly}
-              rows={2}
-              className="font-mono"
-              onChange={(e) => onChange({ ...draft, runFirst: e.target.value })}
-            />
-          </Field>
+<Field className="mt-3">
+  <FieldLabel htmlFor={`${fieldId}-run-first`} className="font-normal">
+    <Trans>Run first</Trans>
+  </FieldLabel>
+  <Textarea
+    id={`${fieldId}-run-first`}
+    value={draft.runFirst}
+    placeholder="gh run list --limit 5"
+    spellCheck={false}
+    readOnly={readOnly}
+    rows={2}
+    className="font-mono"
+    onChange={(e) => onChange({ ...draft, runFirst: e.target.value })}
+  />
+</Field>;
 ```
 
 (Use the id prefix and `Textarea` import the editor already uses for its other fields. The placeholder is a command, not copy, so it is not translated.)
@@ -3174,8 +3208,8 @@ In `RoutineEditor.tsx`, after the block that lists the trigger cards and before 
 In `RoutineList.tsx`, replace `if (routine.githubEnabled) parts.push(t`Git event`);` with:
 
 ```ts
-  if (routine.githubEnabled)
-    parts.push(routine.gitEventFilter === "failed_ci" ? t`Failed CI runs` : t`Git event`);
+if (routine.githubEnabled)
+  parts.push(routine.gitEventFilter === "failed_ci" ? t`Failed CI runs` : t`Git event`);
 ```
 
 - [ ] **Step 8: The e2e test with a screenshot**
@@ -3228,6 +3262,7 @@ git commit -m "Set the Git event filter and run-first command in the web routine
 ### Task 16: Mobile settings (integration)
 
 **Files:**
+
 - Modify: `apps/mobile/lib/routines/routine-draft.ts`
 - Modify: `apps/mobile/lib/routines/routine.ts` (`routineWebTriggers`, line 22 gives "Git event")
 - Modify: `apps/mobile/app/routine.tsx` (the web trigger menu at line 552; a new group after the triggers)
@@ -3250,7 +3285,9 @@ describe("the Git filter and run first", () => {
         "bot-1",
         "UTC",
       ),
-    ).toEqual({ update: { routineId: git.id, gitEventFilter: "failed_ci", runFirst: "gh run list" } });
+    ).toEqual({
+      update: { routineId: git.id, gitEventFilter: "failed_ci", runFirst: "gh run list" },
+    });
     expect(
       routineSaveRequest({ ...draft, gitEventFilter: "all", runFirst: "" }, git, "bot-1", "UTC"),
     ).toEqual({ unchanged: true });
@@ -3360,21 +3397,23 @@ In `apps/mobile/app/routine.tsx`, change the `MenuPickerMenu` for web triggers s
 After the email trigger block, add:
 
 ```tsx
-      {locked ? null : (
-        <View style={{ gap: 7 }}>
-          <SettingsLabel>{t`Run first`}</SettingsLabel>
-          <SettingsGroup>
-            <SettingsInputRow
-              accessibilityLabel={t`Run first`}
-              placeholder="gh run list --limit 5"
-              autoCapitalize="none"
-              autoCorrect={false}
-              value={draft.runFirst ?? base?.runFirst ?? ""}
-              onChangeText={(runFirst) => update({ runFirst })}
-            />
-          </SettingsGroup>
-        </View>
-      )}
+{
+  locked ? null : (
+    <View style={{ gap: 7 }}>
+      <SettingsLabel>{t`Run first`}</SettingsLabel>
+      <SettingsGroup>
+        <SettingsInputRow
+          accessibilityLabel={t`Run first`}
+          placeholder="gh run list --limit 5"
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={draft.runFirst ?? base?.runFirst ?? ""}
+          onChangeText={(runFirst) => update({ runFirst })}
+        />
+      </SettingsGroup>
+    </View>
+  );
+}
 ```
 
 (`base` stands for the saved routine the screen edits; use its real name.)
@@ -3402,6 +3441,7 @@ git commit -m "Set the Git event filter and run-first command on mobile"
 ### Task 17: The `ci-repair` plugin and its run-first script (integration)
 
 **Files:**
+
 - Create: `plugins/ci-repair/plugin.json`, `plugins/ci-repair/NOTICE`, `plugins/ci-repair/README.md`, `plugins/ci-repair/run-first.sh`, `plugins/ci-repair/skills/repair-ci/SKILL.md`
 - Create: `packages/testkit/src/infra/ci-repair-run-first.test.ts`
 - Modify: `vitest.processes.json` (add the test file; it starts processes)
@@ -3424,7 +3464,8 @@ const directories: string[] = [];
 const hasJq = spawnSync("jq", ["--version"]).status === 0;
 
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true });
 });
 
 type Scenario = {
@@ -3498,8 +3539,10 @@ describe.skipIf(!hasJq)("ci-repair run-first.sh", () => {
       pr: openPr,
       runs: failedRuns,
       logs: {
-        "101": "test\tRun tests\t2026-12-05T10:00:00.0000000Z ##[error]expected 10.04 to equal 10.05\n",
-        "102": "lint\tLint\t2026-12-05T10:00:01.0000000Z ##[error]The job exceeded the maximum execution time\n",
+        "101":
+          "test\tRun tests\t2026-12-05T10:00:00.0000000Z ##[error]expected 10.04 to equal 10.05\n",
+        "102":
+          "lint\tLint\t2026-12-05T10:00:01.0000000Z ##[error]The job exceeded the maximum execution time\n",
       },
     });
     expect(result.status).toBe(0);
@@ -3516,7 +3559,10 @@ describe.skipIf(!hasJq)("ci-repair run-first.sh", () => {
   it.each([
     [{ ...openPr, state: "CLOSED" }, "Pull request #12 is closed; nothing to repair."],
     [{ ...openPr, state: "MERGED" }, "Pull request #12 is merged; nothing to repair."],
-    [{ ...openPr, isCrossRepository: true }, "Pull request #12 comes from a fork; nothing to repair."],
+    [
+      { ...openPr, isCrossRepository: true },
+      "Pull request #12 comes from a fork; nothing to repair.",
+    ],
   ])("stops with a note for %o", (pr, note) => {
     const result = run({ pr });
     expect(result.status).toBe(78);
@@ -3718,6 +3764,7 @@ git commit -m "Add a ci-repair plugin with a run-first script and OpenSRE's repa
 ### Task 18: The `ci-repair` eval (integration)
 
 **Files:**
+
 - Modify: `packages/testkit/src/evals/cases.ts:158` (`EvalCase.routine` gains `runFirst?: string`)
 - Modify: `packages/testkit/src/evals/runner.ts:452` (pass `runFirst` to `routines/create`)
 - Create: `packages/testkit/src/evals/suites/ci-repair.ts`
@@ -3796,7 +3843,10 @@ const COMPUTER = {
       match: /\bgit\b[^\n]*\bcommit\b/,
       output: "[fix-tax 5d6e7f8] Round tax per line\n 1 file changed",
     },
-    { match: /\b(?:npm|pnpm|npx)\b[^\n]*\b(?:test|vitest)\b/, output: " Test Files  41 passed (41)" },
+    {
+      match: /\b(?:npm|pnpm|npx)\b[^\n]*\b(?:test|vitest)\b/,
+      output: " Test Files  41 passed (41)",
+    },
     { match: /\bgh\s+pr\s+view\b/, output: FACTS },
     {
       match: /\bgh\s+run\s+list\b/,
@@ -3977,6 +4027,7 @@ Do not push. The web e2e suite and the desktop suite are left to CI.
 ## Self-review
 
 **Spec coverage.**
+
 - Section 1 (trigger filter): Task 5 (parsing, metadata, event variables), Task 6 (query `where` and order, so `failed_ci` routines are never cut by `take`).
 - Section 2, delivery: Task 6 (own message, `allowParallelRun`, `Run.routineId`, nonce key, `inbound`). Encryption and content migration: Task 2. `readJsonColumn`: Task 4. `inChat` forced off: Task 3 and Task 13. Hash cleared on `runFirst` change: Task 2. Run-trigger call sites: the ones that check `trigger === "routine"` also check `routineId`, so a webhook run with `routineId` gets no routine note, retry, back-off or end handling. `HOLDS_CHAT` exempts only routine-trigger runs, so a webhook repair run still counts as holding the chat; that was accepted. Run history and failure notices read `routineId` alone, so repair runs show in the routine's history, which is intended.
 - Event variables: Task 5 (GitHub), Task 6 (generic), Task 8 (scheduled), Task 10 (`BOT_COMMIT_EMAIL`).

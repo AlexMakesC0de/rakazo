@@ -47,12 +47,17 @@ export const MemoryPromptBudgetSchema = z.object({
 });
 export type MemoryPromptBudget = z.infer<typeof MemoryPromptBudgetSchema>;
 
+export function omittedMemoryKilobytes(budget: MemoryPromptBudget): number {
+  const bytes =
+    budget.omitted.reduce((sum, entry) => sum + entry.totalBytes, 0) +
+    budget.documents.reduce((sum, entry) => sum + entry.totalBytes - entry.includedBytes, 0);
+  return Math.ceil(bytes / 1024);
+}
+
 /** Every bot and Space keeps its MEMORY.md index; other memory documents can be deleted. */
 export const MEMORY_INDEX_PATH = "MEMORY.md";
 /** Where memory entries go once their end date passes; people read it, bots never see it. */
 export const MEMORY_ARCHIVE_PATH = "ARCHIVE.md";
-/** What a bot may write to its memory. People can still write more by hand. */
-export const BOT_MEMORY_MAX_BYTES = 4 * 1024;
 /** Shared MEMORY.md holds the rules every bot follows, so it gets more room than a bot's own. */
 export const SHARED_MEMORY_INDEX_MAX_BYTES = 8 * 1024;
 /** How many shared documents there may be before bots can no longer start a project page. */
@@ -61,11 +66,11 @@ export const SHARED_MEMORY_MAX_DOCUMENTS = 16;
 export function isSharedProjectPagePath(path: string): boolean {
   return /^projects\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(path);
 }
-/** What a bot may write to one memory document. */
-export function memoryMaxBytes(scope: MemoryScope, path: string): number {
+/** What a bot may write to one memory document, given the limit for a bot's own memory. */
+export function memoryMaxBytes(scope: MemoryScope, path: string, botMaxBytes: number): number {
   return scope === "user" && path === MEMORY_INDEX_PATH
-    ? SHARED_MEMORY_INDEX_MAX_BYTES
-    : BOT_MEMORY_MAX_BYTES;
+    ? Math.max(SHARED_MEMORY_INDEX_MAX_BYTES, botMaxBytes)
+    : botMaxBytes;
 }
 export function isDeletableMemoryDocument(path: string): boolean {
   return path !== MEMORY_INDEX_PATH;

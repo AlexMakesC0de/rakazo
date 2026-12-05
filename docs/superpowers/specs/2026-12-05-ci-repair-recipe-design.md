@@ -7,6 +7,7 @@ Status: approved direction, 2026-12-05, revised the same day after two reviews (
 When CI fails on a pull request, a bot today has to be told, then spends several model turns (and, in a webhook-started run, as many approval checks) finding the PR, listing checks, finding the failed jobs and paging through logs. Plain code can do that from the event itself, and can also decide when there is nothing to do. The model should start with the failure in hand and spend its calls on the fix.
 
 The owner chose:
+
 - automatic start when CI fails, through Rakazo's existing Git event routine trigger;
 - automatic fix, pushed to the PR branch with no prompts, as OpenSRE does at its default autonomy;
 - a general mechanism, like a Claude Code mod or a Codex hook: code that runs at an event, before the model, with the CI recipe as its first use.
@@ -19,6 +20,7 @@ The owner chose:
 4. **The CI repair recipe:** a plugin skill with OpenSRE's rules, a run-first script, and a one-time setup.
 
 Not in scope:
+
 - a GitHub API client in Rakazo's server (the script uses `gh`, which the Docker computer image includes; other computer kinds need `gh` installed by the owner);
 - repairs on branches with no pull request, and pushes straight to a base branch;
 - CI health reports (OpenSRE's reliability agent);
@@ -32,6 +34,7 @@ Today every delivery reaches every active Git event routine of the bot (`take: 5
 The routine gains `gitEventFilter`: `"all"` (default, today's behavior) or `"failed_ci"`. It is part of the routine query's `where`, so `failed_ci` routines are never cut off by the `take`.
 
 `"failed_ci"` matches a delivery only when, read from the raw payload in `github-webhook.ts`:
+
 - the event is `workflow_run` and the action is `completed`;
 - `workflow_run.conclusion` is `failure`, `timed_out` or `startup_failure` (OpenSRE's failed set; `cancelled` is noise beside a real failure, and `action_required` means waiting for someone's approval, not a code failure);
 - at least one entry of `workflow_run.pull_requests` has its head repo and base repo equal to the delivery's repository, and its `head.sha` equal to `workflow_run.head_sha`. Fork pull requests (GitHub lists none for them) and stale deliveries for an older head are left out.
@@ -47,6 +50,7 @@ A routine gains `runFirst`: a shell command, at most 8,000 characters, validated
 ### Delivery
 
 A matched routine that has `runFirst`, or uses `failed_ci`, is delivered as its own message, not bundled with other routines:
+
 - with `allowParallelRun: true`, so a busy chat (a repair still running) never turns it into held text with no run (`sendUserMessage` would otherwise make a `steeringMessage` with no task);
 - with `Run.routineId` set (the code that assumes `trigger === "routine"` whenever `routineId` is set is checked and adjusted: `run-assembly-context.ts`, routine history, the failure pause);
 - with the routine id in the delivery nonce key.
@@ -54,6 +58,7 @@ A matched routine that has `runFirst`, or uses `failed_ci`, is delivered as its 
 The parallel run still waits for the bot's computer lease, as runs do today.
 
 The task gains one nullable JSON column, `inbound`, written in the same `tx.task.create`:
+
 - `routineId`;
 - `runFirst`: the command text as it was when the event arrived (a routine edit afterwards does not change what runs);
 - `eventEnv`: the event variables below;
@@ -66,6 +71,7 @@ Scheduled routines with `runFirst` are forced to `inChat: false`, as command wat
 ### Event variables
 
 Set only for the command, never in model text:
+
 - `EVENT_NAME`, `EVENT_ACTION`, `EVENT_CONCLUSION`;
 - `EVENT_REPOSITORY`: `owner/name`, validated against `^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`, else omitted;
 - `EVENT_RUN_ID` (digits), `EVENT_HEAD_SHA` (40 or 64 hex characters);
@@ -77,6 +83,7 @@ Generic webhook deliveries set `EVENT_NAME` and `BOT_COMMIT_EMAIL`; scheduled ru
 ### Running it
 
 In a new module, `runs/assembly/run-first-step.ts`, after `createRunContext` and before `buildTurnPrompt`, once per task:
+
 - through the run's own computer (`getRunComputer`), which takes the run's computer lease, provisions, and records use; if the computer cannot start, the run fails as any run does today;
 - reusing the run shell tool's code: per-run `shellCommandEnvironment` with the run's secrets registered for redaction, the desktop guard, `nativeShellCommandArgv` for native shells, `appendComputerCommand` so it shows in the computer panel, and vault-use recording;
 - 120-second timeout and the run's abort signal; output capped while streaming at 256 KB.
@@ -90,6 +97,7 @@ If the command exits with 78, the run ends without a model call. If the last lin
 ### What the model receives
 
 Any other exit, a timeout, or a failure to run gives the model:
+
 - the output as a shell result (stdout, stderr, exit code), cleaned with 2a's terminal cleaning and `cleanToolText`;
 - digested by 2a when long, with its full text kept for `read_output`. The runtimes create the full-output store, so the saved text is passed to the runtime as a new request field, `openingOutputs: [{ toolName: "shell", text, exitCode }]`; both runtimes keep and digest it at start. Ids come from the content hash, so a resumed run gets the same `out_` id;
 - rendered in `buildTurnPrompt` right after the task prompt, fenced as untrusted data with `escapePromptData` (CI logs are written by whoever pushed). The wording lives in a new `run-first.prompt.ts`; it is a prompt change.
@@ -101,6 +109,7 @@ If the command fails or times out, the model is told so, with the exit code or r
 ### Who may set it
 
 `runFirst` runs a command with no model and no approval, so it follows the command watch rule:
+
 - a bot setting or changing it (`schedule_create`, `schedule_update`, `create_child_routine`) needs a person's approval once (`unattendedWatch` extended to `args.runFirst`);
 - the owner setting it in the routine editor needs none;
 - copying a routine, importing an agent, or copying across a fleet drops `runFirst`, since a copy would run with the copier's credentials.
@@ -119,6 +128,7 @@ The schedule tools' definitions and `routine-triggers.prompt.ts` gain the field.
 A new table, `RoutineEventRun`: `routineId`, `repository`, `pullRequest`, `headSha`, `runAttempt`, `botCommit` (boolean), `runId`, `createdAt`, `stopNotedAt`. Unique on (`routineId`, `repository`, `pullRequest`, `headSha`, `runAttempt`). No "attempt", "claim" or "lease" in column names other than `runAttempt`, which is GitHub's own field name for the workflow run's attempt; if the `no-hand-rolled-leases` check refuses it, it becomes `rerunNumber`.
 
 Applied in the `claim` hook of `sendUserMessage`, which runs inside the send transaction after the thread lock, so concurrent deliveries for one bot are already serialized:
+
 - **One run per failing commit:** a row for the same routine, repository, pull request, head SHA and run attempt means the delivery is ignored. Several failing workflows on one commit become one run, and the run-first script reads all of them. A rerun of the failed jobs is a new run attempt, so if it fails again it starts a run.
 - **At most 3 repair runs in a row:** the head commit's author email is compared with `BOT_COMMIT_EMAIL`. A commit by anyone else resets the count. The fourth run after the last person's commit is not started; the chat gets one plain note, at most once (`stopNotedAt` set in the same transaction), that repairs for that pull request stopped after 3 attempts and wait for a new commit. This is OpenSRE's rule: three failed attempts, then skip until new commits land.
 - **A newer commit wins:** a matching delivery for a pull request whose routine run on an older head is still active cancels that run.
@@ -128,6 +138,7 @@ Applied in the `claim` hook of `sendUserMessage`, which runs inside the send tra
 ## 4. The CI repair recipe
 
 A plugin, `ci-repair`, in the fork's `plugins/`, with a NOTICE crediting OpenSRE, holding:
+
 - the skill `repair-ci`;
 - `run-first.sh`, the script to paste into the routine's "Run first" field;
 - a README with the setup below.
@@ -135,6 +146,7 @@ A plugin, `ci-repair`, in the fork's `plugins/`, with a NOTICE crediting OpenSRE
 ### The run-first script
 
 For each pull request in `EVENT_PULL_REQUESTS`:
+
 1. `gh pr view` with `number,state,isCrossRepository,headRefName,baseRefName,headRefOid,mergeStateStatus,url`. Exit 78 with a one-line note if it is not open, is cross-repository, or its head is no longer `EVENT_HEAD_SHA`.
 2. Look for a decision-needed marker comment (`<!-- ci-repair: needs-person <sha> -->`) on that head, from an author whose association is owner, member or collaborator, so a pasted copy cannot block repairs. Exit 78 if found.
 3. Print the pull request's facts.
@@ -162,6 +174,7 @@ The push starts new CI. A failure arrives as a new delivery and starts the next 
 ### Approvals and the bot
 
 Webhook-started runs gate every tool outside a short safe list, so each shell command is a check in Auto mode and a card in Ask mode. OpenSRE's default runs without prompts. The setup is therefore:
+
 - **a dedicated CI bot**, whose only command credential is `GH_TOKEN`, so text injected through a CI log can reach nothing else;
 - an **Always allow rule on `shell`** for that bot, so the repair runs unattended and pays no approval call per command;
 - the bot's cheaper model, set on the routine.

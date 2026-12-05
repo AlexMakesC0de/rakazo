@@ -1,5 +1,9 @@
 import type { GitEventFilter, Routine, RpcInput } from "@rakazo/contracts";
-import { routineRunsFirst } from "@rakazo/contracts";
+import {
+  filtersForActiveTriggers,
+  routineEventTriggers,
+  routineRunsFirst,
+} from "@rakazo/contracts";
 import type { RoutineDraft } from "@rakazo/core";
 import {
   cronFromPreset,
@@ -9,13 +13,22 @@ import {
   routineComputerUpdate,
   routineDraftEndsAt,
   routineEndUpdate,
+  routineEventTriggered,
 } from "@rakazo/core";
 import type { RoutineWebTrigger } from "./routine";
-import { routineTriggerNames } from "./routine";
+import { routineWebTriggers } from "./routine";
+
+/** Raised when webhook key provisioning itself was refused, distinct from routine save denial. */
+export class WebhookKeyForbiddenError extends Error {
+  readonly code = "FORBIDDEN";
+  constructor(cause?: unknown) {
+    super("Only the bot's creator can set its webhook key.", { cause });
+  }
+}
 
 /**
- * The editor's draft. A web-only trigger is left out until the person removes it here, so a
- * draft only ever turns one off.
+ * The editor's draft. A web-only trigger is left out until the person changes it here: a draft
+ * turns any of them off, and can turn a webhook on.
  */
 export type MobileRoutineDraft = RoutineDraft &
   Partial<Pick<Routine, RoutineWebTrigger>> & {
@@ -27,11 +40,14 @@ export type MobileRoutineDraft = RoutineDraft &
     runFirst?: string;
   };
 
-/** The routine as this draft would leave it, for the triggers mobile can only remove. */
-export function routineWithDraftTriggers(routine: Routine, draft: MobileRoutineDraft): Routine {
+/** The routine as this draft would leave it, for the triggers mobile can't edit. */
+export function routineWithDraftTriggers<R extends Pick<Routine, RoutineWebTrigger>>(
+  routine: R,
+  draft: MobileRoutineDraft,
+): R {
   return {
     ...routine,
-    ...(draft.webhookEnabled === false ? { webhookEnabled: false } : {}),
+    ...(draft.webhookEnabled !== undefined ? { webhookEnabled: draft.webhookEnabled } : {}),
     ...(draft.githubEnabled === false ? { githubEnabled: false } : {}),
     ...(draft.gitEventFilter ? { gitEventFilter: draft.gitEventFilter } : {}),
     ...(draft.messageProvider === null ? { messageProvider: null } : {}),
@@ -39,14 +55,30 @@ export function routineWithDraftTriggers(routine: Routine, draft: MobileRoutineD
   };
 }
 
+const NO_WEB_TRIGGERS: Pick<Routine, RoutineWebTrigger | "gitEventFilter"> = {
+  webhookEnabled: false,
+  githubEnabled: false,
+  messageProvider: null,
+  watch: null,
+};
+
+/** The web-only triggers a draft would save: those of the routine it edits or copies, if any. */
+export function draftWebTriggers(
+  source: Routine | null,
+  draft: MobileRoutineDraft,
+): Pick<Routine, RoutineWebTrigger | "gitEventFilter"> {
+  return routineWithDraftTriggers(source ?? NO_WEB_TRIGGERS, draft);
+}
+
+/** Whether something outside starts the routine the draft would save. */
 export function routineDraftEventTriggered(
   draft: MobileRoutineDraft,
   source: Routine | null,
 ): boolean {
-  const kept = source ? routineWithDraftTriggers(source, draft) : null;
-  return Boolean(
-    draft.emailSenders || kept?.webhookEnabled || kept?.githubEnabled || kept?.messageProvider,
-  );
+  return routineEventTriggered({
+    ...draftWebTriggers(source, draft),
+    emailSenders: draft.emailSenders,
+  });
 }
 
 /** A one-shot is set up from chat with its run time; its schedule can't change here. */
@@ -78,7 +110,7 @@ export function routineDraftRunsFirst(
 
 /**
  * What an update would change, compared as the editor writes it. Web-only triggers are sent
- * only when removed here, and the routine's own model never is, so the server keeps them.
+ * only when changed here, and the routine's own model never is, so the server keeps them.
  */
 function routineChanges(draft: MobileRoutineDraft, routine: Routine) {
   const crons = draft.schedules.map(cronFromPreset);
@@ -100,7 +132,9 @@ function routineChanges(draft: MobileRoutineDraft, routine: Routine) {
     ...(!routineScheduleLocked(routine) && !sameCrons(crons, savedCrons) ? { crons } : {}),
     ...(draft.emailSenders !== routine.emailSenders ? { emailSenders: draft.emailSenders } : {}),
     ...(draft.active !== routine.active ? { active: draft.active } : {}),
-    ...(draft.webhookEnabled === false && routine.webhookEnabled ? { webhookEnabled: false } : {}),
+    ...(draft.webhookEnabled !== undefined && draft.webhookEnabled !== routine.webhookEnabled
+      ? { webhookEnabled: draft.webhookEnabled }
+      : {}),
     ...(draft.githubEnabled === false && routine.githubEnabled ? { githubEnabled: false } : {}),
     ...(draft.gitEventFilter !== undefined &&
     draft.gitEventFilter !== (routine.gitEventFilter ?? "all")
@@ -124,7 +158,7 @@ function routineChanges(draft: MobileRoutineDraft, routine: Routine) {
       useComputer: draft.useComputer,
       name: name ?? routine.name,
       prompt: prompt ?? routine.prompt,
-      eventTriggered: Boolean(draft.emailSenders),
+      eventTriggered: routineDraftEventTriggered(draft, routine),
     }),
   };
 }
@@ -137,7 +171,8 @@ export function routineDraftChanged(draft: MobileRoutineDraft, routine: Routine 
         draft.prompt.trim() ||
         draft.schedules.length ||
         draft.emailSenders ||
-        draft.runFirst?.trim(),
+        draft.runFirst?.trim() ||
+        draft.webhookEnabled,
     );
   }
   return Object.keys(routineChanges(draft, routine)).length > 0;
@@ -173,9 +208,7 @@ export function routineSaveRequest(
   // Triggers this editor doesn't show still count; the email one counts as the draft has it.
   const source = routine ?? copyOf;
   const kept = source ? routineWithDraftTriggers(source, draft) : null;
-  const otherTriggers = kept
-    ? routineTriggerNames({ ...kept, emailSenders: null }).length > 0
-    : false;
+  const otherTriggers = routineWebTriggers(draftWebTriggers(source, draft)).length > 0;
   if (!crons.length && !draft.emailSenders && !otherTriggers) return { error: "trigger" };
   if (!routine) {
     const zone = draft.timezone ?? timezone;
@@ -207,8 +240,15 @@ export function routineSaveRequest(
               messageProvider: kept.messageProvider,
               watch: kept.watch,
               inChat: kept.inChat,
+              // A copy starts on the same events as its original, so it keeps what narrows them.
+              eventFilters: filtersForActiveTriggers(
+                kept.eventFilters,
+                routineEventTriggers({ ...kept, emailSenders: draft.emailSenders }),
+              ),
             }
-          : {}),
+          : draft.webhookEnabled
+            ? { webhookEnabled: true }
+            : {}),
       },
     };
   }
