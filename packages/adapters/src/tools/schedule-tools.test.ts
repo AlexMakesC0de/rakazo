@@ -1,4 +1,5 @@
 import { routineWakeupJob } from "@rakazo/adapter-kit";
+import { ROUTINE_RUN_FIRST_NEEDS_TRIGGER } from "@rakazo/contracts";
 import { ONCE_ROUTINE_CRON } from "@rakazo/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -1286,6 +1287,24 @@ describe("updateScheduleFromTool", () => {
     },
   );
 
+  it("refuses a run-first command on a routine only a chat app starts", async () => {
+    const { updateMany, update } = setup({
+      ...weekly,
+      crons: [],
+      nextRunAt: null,
+      inChat: false,
+      runFirst: null,
+      webhookEnabled: false,
+      githubEnabled: false,
+      messageProvider: "slack",
+      emailSenders: null,
+    });
+    await expect(update({ runFirst: "git log --oneline -5" })).resolves.toEqual({
+      error: ROUTINE_RUN_FIRST_NEEDS_TRIGGER,
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
   it("refuses a name longer than the editor allows", async () => {
     const { updateMany, update } = setup();
     await expect(update({ name: "x".repeat(81) })).resolves.toEqual({
@@ -2324,6 +2343,21 @@ describe("schedule tools with events", () => {
       expect(create).not.toHaveBeenCalled();
       expect(put).not.toHaveBeenCalled();
     }
+  });
+
+  it("refuses a run-first command on a routine only a chat app starts", async () => {
+    const { deps, create } = eventDeps({ provider: "slack" });
+    const result = await createScheduleFromTool(deps, {
+      ...owner,
+      ...scheduleCreateFields({
+        name: "Standup",
+        prompt: "Post the standup",
+        on: { chat: "Slack" },
+        runFirst: "git log --oneline -5",
+      }),
+    });
+    expect(result).toEqual({ error: ROUTINE_RUN_FIRST_NEEDS_TRIGGER });
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("checks events before the approval card and makes no key there", async () => {

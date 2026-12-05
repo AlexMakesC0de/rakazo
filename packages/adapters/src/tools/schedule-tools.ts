@@ -3,10 +3,12 @@ import { routineJobKey, routineWakeupJob } from "@rakazo/adapter-kit";
 import type { ChatPreferencesPatch, RoutineWatch } from "@rakazo/contracts";
 import {
   ROUTINE_NAME_MAX_LENGTH,
+  ROUTINE_RUN_FIRST_NEEDS_TRIGGER,
   ROUTINE_WATCH_MIN_MINUTES,
   RoutineEmailSendersSchema,
   RoutineWatchSchema,
   RUN_FIRST_MAX_LENGTH,
+  routineRunsFirst,
   TimeZoneSchema,
 } from "@rakazo/contracts";
 import {
@@ -671,6 +673,9 @@ export async function createScheduleFromTool(
   }
   // Only events start it: no timing, so nothing to wake.
   const eventsOnly = hasRoutineEvents(events) && !hasScheduleTiming(input.schedule);
+  if (runFirst && eventsOnly && !routineRunsFirst({ crons: [], watch: null, ...events })) {
+    return { error: ROUTINE_RUN_FIRST_NEEDS_TRIGGER };
+  }
   if (eventsOnly && isScheduleValueProvided(input.schedule.startAt)) {
     return { error: "startAt is only for repeating schedules." };
   }
@@ -1317,6 +1322,14 @@ export async function updateScheduleFromTool(
   }
   if (crons.length === 0 && existing.watch == null && !hasRoutineEvents(events)) {
     return { error: "A routine needs a schedule or an event. Cancel it instead." };
+  }
+  const savedRunFirst = runFirst === undefined ? existing.runFirst : runFirst;
+  if (
+    savedRunFirst &&
+    (runFirst !== undefined || input.on !== undefined) &&
+    !routineRunsFirst({ crons, watch: existing.watch, ...events })
+  ) {
+    return { error: ROUTINE_RUN_FIRST_NEEDS_TRIGGER };
   }
   const endError = routineEndError(
     { endsAt, crons, watch: existing.watch, nextRunAt, events: hasRoutineEvents(events) },
