@@ -551,21 +551,29 @@ function RoutineEditor({
               {webTriggers.map((trigger) => (
                 <MenuPickerMenu
                   key={trigger.key}
-                  label={trigger.label}
-                  value=""
+                  label={trigger.key === "githubEnabled" ? t`Which Git events` : trigger.label}
+                  value={trigger.key === "githubEnabled" ? (kept?.gitEventFilter ?? "all") : ""}
                   choices={[
+                    ...(trigger.key === "githubEnabled"
+                      ? [
+                          { key: "all", label: t`Any event` },
+                          { key: "failed_ci", label: t`Failed CI runs` },
+                        ]
+                      : []),
                     {
                       key: "remove",
                       label: t`Remove ${ph({ name: trigger.label })}`,
                       destructive: true,
                     },
                   ]}
-                  onChange={() =>
-                    update(
-                      trigger.key === "webhookEnabled" || trigger.key === "githubEnabled"
-                        ? { [trigger.key]: false }
-                        : { [trigger.key]: null },
-                    )
+                  onChange={(choice) =>
+                    choice === "all" || choice === "failed_ci"
+                      ? update({ gitEventFilter: choice })
+                      : update(
+                          trigger.key === "webhookEnabled" || trigger.key === "githubEnabled"
+                            ? { [trigger.key]: false }
+                            : { [trigger.key]: null },
+                        )
                   }
                 >
                   <SettingsRow
@@ -622,6 +630,21 @@ function RoutineEditor({
           onRemove={() => update({ emailSenders: null })}
         />
       ) : null}
+      {locked ? null : (
+        <View style={{ gap: 7 }}>
+          <SettingsLabel>{t`Run first`}</SettingsLabel>
+          <SettingsGroup>
+            <SettingsInputRow
+              accessibilityLabel={t`Run first`}
+              placeholder="git log --oneline -5"
+              autoCapitalize="none"
+              autoCorrect={false}
+              value={draft.runFirst ?? source?.runFirst ?? ""}
+              onChangeText={(runFirst) => update({ runFirst })}
+            />
+          </SettingsGroup>
+        </View>
+      )}
       {/* Only the owner, with a computer paired, sees it; a watch's runs never get the computer. */}
       {base?.useComputer !== undefined && !base.inChat && !kept?.watch && !draft.emailSenders ? (
         <SettingsGroup>

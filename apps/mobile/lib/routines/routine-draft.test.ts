@@ -272,3 +272,28 @@ describe("routineDraftChanged", () => {
     expect(routineDraftChanged({ ...emptyRoutineDraft(), prompt: "Go." }, null)).toBe(true);
   });
 });
+
+describe("the Git filter and run first", () => {
+  const git = { ...routine, githubEnabled: true };
+
+  it("sends a changed filter and command, and nothing when unchanged", () => {
+    const draft = draftFromRoutine(git);
+    expect(
+      routineSaveRequest(
+        { ...draft, gitEventFilter: "failed_ci", runFirst: " git log --oneline -5 " },
+        git,
+        "bot-1",
+        "UTC",
+      ),
+    ).toEqual({
+      update: {
+        routineId: git.id,
+        gitEventFilter: "failed_ci",
+        runFirst: "git log --oneline -5",
+      },
+    });
+    expect(
+      routineSaveRequest({ ...draft, gitEventFilter: "all", runFirst: "" }, git, "bot-1", "UTC"),
+    ).toEqual({ unchanged: true });
+  });
+});

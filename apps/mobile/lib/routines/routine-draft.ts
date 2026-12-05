@@ -1,4 +1,4 @@
-import type { Routine, RpcInput } from "@rakazo/contracts";
+import type { GitEventFilter, Routine, RpcInput } from "@rakazo/contracts";
 import type { RoutineDraft } from "@rakazo/core";
 import {
   cronFromPreset,
@@ -20,6 +20,10 @@ export type MobileRoutineDraft = RoutineDraft &
   Partial<Pick<Routine, RoutineWebTrigger>> & {
     /** Set once the owner flips "Use my computer"; see Routine.useComputer. */
     useComputer?: boolean;
+    /** Set once the person picks a Git filter here. */
+    gitEventFilter?: GitEventFilter;
+    /** Set once the person edits the command here; empty removes it. */
+    runFirst?: string;
   };
 
 /** The routine as this draft would leave it, for the triggers mobile can only remove. */
@@ -28,6 +32,7 @@ export function routineWithDraftTriggers(routine: Routine, draft: MobileRoutineD
     ...routine,
     ...(draft.webhookEnabled === false ? { webhookEnabled: false } : {}),
     ...(draft.githubEnabled === false ? { githubEnabled: false } : {}),
+    ...(draft.gitEventFilter ? { gitEventFilter: draft.gitEventFilter } : {}),
     ...(draft.messageProvider === null ? { messageProvider: null } : {}),
     ...(draft.watch === null ? { watch: null } : {}),
   };
@@ -70,6 +75,13 @@ function routineChanges(draft: MobileRoutineDraft, routine: Routine) {
     ...(draft.active !== routine.active ? { active: draft.active } : {}),
     ...(draft.webhookEnabled === false && routine.webhookEnabled ? { webhookEnabled: false } : {}),
     ...(draft.githubEnabled === false && routine.githubEnabled ? { githubEnabled: false } : {}),
+    ...(draft.gitEventFilter !== undefined &&
+    draft.gitEventFilter !== (routine.gitEventFilter ?? "all")
+      ? { gitEventFilter: draft.gitEventFilter }
+      : {}),
+    ...(draft.runFirst !== undefined && draft.runFirst.trim() !== (routine.runFirst ?? "")
+      ? { runFirst: draft.runFirst.trim() || null }
+      : {}),
     ...(draft.messageProvider === null && routine.messageProvider ? { messageProvider: null } : {}),
     ...(draft.watch === null && routine.watch ? { watch: null } : {}),
     ...routineEndUpdate(
@@ -94,7 +106,11 @@ function routineChanges(draft: MobileRoutineDraft, routine: Routine) {
 export function routineDraftChanged(draft: MobileRoutineDraft, routine: Routine | null): boolean {
   if (!routine) {
     return Boolean(
-      draft.name.trim() || draft.prompt.trim() || draft.schedules.length || draft.emailSenders,
+      draft.name.trim() ||
+        draft.prompt.trim() ||
+        draft.schedules.length ||
+        draft.emailSenders ||
+        draft.runFirst?.trim(),
     );
   }
   return Object.keys(routineChanges(draft, routine)).length > 0;
@@ -141,6 +157,7 @@ export function routineSaveRequest(
       routineCanEnd(crons, Boolean(kept?.watch), routineDraftEventTriggered(draft, copyOf)),
       zone,
     );
+    const gitEventFilter = draft.gitEventFilter ?? kept?.gitEventFilter;
     return {
       create: {
         botId,
@@ -152,6 +169,8 @@ export function routineSaveRequest(
         ...(endsAt ? { endsAt } : {}),
         notify: kept?.notify ?? true,
         ...(draft.emailSenders ? { emailSenders: draft.emailSenders } : {}),
+        ...(gitEventFilter && gitEventFilter !== "all" ? { gitEventFilter } : {}),
+        ...(draft.runFirst?.trim() ? { runFirst: draft.runFirst.trim() } : {}),
         ...(kept
           ? {
               webhookEnabled: kept.webhookEnabled,

@@ -1,6 +1,6 @@
 import type { Routine } from "@rakazo/contracts";
 import { describe, expect, it } from "vitest";
-import { routineRowDetail, routineTriggerRows } from "./routine.js";
+import { routineRowDetail, routineTriggerRows, routineWebTriggers } from "./routine.js";
 
 function routine(partial: Partial<Routine>): Routine {
   return {
@@ -115,5 +115,19 @@ describe("routineRowDetail", () => {
     expect(row({ name: "Riley", isViewer: true })).toBe("Weekdays at 8:30 AM");
     expect(row(null)).toBe("Weekdays at 8:30 AM");
     expect(row(undefined)).toBe("Weekdays at 8:30 AM");
+  });
+});
+
+describe("routineWebTriggers", () => {
+  it("names a Git trigger by its filter", () => {
+    expect(
+      routineWebTriggers({
+        webhookEnabled: false,
+        githubEnabled: true,
+        messageProvider: null,
+        watch: null,
+        gitEventFilter: "failed_ci",
+      }),
+    ).toEqual([{ key: "githubEnabled", label: "Failed CI runs" }]);
   });
 });

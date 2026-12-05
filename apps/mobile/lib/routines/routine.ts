@@ -9,7 +9,7 @@ export type RoutineWebTrigger = "webhookEnabled" | "githubEnabled" | "messagePro
 
 /** The routine's web-only triggers with their names, in the order the routine lists them. */
 export function routineWebTriggers(
-  routine: Pick<Routine, RoutineWebTrigger>,
+  routine: Pick<Routine, RoutineWebTrigger | "gitEventFilter">,
 ): Array<{ key: RoutineWebTrigger; label: string }> {
   const message =
     routine.messageProvider === "slack"
@@ -19,7 +19,14 @@ export function routineWebTriggers(
         : t`Message event`;
   return [
     ...(routine.webhookEnabled ? [{ key: "webhookEnabled" as const, label: t`Webhook` }] : []),
-    ...(routine.githubEnabled ? [{ key: "githubEnabled" as const, label: t`Git event` }] : []),
+    ...(routine.githubEnabled
+      ? [
+          {
+            key: "githubEnabled" as const,
+            label: routine.gitEventFilter === "failed_ci" ? t`Failed CI runs` : t`Git event`,
+          },
+        ]
+      : []),
     ...(routine.messageProvider ? [{ key: "messageProvider" as const, label: message }] : []),
     ...(routine.watch ? [{ key: "watch" as const, label: t`When something changes` }] : []),
   ];
