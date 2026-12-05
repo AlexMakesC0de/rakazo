@@ -89,11 +89,11 @@ describePostgres("CI repair limits on real deliveries (PostgreSQL)", () => {
   const head = () => `${(++next).toString(16)}`.padStart(40, "0");
 
   /** One signed GitHub delivery as the route runs it; `body` stands for its raw bytes. */
-  const deliver = (headSha: string, body: string, byBot = false) => {
+  const deliver = (headSha: string, body: string, byBot = false, rerunNumber = 1) => {
     const failed: FailedCiDelivery = {
       repository: "acme/shop",
       runId: 7,
-      rerunNumber: 1,
+      rerunNumber,
       headSha,
       conclusion: "failure",
       pullRequests: [12],
@@ -157,6 +157,19 @@ describePostgres("CI repair limits on real deliveries (PostgreSQL)", () => {
     expect(await deliver(head(), "bot-4", true)).toEqual({ ok: true, ignored: true });
     expect((await stopNotes()).length - notesBefore).toBe(1);
     expect(await routineRuns()).toHaveLength(3);
+  });
+
+  it("counts reruns of a person's commit toward the streak and notes the stop once", async () => {
+    const notesBefore = (await stopNotes()).length;
+    const runsBefore = (await routineRuns()).length;
+    const sha = head();
+    await deliver(sha, "person-rerun-1");
+    await deliver(sha, "person-rerun-2", false, 2);
+    await deliver(sha, "person-rerun-3", false, 3);
+    expect(await deliver(sha, "person-rerun-4", false, 4)).toEqual({ ok: true, ignored: true });
+    expect(await deliver(sha, "person-rerun-5", false, 5)).toEqual({ ok: true, ignored: true });
+    expect((await routineRuns()).length - runsBefore).toBe(3);
+    expect((await stopNotes()).length - notesBefore).toBe(1);
   });
 
   it("cancels the run on an older head when a newer head fails", async () => {

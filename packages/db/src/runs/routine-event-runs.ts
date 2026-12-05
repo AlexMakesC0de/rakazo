@@ -39,15 +39,16 @@ export async function claimRoutineEventRun(
     select: { id: true },
   });
   if (same) return "duplicate";
-  if (input.botCommit) {
+  // A person's new commit starts a fresh streak; a bot's commit or a rerun counts toward it.
+  if (input.botCommit || input.rerunNumber > 1) {
     const recent = await tx.routineEventRun.findMany({
       where: key,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: { botCommit: true },
+      select: { botCommit: true, rerunNumber: true },
       take: ROUTINE_REPAIR_RUNS_MAX,
     });
-    // Runs since the last person's commit, that commit's own run included.
-    const person = recent.findIndex((row) => !row.botCommit);
+    // Runs since the last fresh person commit, that commit's own run included.
+    const person = recent.findIndex((row) => !row.botCommit && row.rerunNumber === 1);
     const streak = person === -1 ? recent.length : person + 1;
     if (streak >= ROUTINE_REPAIR_RUNS_MAX) return "stopped";
   }
