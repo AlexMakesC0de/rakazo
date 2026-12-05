@@ -1130,6 +1130,7 @@ model Bot {
   tasks             Task[]
   runs              Run[]
   taskLists            TaskList[]
+  watcherNudges        WatcherNudge[]
   steeringMessages  SteeringMessage[]
   mcpServers        BotMcpServer[]
   vaultCredentials  VaultCredentialBot[]
@@ -1463,6 +1464,7 @@ model Run {
   // Partial index runs_recent_activity_idx (recent foreground activity) is created in SQL.
   // Partial index runs_bot_outcome_pending_idx (unreturned bot-message outcomes) is created in SQL.
   // Partial index runs_helper_outcome_pending_idx (unreturned background-helper outcomes) is created in SQL.
+  // Partial index runs_rootMessageId_botId_createdAt_idx (runs with a root) is created in SQL.
   @@index([routineId, createdAt])
   @@map("runs")
 }
@@ -1487,6 +1489,26 @@ model TaskList {
 
   @@index([botId, threadId, state])
   @@map("task_lists")
+}
+
+/// One nudge the unstick watcher sent to a bot. One per stalled run; the caps count these.
+model WatcherNudge {
+  id            String   @id @default(cuid())
+  spaceId       String
+  botId         String
+  bot           Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  /// The root the stalled run served (see Run.rootMessageId).
+  rootMessageId String
+  stalledRunId  String   @unique
+  /// peer_never_received, peer_finished, unfinished_plan or failed_no_retry.
+  action        String
+  /// "<completed steps>:<error kind>", compared by the next nudge for the same root.
+  progressKey   String
+  createdAt     DateTime @default(now())
+
+  @@index([botId, createdAt])
+  @@index([botId, rootMessageId])
+  @@map("watcher_nudges")
 }
 
 /// One repair run per failing commit of a pull request, for a routine that starts on failed CI.
