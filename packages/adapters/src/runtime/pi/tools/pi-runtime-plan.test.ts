@@ -1,6 +1,8 @@
 import type { AgentRuntimeEvent } from "@rakazo/adapter-kit";
 import { describe, expect, it } from "vitest";
+import { conversationTools } from "../../../tools/builtin-conversation.tool-definition.js";
 import { runUpdatePlan } from "./pi-runtime-plan.js";
+import { parametersFor } from "./pi-runtime-tool-parameters.js";
 import type { ToolHost } from "./pi-runtime-tools.js";
 
 function host(plan: ToolHost["plan"] = []) {
@@ -45,5 +47,26 @@ describe("update_plan in the runtime", () => {
     expect(() => runUpdatePlan(h, { advance: true })).toThrow("items");
     expect(() => runUpdatePlan(h, { items: "a, b" })).toThrow("1 to 12 steps");
     expect(events).toEqual([]);
+  });
+});
+
+describe("update_plan parameters", () => {
+  const schema = () => {
+    const tool = conversationTools.find((entry) => entry.name === "update_plan")!;
+    return JSON.parse(JSON.stringify(parametersFor(tool))) as {
+      properties: {
+        items: { minItems?: number; items: { properties: Record<string, unknown> } };
+      };
+    };
+  };
+
+  it("lets the model send an empty list to clear the plan", () => {
+    expect(schema().properties.items.minItems ?? 0).toBe(0);
+  });
+
+  it("offers the blocked step's waitingOn and reason", () => {
+    expect(Object.keys(schema().properties.items.items.properties)).toEqual(
+      expect.arrayContaining(["waitingOn", "reason"]),
+    );
   });
 });

@@ -3,6 +3,7 @@ import {
   BOT_INSTRUCTIONS_MAX_LENGTH,
   ComputerModeSchema,
   MemoryScopeSchema,
+  PLAN_BLOCKED_REASON_MAX_LENGTH,
   PLAN_MAX_STEPS,
   PLAN_STEP_MAX_LENGTH,
   PlanStepStatus,
@@ -98,8 +99,18 @@ function builtinParameters(tool: ConnectorTool) {
           Type.Object({
             content: Type.String({ minLength: 1, maxLength: PLAN_STEP_MAX_LENGTH }),
             status: stringEnum(PlanStepStatus.options, {}),
+            waitingOn: Type.Optional(
+              Type.Object({
+                kind: stringEnum(["user", "bot"], {}),
+                botId: Type.Optional(Type.String()),
+              }),
+            ),
+            reason: Type.Optional(
+              Type.String({ minLength: 1, maxLength: PLAN_BLOCKED_REASON_MAX_LENGTH }),
+            ),
           }),
-          { minItems: 1, maxItems: PLAN_MAX_STEPS },
+          // An empty list clears the plan.
+          { maxItems: PLAN_MAX_STEPS },
         ),
       ),
       advance: Type.Optional(Type.Boolean()),
