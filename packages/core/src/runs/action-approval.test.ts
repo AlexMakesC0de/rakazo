@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { ActionApprovalRule, ApprovalMode } from "./action-approval.js";
 import {
   applyJudgeDecision,
-  approvalCardExpires,
   approvalModeFromPreference,
   approvalPreferenceFromMode,
   approvalRuleApplies,
@@ -31,9 +30,9 @@ import {
   toolRequiresApproval,
   toolRequiresExplicitApproval,
   toolResultTaintsRun,
-  unattendedApprovalExpireAfterMs,
   watchToolRefusal,
 } from "./action-approval.js";
+import { approvalCardExpires, unattendedApprovalExpireAfterMs } from "./unattended-runs.js";
 
 describe("toolRequiresApproval", () => {
   it.each([
@@ -242,6 +241,7 @@ describe("approvalCardExpires", () => {
     ["bot_message", true],
     ["spawn", true],
     ["tickets", true],
+    ["watcher_nudge", true],
     ["user", false],
     ["messaging", false],
     ["follow_up", false],
