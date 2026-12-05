@@ -76,7 +76,7 @@ import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { screenOpeningTool } from "./run-tool-selection.js";
 import { shellNoDisplayNotice } from "./run-tools-computer.prompt.js";
 
-function appendComputerCommand(ctx: RunContext, payload: ComputerCommand) {
+export function appendComputerCommand(ctx: RunContext, payload: ComputerCommand) {
   const { deps, run, runId, bot, thread } = ctx;
   return (
     deps.events
@@ -96,6 +96,31 @@ function appendComputerCommand(ctx: RunContext, payload: ComputerCommand) {
         }
       })
   );
+}
+
+/**
+ * The argv a shell command runs with: through the host's native shell, or the background
+ * launcher, scoped to this run so cancelling the run tears its work down.
+ */
+export function shellCommandArgv(
+  ctx: RunContext,
+  command: string,
+  shellEnvironment: Parameters<typeof nativeShellCommandArgv>[1] | undefined,
+): string[] {
+  return shellEnvironment
+    ? nativeShellCommandArgv(command, shellEnvironment)
+    : [
+        "bash",
+        "-c",
+        BACKGROUND_WORK_LAUNCH,
+        "rakazo-background-launch",
+        // Marker id must match sleepComputerIfIdle's probe (DB id), not ComputerRef.id
+        // (providerRef via toComputerRef). Scope launches to this run for cancel teardown.
+        ctx.computer.stored.id,
+        ctx.runId,
+        randomUUID(),
+        command,
+      ];
 }
 
 /** Record a finished file/app action for the terminal's Activity view. */
@@ -533,7 +558,7 @@ export const computerTools: ToolHandlers = {
     }, call.finish);
   },
   async shell(ctx, call) {
-    const { deps, run, runId, bot, context } = ctx;
+    const { deps, run, bot, context } = ctx;
     const { name, args, executionId, observer } = call;
     const command = String(args.command ?? args.cmd ?? "");
     const refusal = protectedComputerLifecycleRefusal(command);
@@ -626,20 +651,7 @@ export const computerTools: ToolHandlers = {
         deps.sandbox.execute(
           computer,
           {
-            argv: shellEnvironment
-              ? nativeShellCommandArgv(command, shellEnvironment)
-              : [
-                  "bash",
-                  "-c",
-                  BACKGROUND_WORK_LAUNCH,
-                  "rakazo-background-launch",
-                  // Marker id must match sleepComputerIfIdle's probe (DB id), not ComputerRef.id
-                  // (providerRef via toComputerRef). Scope launches to this run for cancel teardown.
-                  ctx.computer.stored.id,
-                  runId,
-                  randomUUID(),
-                  command,
-                ],
+            argv: shellCommandArgv(ctx, command, shellEnvironment),
             cwd,
             env:
               Object.keys(commandEnvironment.env).length > 0 ? commandEnvironment.env : undefined,
