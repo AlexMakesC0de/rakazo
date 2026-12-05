@@ -3,6 +3,7 @@ import type { AgentRuntime, JobPublisher, NotificationProvider } from "@rakazo/a
 import { historyCompactJob, runJobKey } from "@rakazo/adapter-kit";
 import {
   CapturingNotificationProvider,
+  checkStalledRun,
   handoffToGroupBot,
   MessagingTeamChatEmulator,
   messageBot,
@@ -22,6 +23,7 @@ import {
   chatPreferencesSelect,
   createThreadEvents,
   readJsonColumn,
+  saveTaskList,
   storedMessageBlocks,
 } from "@rakazo/db";
 import { z } from "zod";
@@ -810,6 +812,32 @@ export async function runTrial(
             )?.id,
           deadline,
         );
+      } else if ("watcherNudge" in step) {
+        const stalledRunId = runIds.at(-1);
+        if (!stalledRunId)
+          throw new EvalFailure("harness", "A watcherNudge step needs an earlier step's run");
+        if (step.seedSteps) {
+          const stalled = await prisma.run.findUniqueOrThrow({
+            where: { id: stalledRunId },
+            select: { spaceId: true, botId: true, threadId: true, rootMessageId: true },
+          });
+          if (!stalled.rootMessageId)
+            throw new EvalFailure("harness", "The previous step's run has no root");
+          const seeded = {
+            ...stalled,
+            rootMessageId: stalled.rootMessageId,
+            steps: step.seedSteps,
+          };
+          await prisma.$transaction((tx) => saveTaskList(tx, seeded));
+        }
+        const nudged = await checkStalledRun(
+          { prisma, jobs: handles.jobs, events: { notify: async () => undefined } },
+          stalledRunId,
+          new Date(Date.now() + 16 * 60_000),
+        );
+        if (nudged.status !== "nudged")
+          throw new EvalFailure("harness", "The watcher sent no nudge for the previous step");
+        runId = nudged.runId;
       } else if ("slack" in step) {
         if (!messagingLinked) {
           const link = await rpc<{ code: string }>(app, cookie, "messaging/link/start", { botId });
@@ -913,7 +941,8 @@ export async function runTrial(
               "wakeRoutine" in next ||
               "webhook" in next ||
               "fromPeer" in next ||
-              "fromMember" in next,
+              "fromMember" in next ||
+              "watcherNudge" in next,
           )
       )
         setupRunIds.add(runId);

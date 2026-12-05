@@ -118,6 +118,7 @@ import {
   TOOL_CHOICE_JUDGE_VERSION,
 } from "../evals/suites/tool-choice.js";
 import { TOOL_CHOICE_CASES } from "../evals/suites/tool-choice-cases.js";
+import { WATCHER_EVAL_CASES, WATCHER_FIXTURE_VERSION } from "../evals/suites/watcher.js";
 import {
   WEBHOOK_SILENCE_EVAL_CASES,
   WEBHOOK_SILENCE_FIXTURE_VERSION,
@@ -267,6 +268,7 @@ async function main() {
     "bot-files": { cases: BOT_FILES_EVAL_CASES, fixtureVersion: BOT_FILES_FIXTURE_VERSION },
     pages: { cases: PAGES_EVAL_CASES, fixtureVersion: PAGES_FIXTURE_VERSION },
     plans: { cases: PLAN_EVAL_CASES, fixtureVersion: PLAN_FIXTURE_VERSION },
+    watcher: { cases: WATCHER_EVAL_CASES, fixtureVersion: WATCHER_FIXTURE_VERSION },
     "full-outputs": {
       cases: FULL_OUTPUT_EVAL_CASES,
       fixtureVersion: FULL_OUTPUT_FIXTURE_VERSION,

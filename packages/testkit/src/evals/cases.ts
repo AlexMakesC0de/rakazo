@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { PlanStep } from "@rakazo/contracts";
 import type { AppEmulator } from "../apps/app-emulator.js";
 import type { SignInSiteOptions, SignInSiteState } from "../apps/sign-in-site.js";
 import { SHAPES_PICTURE, shapesPng } from "./fixtures/shapes-png.js";
@@ -40,7 +41,13 @@ export type Step =
   /** A request from the case's peer bot, delivered through message_bot's product path. */
   | { fromPeer: string }
   /** A member posts a handoff through the real group delivery path. */
-  | { fromMember: string; text: string };
+  | { fromMember: string; text: string }
+  /**
+   * The unstick watcher checks the previous step's run as if its delay had passed, and the nudge
+   * it sends is this step's run. `seedSteps` first replaces the bot's open list, as if the bot had
+   * written those steps earlier.
+   */
+  | { watcherNudge: true; seedSteps?: PlanStep[] };
 export type Evidence = {
   text: string;
   delegation?: {
