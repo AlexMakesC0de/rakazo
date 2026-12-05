@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { watcherCheckJobKey } from "@rakazo/adapter-kit";
+import { runContinueJob, watcherCheckJobKey } from "@rakazo/adapter-kit";
 import type { PrismaClient } from "@rakazo/db";
 import {
   asSystem,
@@ -291,5 +291,34 @@ describePostgres("unstick watcher (PostgreSQL)", () => {
 
     expect((await check!).status).toBe("skipped");
     expect(await system.watcherNudge.count({ where: { stalledRunId: run.id } })).toBe(0);
+  });
+
+  it("wakes the nudge run even when the chat notification fails", async () => {
+    const bot = await newBot("Waker");
+    const on = { botId: bot.id, threadId: bot.thread!.id };
+    const run = await rootedRun("running", on);
+    await system.$transaction((tx) =>
+      saveTaskList(tx, {
+        spaceId,
+        ...on,
+        rootMessageId: run.rootMessageId!,
+        steps: [{ content: "Run the auth tests", status: "pending" }],
+      }),
+    );
+    await system.run.update({ where: { id: run.id }, data: { status: "completed" } });
+    const enqueue = vi.fn(async () => undefined);
+    const deps = {
+      prisma: system,
+      jobs: { enqueue },
+      events: {
+        notify: vi.fn(async () => {
+          throw new Error("notify down");
+        }),
+      },
+    };
+
+    const outcome = await checkStalledRun(deps, run.id, new Date(Date.now() + 11 * 60_000));
+    expect(outcome.status).toBe("nudged");
+    expect(enqueue).toHaveBeenCalledWith(runContinueJob(outcome.runId!));
   });
 });

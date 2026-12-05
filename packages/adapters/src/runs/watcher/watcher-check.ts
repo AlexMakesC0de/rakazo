@@ -332,7 +332,7 @@ async function deliverNudge(
     throw error;
   }
   if (!committed) return SKIPPED;
-  await deps.events.notify(stalled.threadId, committed.seq);
+  await bestEffort("watcher nudge notify", deps.events.notify(stalled.threadId, committed.seq));
   await wakeRun(deps.jobs, committed.runId);
   await bestEffort(
     "watcher runs change",
