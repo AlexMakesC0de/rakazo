@@ -22,7 +22,7 @@ import {
   nextCronDateAcrossStrict,
   routineScheduleDelayed,
 } from "@rakazo/core";
-import type { Prisma, PrismaClient } from "@rakazo/db";
+import type { Prisma, PrismaClient, TaskInbound } from "@rakazo/db";
 import { IsolationError } from "@rakazo/db";
 import type { RouterDeps } from "../router.js";
 import type { RouterContext } from "../routes/context.js";
@@ -369,6 +369,13 @@ export async function createRoutineTestRun(
   nonce: string | undefined,
 ) {
   const { routine, botId, threadId } = target;
+  const currentModel = await tx.routine.findUnique({
+    where: { id: routine.id },
+    select: { modelProvider: true, modelId: true, thinkingLevel: true, runFirst: true },
+  });
+  if (!currentModel) throw new IsolationError();
+  // The command runs under the routine owner's credentials, so another member's run leaves it out.
+  const runFirst = routine.userId === actor.userId ? currentModel.runFirst : null;
   const task = await tx.task.create({
     data: {
       spaceId: actor.spaceId,
@@ -377,13 +384,11 @@ export async function createRoutineTestRun(
       userId: actor.userId,
       prompt,
       status: "queued",
+      ...(runFirst
+        ? { inbound: { routineId: routine.id, runFirst, eventEnv: {} } satisfies TaskInbound }
+        : {}),
     },
   });
-  const currentModel = await tx.routine.findUnique({
-    where: { id: routine.id },
-    select: { modelProvider: true, modelId: true, thinkingLevel: true },
-  });
-  if (!currentModel) throw new IsolationError();
   return tx.run.create({
     data: {
       spaceId: actor.spaceId,
