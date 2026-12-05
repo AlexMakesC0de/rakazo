@@ -24,6 +24,8 @@ export const clefDecisionModel: DecisionModelDescriptor = {
   id: "@cf/cloudflare/clef",
   inputUsdPerMillion: 0.24,
   pricingUrl: "https://developers.cloudflare.com/workers-ai/models/clef/",
+  // The approval eval's highest false pass was p 0.9754; nothing below this floor passes.
+  calibration: { confidenceScale: "linear", minPassProbability: 0.9755 },
   catalog: { ...catalog, id: "@cf/cloudflare/clef", label: "Clef" },
 };
 

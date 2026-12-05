@@ -103,10 +103,11 @@ describe("Workers AI decision host", () => {
   });
 
   it.each([
-    [0.74, "ask"],
-    [0.76, "pass"],
-  ])("lets a pass with probability %s through the 0.75 floor as %s", async (pass, decision) => {
+    [-0.0001, "ask"],
+    [0, "pass"],
+  ])("holds a pass %s from Clef's floor as %s", async (offset, decision) => {
     const descriptor = decisionModel("cloudflare-workers-ai", "@cf/cloudflare/clef")!;
+    const pass = descriptor.calibration.minPassProbability + offset;
     const reviewer = new DecisionAutoReviewProvider({
       provider: clef({ fetch: async () => answer(pass, "pass") }),
       providerId: "cloudflare-workers-ai",
