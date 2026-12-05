@@ -1,5 +1,9 @@
 import type { ModelCatalogEntry } from "@rakazo/contracts";
 import {
+  clefDecisionModel,
+  clefFlashDecisionModel,
+} from "../providers/decision/cloudflare-workers-ai/decision-model.js";
+import {
   openRouterDecisionModel,
   openRouterMicrosoftDecisionModel,
 } from "../providers/decision/openrouter/decision-model.js";
@@ -10,6 +14,8 @@ const models: readonly DecisionModelDescriptor[] = [
   openRouterDecisionModel,
   openRouterMicrosoftDecisionModel,
   typesafeDecisionModel,
+  clefDecisionModel,
+  clefFlashDecisionModel,
 ];
 
 export function decisionModel(provider: string, id: string) {

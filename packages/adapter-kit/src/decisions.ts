@@ -26,6 +26,8 @@ export interface DecisionProvider {
 }
 export interface DecisionProviderOptions {
   apiKey: string;
+  /** The account a host routes requests under, when its endpoint needs one. */
+  accountId?: string;
   /** Route only to hosts that keep no prompts; a provider that cannot enforce this refuses it. */
   zeroDataRetention?: boolean;
   fetch?: typeof fetch;

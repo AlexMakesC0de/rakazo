@@ -17,6 +17,8 @@ export interface DecisionModelDescriptor {
   inputUsdPerMillion: number;
   pricingVersion: string;
   pricingUrl: string;
+  /** The host's terms for what it does with requests, when they are not on the pricing page. */
+  dataUseUrl?: string;
   calibration: DecisionCalibration;
   catalog?: ModelCatalogEntry;
   create: (options: DecisionProviderOptions) => DecisionProvider;

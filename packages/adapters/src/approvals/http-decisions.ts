@@ -36,8 +36,8 @@ const responseSchema = z.object({
 export interface DecisionHost {
   /** The provider id, used for usage and pricing. */
   id: string;
-  /** Throws `DecisionProviderError("invalid")` when the routing it needs is missing. */
-  url(options: DecisionProviderOptions): string;
+  /** The URL for each model; throws `DecisionProviderError("invalid")` when routing is missing. */
+  url(options: DecisionProviderOptions): (modelId: string) => string;
   /** The model name put in the body; the catalog id by default. */
   sentModel?(modelId: string): string;
   /** The protocol answer inside the host's envelope. */
@@ -60,7 +60,7 @@ const sharedErrorKind = (status: number): DecisionProviderError["kind"] =>
 
 /** One implementation of the decision protocol; endpoint and auth never come from model output. */
 export class HttpDecisionProvider implements DecisionProvider {
-  private readonly url: string;
+  private readonly url: (modelId: string) => string;
   constructor(
     private readonly host: DecisionHost,
     private readonly options: DecisionProviderOptions,
@@ -110,8 +110,9 @@ export class HttpDecisionProvider implements DecisionProvider {
     let dispatched = false;
     try {
       context.signal.throwIfAborted();
+      const url = this.url(request.model);
       dispatched = true;
-      const response = await (this.options.fetch ?? fetch)(this.url, {
+      const response = await (this.options.fetch ?? fetch)(url, {
         method: "POST",
         redirect: "error",
         signal: context.signal,
