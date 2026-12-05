@@ -189,6 +189,7 @@ async function failRun(scenario: Scenario) {
       count: vi.fn(async () => scenario.botMessages ?? 0),
     },
     task: {
+      findUnique: vi.fn(async () => ({ inbound: null })),
       findUniqueOrThrow: vi.fn(async () => {
         if (scenario.setupFailsOnce && prisma.task.findUniqueOrThrow.mock.calls.length === 1)
           throw Object.assign(new Error("too many connections"), { code: "53300" });

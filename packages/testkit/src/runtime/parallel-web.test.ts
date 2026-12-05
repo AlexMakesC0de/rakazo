@@ -75,6 +75,7 @@ function executorFixture(
     steeringMessage: { findMany: async () => [] },
     message: { findMany: async () => [] },
     task: {
+      findUnique: async () => ({ inbound: null }),
       findUniqueOrThrow: async () => ({
         id: "task",
         prompt: "Research the question and read its source",

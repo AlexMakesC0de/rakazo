@@ -222,7 +222,10 @@ async function runTurn({
         findUnique: vi.fn(async () => null),
         findFirst: vi.fn(async () => null),
       },
-      task: { findUniqueOrThrow: vi.fn(async () => ({ id: "task-1", prompt: "hello" })) },
+      task: {
+        findUnique: vi.fn(async () => ({ inbound: null })),
+        findUniqueOrThrow: vi.fn(async () => ({ id: "task-1", prompt: "hello" })),
+      },
       computer: { updateMany: vi.fn(async () => ({ count: 1 })) },
       connection: { findMany: vi.fn(async () => []) },
       userModelPreference: {

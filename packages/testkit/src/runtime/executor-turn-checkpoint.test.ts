@@ -152,7 +152,11 @@ function fixture(
           return { count: 1 };
         },
       },
-      task: { findUniqueOrThrow: async () => task, updateMany: async () => ({ count: 1 }) },
+      task: {
+        findUnique: async () => ({ inbound: null }),
+        findUniqueOrThrow: async () => task,
+        updateMany: async () => ({ count: 1 }),
+      },
       bot: {
         ...empty,
         update: async () => ({}),

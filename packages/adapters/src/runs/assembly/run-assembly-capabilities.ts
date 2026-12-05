@@ -299,7 +299,10 @@ export async function prepareRunComputer(
   const pendingTurnFiles: MessageBlock[][] = [turnBlocks ?? []];
   let copyingTurnFiles = Promise.resolve();
   // Serialize copies before each tool, including attachments received while a boot is in flight.
-  const getRunComputer = async (reason: "tool" | "takeover" | "script", tool?: string) => {
+  const getRunComputer = async (
+    reason: "tool" | "takeover" | "script" | "run_first",
+    tool?: string,
+  ) => {
     if (computerUse.reason === "none") {
       computerUse.reason = reason;
       computerUse.tool = tool && BUILTIN_AGENT_TOOL_NAMES.has(tool) ? tool : undefined;

@@ -279,6 +279,7 @@ async function runTurn(
       ),
     },
     task: {
+      findUnique: vi.fn(async () => ({ inbound: null })),
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.taskId,
         prompt: "Look again",

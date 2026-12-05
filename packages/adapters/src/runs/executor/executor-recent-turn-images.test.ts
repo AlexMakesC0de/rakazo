@@ -243,7 +243,10 @@ async function runWithModel(
       // A claimed steering reply looks up the message it quotes; this one quotes nothing.
       findFirst: vi.fn(async () => null),
     },
-    task: { findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Look again" })) },
+    task: {
+      findUnique: vi.fn(async () => ({ inbound: null })),
+      findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Look again" })),
+    },
     computer: {
       updateMany: vi.fn(async () => ({ count: 1 })),
       findFirst: vi.fn(async () => ({

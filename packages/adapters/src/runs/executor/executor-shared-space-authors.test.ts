@@ -160,6 +160,7 @@ async function runInSpace(space: Space, options: RunOptions = {}) {
       findFirst: vi.fn(async () => null),
     },
     task: {
+      findUnique: vi.fn(async () => ({ inbound: null })),
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.taskId,
         prompt: options.taskPrompt ?? "Book the table",

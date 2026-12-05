@@ -202,6 +202,7 @@ function fixture(runId = "run-1") {
       ),
     },
     task: {
+      findUnique: vi.fn(async () => ({ inbound: null })),
       findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Update shared state" })),
     },
     connection: { findMany: vi.fn(async () => []) },

@@ -218,6 +218,7 @@ async function executorHarness(server: ReturnType<typeof statefulMcpServer>) {
       findFirst: vi.fn(async () => null),
     },
     task: {
+      findUnique: vi.fn(async () => ({ inbound: null })),
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.taskId,
         prompt: "Pause and resume",

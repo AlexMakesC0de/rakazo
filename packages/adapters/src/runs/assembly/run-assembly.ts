@@ -18,6 +18,7 @@ import { buildTurnPrompt, createRunContext } from "./run-assembly-context.js";
 import { loadTurnContext, readThreadHistory } from "./run-assembly-history.js";
 import type { ConnectedRun } from "./run-assembly-records.js";
 import { connectRun, loadRunRecords, loadSavedTurn } from "./run-assembly-records.js";
+import { runFirstStep } from "./run-first-step.js";
 import { loadModelFallbacks } from "./run-model-fallbacks.js";
 
 /** Undefined when setup ended the run or handed it back, so there is no turn to run. */
@@ -86,6 +87,8 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     meetingChat,
     media,
   });
+  const runFirst = await runFirstStep(ctx);
+  if (runFirst.ended) return;
   const prompt = await buildTurnPrompt(hold, {
     saved,
     records,

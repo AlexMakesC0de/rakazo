@@ -253,6 +253,7 @@ async function teamChatRun(input: {
     },
     event: { create: vi.fn(async () => ({ seq: 1 })) },
     task: {
+      findUnique: vi.fn(async () => ({ inbound: null })),
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.taskId,
         prompt: "Use @Private recipe and @Rakazo and @Interrogate",

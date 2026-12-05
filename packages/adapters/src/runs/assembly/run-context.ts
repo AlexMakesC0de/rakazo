@@ -82,7 +82,7 @@ export interface RunLeaseState {
 }
 
 export interface RunComputerUseState {
-  reason: "none" | "tool" | "takeover" | "script";
+  reason: "none" | "tool" | "takeover" | "script" | "run_first";
   tool: string | undefined;
   /** Set once the computer started, so cleanup releases its screen. */
   screenRelease: ScreenRelease | undefined;
@@ -277,7 +277,10 @@ export interface RunComputerContext {
   lease: ComputerExecutionLease | null;
   lazy: ReturnType<typeof lazyRunComputer>;
   /** Starts the computer on first use and copies the turn's files before each tool. */
-  get: (reason: "tool" | "takeover" | "script", tool?: string) => Promise<ComputerRef>;
+  get: (
+    reason: "tool" | "takeover" | "script" | "run_first",
+    tool?: string,
+  ) => Promise<ComputerRef>;
   /** Queue files from earlier messages; `get` copies them before the next computer tool. */
   copyEarlierFiles: (files: Array<Extract<MessageBlock, { kind: "file" | "image" }>>) => void;
   checkpoint: ReturnType<typeof createRunWorkspaceCheckpoint>;

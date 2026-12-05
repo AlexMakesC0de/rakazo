@@ -187,7 +187,10 @@ async function runAfterFill(
       findUnique: vi.fn(async () => null),
       count: vi.fn(async () => 0),
     },
-    task: { findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Check the site" })) },
+    task: {
+      findUnique: vi.fn(async () => ({ inbound: null })),
+      findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Check the site" })),
+    },
     computer: {
       updateMany: vi.fn(async () => ({ count: 1 })),
       findUnique: vi.fn(async () => null),
