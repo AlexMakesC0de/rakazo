@@ -192,10 +192,9 @@ export function githubEventEnv(
       EVENT_HEAD_SHA: failed.headSha,
       EVENT_PULL_REQUESTS: failed.pullRequests.join(" "),
     };
-  const env: Record<string, string> = { EVENT_NAME: event };
-  if (typeof payload.action === "string" && GITHUB_ACTIONS.has(payload.action))
-    env.EVENT_ACTION = payload.action;
-  return env;
+  return typeof payload.action === "string" && GITHUB_ACTIONS.has(payload.action)
+    ? { EVENT_NAME: event, EVENT_ACTION: payload.action }
+    : { EVENT_NAME: event };
 }
 
 function githubDeliveryMetadata(
