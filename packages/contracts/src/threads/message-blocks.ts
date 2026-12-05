@@ -169,8 +169,12 @@ export type PlanStep = z.infer<typeof PlanStepSchema>;
 export const PeerApprovalNotice = z.object({
   botId: Id,
   runId: Id,
+  /** The person whose run waits: only they can answer it. */
+  userId: Id,
   messageId: Id,
   title: z.string(),
+  detail: z.string().optional(),
+  detailFormat: z.enum(["text", "code"]).optional(),
   actions: z.array(z.object({ id: z.string(), label: z.string() })),
   status: z.enum(["pending", "answered"]),
   /** The chosen action's id once answered. */
