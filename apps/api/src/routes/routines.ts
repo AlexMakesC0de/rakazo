@@ -208,6 +208,7 @@ export function routinesRoutes(ctx: RouterContext) {
         const timezone = input.timezone ?? existing.timezone;
         const webhookEnabled = input.webhookEnabled ?? existing.webhookEnabled;
         const githubEnabled = input.githubEnabled ?? existing.githubEnabled;
+        const runFirst = input.runFirst === undefined ? existing.runFirst : input.runFirst || null;
         const messageProvider =
           input.messageProvider === undefined ? existing.messageProvider : input.messageProvider;
         const emailSenders =
@@ -354,8 +355,9 @@ export function routinesRoutes(ctx: RouterContext) {
           },
         );
         if (endError) throw new ClientError("BAD_REQUEST", endError);
-        // What a watch read is not the owner's words, so it never runs as a turn in the chat.
-        const inChat = watch ? false : input.inChat;
+        // What a watch or a run-first command read is not the owner's words, so neither runs as
+        // a turn in the chat.
+        const inChat = watch || runFirst ? false : input.inChat;
         const computerPromptHash =
           input.useComputer === undefined
             ? undefined
@@ -412,6 +414,8 @@ export function routinesRoutes(ctx: RouterContext) {
               ...(computerPromptHash === undefined ? {} : { computerPromptHash }),
               webhookEnabled: input.webhookEnabled,
               githubEnabled: input.githubEnabled,
+              gitEventFilter: input.gitEventFilter,
+              ...(input.runFirst === undefined ? {} : { runFirst }),
               messageProvider: input.messageProvider,
               emailSenders: input.emailSenders,
               ...(touchesModel ? { modelProvider, modelId, thinkingLevel } : {}),

@@ -62,11 +62,14 @@ export function routineRowData(actor: Actor, input: CreateRoutineInput, nextRunA
     crons: input.crons,
     timezone: input.timezone,
     notify: input.notify,
-    // What a watch read is not the owner's words, so it never runs as a turn in the chat.
-    inChat: input.inChat && !input.watch,
+    // What a watch or a run-first command read is not the owner's words, so neither runs as a
+    // turn in the chat.
+    inChat: input.inChat && !input.watch && !input.runFirst,
     active: input.active,
     webhookEnabled: input.webhookEnabled,
     githubEnabled: input.githubEnabled,
+    gitEventFilter: input.gitEventFilter,
+    runFirst: input.runFirst || null,
     messageProvider: input.messageProvider,
     emailSenders: input.emailSenders,
     modelProvider: input.modelProvider,
@@ -102,6 +105,8 @@ export function mapRoutine(row: {
   inChat: boolean;
   webhookEnabled: boolean;
   githubEnabled: boolean;
+  gitEventFilter?: string;
+  runFirst?: string | null;
   messageProvider: string | null;
   emailSenders: string | null;
   modelProvider: string | null;
@@ -126,6 +131,8 @@ export function mapRoutine(row: {
     inChat: row.inChat,
     webhookEnabled: row.webhookEnabled,
     githubEnabled: row.githubEnabled,
+    gitEventFilter: row.gitEventFilter === "failed_ci" ? "failed_ci" : "all",
+    runFirst: row.runFirst ?? null,
     messageProvider: row.messageProvider,
     emailSenders: RoutineEmailSendersSchema.safeParse(row.emailSenders).data ?? null,
     modelProvider: row.modelProvider ? canonicalPiProviderId(row.modelProvider) : null,
