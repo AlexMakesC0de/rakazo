@@ -426,6 +426,8 @@ export function SettingsOverlay({
                       onAccountImported={onAccountImported}
                       onImportAgent={onImportAgent}
                       onOpenBot={onOpenBot}
+                      labs={labs}
+                      onLabsChange={onLabsChange}
                     />
                   ) : null}
                   {section === "spaces" ? (

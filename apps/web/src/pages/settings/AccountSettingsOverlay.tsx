@@ -4,8 +4,10 @@ import type {
   AccountSecurity,
   Bot,
   BotAvatarSet,
+  LabFeature,
   SignInProvider,
 } from "@rakazo/contracts";
+import { CHAT_DETAIL_LABS, withLab } from "@rakazo/contracts";
 import {
   APP_LOCALE_LABELS,
   accountDisplay,
@@ -87,7 +89,15 @@ export type SettingsGeneralProps = {
   onImportAgent?: () => void;
   /** Opens a bot's chat, such as the one that makes a set of avatars. */
   onOpenBot?: (bot: Bot) => void;
+  /** The account's Labs features; the chat-detail switches read and save them. */
+  labs?: readonly LabFeature[];
+  /** Without it the chat-detail switches are not shown. */
+  onLabsChange?: (labs: LabFeature[], client: RpcClient) => Promise<void>;
 };
+
+function withChatDetailLabs(labs: readonly LabFeature[], enabled: boolean): LabFeature[] {
+  return CHAT_DETAIL_LABS.reduce((next, feature) => withLab(next, feature, enabled), [...labs]);
+}
 
 export function GeneralSettingsPanels({
   email,
@@ -100,6 +110,8 @@ export function GeneralSettingsPanels({
   onAccountImported,
   onImportAgent,
   onOpenBot,
+  labs = [],
+  onLabsChange,
 }: SettingsGeneralProps) {
   const { t } = useLingui();
   const account = accountDisplay({ name, email }, t`You`);
@@ -194,6 +206,31 @@ export function GeneralSettingsPanels({
     failed: t`Could not save`,
   });
   const chatSaveDisabled = chatSave.pending || loadingAccount;
+  const labsSave = useSave({
+    save: (next: LabFeature[], client) => {
+      if (!onLabsChange) throw new Error("Chat settings cannot be saved here");
+      return onLabsChange(next, client);
+    },
+    failed: t`Couldn't update chat settings`,
+  });
+  const allChatDetail = CHAT_DETAIL_LABS.every((feature) => labs.includes(feature));
+  function labSwitch(
+    feature: LabFeature,
+    testId: string,
+    label: ReactNode,
+    description?: ReactNode,
+  ) {
+    return (
+      <SettingsSwitchRow
+        label={label}
+        description={description}
+        data-testid={testId}
+        checked={labs.includes(feature)}
+        disabled={labsSave.pending}
+        onCheckedChange={(checked) => labsSave.run(withLab(labs, feature, checked))}
+      />
+    );
+  }
 
   function changeChatPreference(key: keyof typeof deviceChatPreferences, value: boolean) {
     if (me?.chatPreferences) chatSave.run({ [key]: value });
@@ -357,6 +394,14 @@ export function GeneralSettingsPanels({
             }
           />
         ) : null}
+        {onLabsChange
+          ? labSwitch(
+              "plain_replies",
+              "plain-replies-toggle",
+              <Trans>Plain-text replies</Trans>,
+              <Trans>Bot replies without a bubble</Trans>,
+            )
+          : null}
         <AppIconPicker />
         <SettingsRow
           label={
@@ -460,6 +505,29 @@ export function GeneralSettingsPanels({
           checked={showToolActivity}
           onCheckedChange={(checked) => toolActivityPreference.set(checked)}
         />
+        {onLabsChange ? (
+          <>
+            <SettingsSwitchRow
+              label={<Trans>Show how bots work</Trans>}
+              description={
+                <Trans>
+                  Each step with its command and output, a recap before a question, and the live
+                  task list
+                </Trans>
+              }
+              data-testid="show-how-bots-work-toggle"
+              checked={allChatDetail}
+              disabled={labsSave.pending}
+              onCheckedChange={(checked) => {
+                if (checked) toolActivityPreference.set(true);
+                labsSave.run(withChatDetailLabs(labs, checked));
+              }}
+            />
+            {labSwitch("step_details", "step-details-toggle", <Trans>Step details</Trans>)}
+            {labSwitch("next_step_box", "next-step-box-toggle", <Trans>Next-step box</Trans>)}
+            {labSwitch("task_list", "task-list-toggle", <Trans>Live task list</Trans>)}
+          </>
+        ) : null}
         <SettingsSwitchRow
           label={<Trans>Load web images automatically</Trans>}
           data-testid="remote-images-toggle"

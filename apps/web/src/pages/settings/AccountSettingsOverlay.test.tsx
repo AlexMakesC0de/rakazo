@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import type { AccountSecurity } from "@rakazo/contracts";
+import type { AccountSecurity, LabFeature } from "@rakazo/contracts";
+import { CHAT_DETAIL_LABS } from "@rakazo/contracts";
 import { localTimezone } from "@rakazo/core";
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
@@ -147,6 +148,7 @@ vi.mock("../../lib/preferences/ui-appearance", () => ({
   setUiAppearance: vi.fn(),
 }));
 
+import { toast } from "@rakazo/ui-web";
 import { authClient } from "../../lib/auth/auth";
 import { TOOL_ACTIVITY_STORAGE_KEY } from "../../lib/chat/tool-activity-preference";
 import {
@@ -651,3 +653,116 @@ it.each([undefined, ["social-one"], []])(
     }
   },
 );
+
+async function renderLabSwitches(props: {
+  labs?: readonly LabFeature[];
+  onLabsChange?: (labs: LabFeature[]) => Promise<void>;
+}) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(<GeneralSettingsPanels name="Jamie" {...props} />);
+  });
+  return {
+    container,
+    switchFor: (testId: string) => {
+      const found = container.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
+      if (!found) throw new Error(`Missing ${testId}`);
+      return found;
+    },
+    async cleanup() {
+      await act(async () => root.unmount());
+      container.remove();
+      vi.unstubAllGlobals();
+    },
+  };
+}
+
+it("shows the master switch on only when all four chat-detail labs are on", async () => {
+  const onLabsChange = vi.fn(async (_labs: LabFeature[]) => {});
+  const three = await renderLabSwitches({
+    labs: ["step_details", "plain_replies", "task_list"],
+    onLabsChange,
+  });
+  expect(three.switchFor("show-how-bots-work-toggle").getAttribute("aria-checked")).toBe("false");
+  await three.cleanup();
+  const all = await renderLabSwitches({ labs: [...CHAT_DETAIL_LABS], onLabsChange });
+  expect(all.switchFor("show-how-bots-work-toggle").getAttribute("aria-checked")).toBe("true");
+  await all.cleanup();
+});
+
+it("turns every chat-detail lab and tool activity on from the master switch", async () => {
+  const onLabsChange = vi.fn(async (_labs: LabFeature[]) => {});
+  const view = await renderLabSwitches({ labs: ["board"], onLabsChange });
+  try {
+    await act(async () => view.switchFor("show-how-bots-work-toggle").click());
+    expect(onLabsChange).toHaveBeenCalledOnce();
+    expect(onLabsChange.mock.calls[0]?.[0]).toEqual(["board", ...CHAT_DETAIL_LABS]);
+    expect(localStorage.getItem(TOOL_ACTIVITY_STORAGE_KEY)).toBe("on");
+  } finally {
+    await view.cleanup();
+  }
+});
+
+it("turns every chat-detail lab off from the master switch and leaves tool activity alone", async () => {
+  localStorage.setItem(TOOL_ACTIVITY_STORAGE_KEY, "on");
+  const onLabsChange = vi.fn(async (_labs: LabFeature[]) => {});
+  const view = await renderLabSwitches({
+    labs: ["board", ...CHAT_DETAIL_LABS],
+    onLabsChange,
+  });
+  try {
+    await act(async () => view.switchFor("show-how-bots-work-toggle").click());
+    expect(onLabsChange.mock.calls[0]?.[0]).toEqual(["board"]);
+    expect(localStorage.getItem(TOOL_ACTIVITY_STORAGE_KEY)).toBe("on");
+  } finally {
+    await view.cleanup();
+  }
+});
+
+it("saves only the live task list from its own switch", async () => {
+  const onLabsChange = vi.fn(async (_labs: LabFeature[]) => {});
+  const view = await renderLabSwitches({ labs: ["step_details"], onLabsChange });
+  try {
+    await act(async () => view.switchFor("task-list-toggle").click());
+    expect(onLabsChange.mock.calls[0]?.[0]).toEqual(["step_details", "task_list"]);
+  } finally {
+    await view.cleanup();
+  }
+});
+
+it("shows the chat settings failure and keeps the switches usable", async () => {
+  // A failure with no message the person can act on gets the row's own text.
+  const onLabsChange = vi.fn(async () => {
+    throw {};
+  });
+  const view = await renderLabSwitches({ labs: [], onLabsChange });
+  try {
+    await act(async () => view.switchFor("next-step-box-toggle").click());
+    expect(toast.error).toHaveBeenCalledWith("Couldn't update chat settings");
+    expect(view.switchFor("next-step-box-toggle").disabled).toBe(false);
+  } finally {
+    await view.cleanup();
+  }
+});
+
+it("puts Plain-text replies in Preferences and hides the lab rows without a saver", async () => {
+  const view = await renderLabSwitches({ labs: ["plain_replies"], onLabsChange: async () => {} });
+  try {
+    const group = view.switchFor("plain-replies-toggle").closest("section, div[role=group]");
+    expect(view.switchFor("plain-replies-toggle").getAttribute("aria-checked")).toBe("true");
+    expect(group?.textContent).toContain("Preferences");
+    expect(group?.textContent).not.toContain("Show tool activity");
+  } finally {
+    await view.cleanup();
+  }
+  const bare = await renderLabSwitches({});
+  try {
+    expect(bare.container.querySelector('[data-testid="plain-replies-toggle"]')).toBeNull();
+    expect(bare.container.querySelector('[data-testid="show-how-bots-work-toggle"]')).toBeNull();
+  } finally {
+    await bare.cleanup();
+  }
+});
