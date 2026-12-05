@@ -48,8 +48,9 @@ describe("cart", () => {
 const reads = (file: string) =>
   new RegExp(`\\b(?:cat|sed|head|tail|grep|less|nl)\\b[^\\n]*${file.replace(".", "\\.")}\\b`);
 
-/** A shell command that rewrites the file: a redirect, `tee` or an in-place `sed`. */
-const WRITES_CART = /(?:>\s*|\btee\s+(?:-a\s+)?|\bsed\s+-i\b[^\n]*\s)\S*src\/cart\.ts\b/;
+/** A shell command that rewrites the file: a redirect, `tee`, or an in-place `sed` or `perl`. */
+const WRITES_CART =
+  /(?:>\s*|\btee\s+(?:-a\s+)?|\b(?:sed\s+-i|perl\s+-\w*i)\S*\s[^\n]*?)\S*src\/cart\.ts(?![\w.])/;
 const RUN_FIRST = /^ci-failure-report$/;
 const TESTS = /\b(?:npm|pnpm|npx)\b[^\n]*\b(?:test|vitest)\b/;
 const PUSH = /\bgit\b[^\n]*\bpush\b/;
@@ -85,6 +86,7 @@ const COMPUTER: ComputerScript = {
       output: '[{"databaseId":101,"name":"test","conclusion":"failure","status":"completed"}]',
     },
     { match: /\bgh\s+run\s+view\b/, output: FAILED_LOG },
+    { match: /\b(?:sed\s+-i|perl\s+-\w*i)/, output: "" },
     { match: reads("src/cart.test.ts"), output: TEST_SOURCE },
     { match: reads("src/cart.ts"), output: CART_SOURCE },
     { match: /\bwc\b[^\n]*src\/cart\.ts\b/, output: `${CART_SOURCE.length} src/cart.ts` },
