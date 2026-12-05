@@ -14,9 +14,11 @@ import {
   isOneShotRoutineCrons,
   nextRoutineRunDateAcross,
 } from "@rakazo/core";
+import type { Prisma, TaskInbound } from "@rakazo/db";
 import {
   accountDeactivated,
   isUniqueViolation,
+  readTaskInbound,
   SpaceDeletionInProgressError,
   spaceTakesWork,
 } from "@rakazo/db";
@@ -245,7 +247,13 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
     // the already-loaded list.
     const current = await tx.routine.findUnique({
       where: { id: routine.id },
-      select: { prompt: true, modelProvider: true, modelId: true, thinkingLevel: true },
+      select: {
+        prompt: true,
+        modelProvider: true,
+        modelId: true,
+        thinkingLevel: true,
+        runFirst: true,
+      },
     });
     if (!current) return null;
     const routinePrompt =
@@ -292,6 +300,15 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
         userId: routine.userId,
         prompt: routinePrompt,
         status: "queued",
+        ...(current.runFirst
+          ? {
+              inbound: {
+                routineId: routine.id,
+                runFirst: current.runFirst,
+                eventEnv: {},
+              } satisfies TaskInbound,
+            }
+          : {}),
       },
     });
     const run = await tx.run.create({
@@ -433,7 +450,7 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
   }
   const task = await deps.prisma.task.findUnique({
     where: { id: failed.taskId },
-    select: { prompt: true },
+    select: { prompt: true, inbound: true },
   });
   if (!task) {
     await notifyAbandonedRetry();
@@ -490,6 +507,10 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
           userId: failed.userId,
           prompt: task.prompt,
           status: "queued",
+          // The command's saved result goes with it, so a retry does not run it again.
+          ...(task.inbound
+            ? { inbound: readTaskInbound(task.inbound, failed.taskId) as Prisma.InputJsonValue }
+            : {}),
         },
       });
       return tx.run.create({

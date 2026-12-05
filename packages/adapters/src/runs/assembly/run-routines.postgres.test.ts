@@ -133,6 +133,32 @@ describePostgres("routine tick prompt and model consistency (PostgreSQL)", () =>
     expect(run).toMatchObject({ modelProvider: "prov-b", modelId: "model-B", modelPinned: true });
   });
 
+  it("saves a scheduled routine's run-first command on its task", async () => {
+    const dueAt = new Date(Date.now() - 60_000);
+    const routine = await system.routine.create({
+      data: {
+        ...identity,
+        name: "nightly",
+        prompt: "Report",
+        crons: ["* * * * *"],
+        active: true,
+        nextRunAt: dueAt,
+        runFirst: "gh run list --limit 5",
+      },
+    });
+    await testExecutor().wakeRoutine(routine.id, dueAt.toISOString());
+    const run = await system.run.findFirstOrThrow({ where: { routineId: routine.id } });
+    const task = await system.task.findUniqueOrThrow({
+      where: { id: run.taskId },
+      select: { inbound: true },
+    });
+    expect(task.inbound).toEqual({
+      routineId: routine.id,
+      runFirst: "gh run list --limit 5",
+      eventEnv: {},
+    });
+  });
+
   it("deletes only a spent routine and keeps its run history", async () => {
     const spent = { crons: ["@once"], active: false, nextRunAt: null, lastRunAt: new Date() };
     const create = (data: Partial<Prisma.RoutineUncheckedCreateInput>) =>
