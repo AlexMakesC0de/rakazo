@@ -9,14 +9,14 @@ import {
 } from "@rakazo/adapters";
 import type { MessageBlock } from "@rakazo/contracts";
 import { inboundRoutineBlock } from "@rakazo/core";
-import type { PrismaClient, SendUserMessageInput } from "@rakazo/db";
+import type { PrismaClient, SendUserMessageInput, TaskInbound, ThreadEvents } from "@rakazo/db";
 import { accountDeactivated, SpaceDeletionInProgressError } from "@rakazo/db";
 import type { Context } from "hono";
 
 export const WEBHOOK_MAX_BODY_BYTES = 64 * 1024;
 export const WEBHOOK_SECRET_KIND = "webhook";
 
-export type WebhookEvents = {
+export type WebhookEvents = Pick<ThreadEvents, "notify"> & {
   sendUserMessage(input: {
     spaceId: string;
     threadId: string;
@@ -32,6 +32,8 @@ export type WebhookEvents = {
       modelId: string;
       thinkingLevel: string | null;
     };
+    routineId?: string;
+    inbound?: TaskInbound;
   }): Promise<{ messageId: string; runId: string | null; seq: number }>;
 };
 
@@ -231,7 +233,7 @@ export async function loadWebhookTarget(
  */
 export async function webhookDeliveryResponse(
   c: Context,
-  delivery: ReturnType<typeof deliverWebhookEvent>,
+  delivery: Promise<Awaited<ReturnType<typeof deliverWebhookEvent>> | { ok: true; ignored: true }>,
 ): Promise<Response> {
   try {
     return c.json(await delivery);
@@ -261,6 +263,8 @@ export async function deliverWebhookEvent(
     allowParallelRun?: boolean;
     /** Claims what the wake answers in the transaction that starts its run. */
     claim?: SendUserMessageInput["claim"];
+    /** One routine's own delivery: its run belongs to the routine and carries its inbound data. */
+    own?: { routineId: string; inbound: TaskInbound };
   },
 ) {
   const promptText =
@@ -299,6 +303,7 @@ export async function deliverWebhookEvent(
     clientNonce,
     ...(input.allowParallelRun ? { allowParallelRun: true } : {}),
     ...(input.claim ? { claim: input.claim } : {}),
+    ...(input.own ? { routineId: input.own.routineId, inbound: input.own.inbound } : {}),
     ...(pin.modelProvider && pin.modelId
       ? {
           modelPin: {

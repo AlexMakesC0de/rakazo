@@ -91,6 +91,7 @@ function createDeps(
   }));
   const enqueue = vi.fn(async () => undefined);
   const findRoutines = vi.fn(async () => overrides.routines ?? []);
+  const notify = vi.fn(async () => undefined);
 
   return {
     prisma: {
@@ -112,7 +113,7 @@ function createDeps(
     secrets: {
       load: async (ciphertext: string) => (overrides.load ?? (() => SECRET))(ciphertext),
     } as unknown as WebhookDeps["secrets"],
-    events: { sendUserMessage },
+    events: { sendUserMessage, notify },
     jobs: { enqueue } as unknown as WebhookDeps["jobs"],
     sendUserMessage,
     enqueue,
@@ -844,6 +845,19 @@ describe("GitHub event HTTP route", () => {
       await githubRequest(raw, SECRET, "delivery-1", "push", "missing"),
     );
     expect(unknown.status).toBe(401);
+  });
+
+  it("asks for failed-CI routines first on a failed run and any-event routines otherwise", async () => {
+    const deps = createDeps({ routines: [WEBHOOK_ROUTINE] });
+    const app = mount(deps);
+    await app.request(
+      "/api/v1/bots/bot-1/github",
+      await githubRequest(JSON.stringify({ ref: "refs/heads/main" })),
+    );
+    expect(deps.findRoutines.mock.calls[0]![0]).toMatchObject({
+      where: { gitEventFilter: "all" },
+      orderBy: [{ gitEventFilter: "desc" }, { updatedAt: "desc" }],
+    });
   });
 
   it("acknowledges signed deliveries when no active GitHub routine matches", async () => {

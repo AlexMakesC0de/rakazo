@@ -4,9 +4,9 @@ import type { Hono } from "hono";
 import { readBoundedBytes } from "../http/http-body.js";
 import { formatWebhookPrompt } from "../messaging/inbound-delivery.prompt.js";
 import { mountGithubWebhookRoute } from "./github-webhook.js";
+import { deliverRoutineEvent, INBOUND_ROUTINE_SELECT } from "./routine-delivery.js";
 import type { WebhookDeps, WebhookSecretCache } from "./webhook-inbound.js";
 import {
-  deliverWebhookEvent,
   loadWebhookTarget,
   parseWebhookPayload,
   WEBHOOK_MAX_BODY_BYTES,
@@ -85,14 +85,7 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
         active: true,
         webhookEnabled: true,
       },
-      select: {
-        id: true,
-        name: true,
-        prompt: true,
-        modelProvider: true,
-        modelId: true,
-        thinkingLevel: true,
-      },
+      select: INBOUND_ROUTINE_SELECT,
       orderBy: { updatedAt: "desc" },
       take: 5,
     });
@@ -116,11 +109,12 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
 
     return webhookDeliveryResponse(
       c,
-      deliverWebhookEvent(deps, target, {
+      deliverRoutineEvent(deps, target, {
         prompt: eventPrompt,
         routines: webhookRoutines,
         source: "webhook",
-        idempotencyKey,
+        ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+        eventEnv: { EVENT_NAME: "webhook" },
       }),
     );
   });

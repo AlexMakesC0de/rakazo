@@ -555,4 +555,42 @@ describePostgres("routine tick prompt and model consistency (PostgreSQL)", () =>
       await settle();
     }
   });
+
+  it("retries a failed scheduled run when only a Git event run of the routine came after it", async () => {
+    const routine = await system.routine.create({
+      data: {
+        ...identity,
+        name: "repair",
+        prompt: "repair",
+        crons: ["0 9 * * *"],
+        active: true,
+        nextRunAt: new Date(Date.now() + 24 * 60 * 60_000),
+      },
+    });
+    const task = await system.task.create({
+      data: { ...identity, prompt: "repair", status: "failed" },
+    });
+    const failed = await system.run.create({
+      data: {
+        ...identity,
+        taskId: task.id,
+        status: "failed",
+        trigger: "routine",
+        routineId: routine.id,
+        createdAt: new Date(Date.now() - 60_000),
+      },
+    });
+    await sendUserMessage(system, {
+      ...identity,
+      blocks: [{ kind: "text", text: "CI failed" }],
+      prompt: "CI failed",
+      trigger: "webhook",
+      allowParallelRun: true,
+      routineId: routine.id,
+    });
+
+    await testExecutor().retryRoutineRun(failed.id);
+
+    expect(await system.run.count({ where: { retryOfRunId: failed.id } })).toBe(1);
+  });
 });

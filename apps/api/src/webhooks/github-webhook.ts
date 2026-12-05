@@ -3,9 +3,9 @@ import { SecretStoreUnavailableError } from "@rakazo/adapter-kit";
 import type { Hono } from "hono";
 import { readBoundedBytes } from "../http/http-body.js";
 import { githubEventMetadataPrompt } from "../messaging/inbound-delivery.prompt.js";
+import { deliverRoutineEvent, INBOUND_ROUTINE_SELECT } from "./routine-delivery.js";
 import type { WebhookDeps, WebhookSecretCache } from "./webhook-inbound.js";
 import {
-  deliverWebhookEvent,
   loadWebhookTarget,
   parseWebhookPayload,
   WEBHOOK_MAX_BODY_BYTES,
@@ -306,30 +306,6 @@ export function mountGithubWebhookRoute(
       return unauthorized();
     }
 
-    const githubRoutines = await deps.prisma.routine.findMany({
-      where: {
-        botId: target.bot.id,
-        spaceId: target.bot.spaceId,
-        // The delivery runs as the bot's creator, so only their own routines may ride on it.
-        userId: target.bot.userId,
-        active: true,
-        githubEnabled: true,
-      },
-      select: {
-        id: true,
-        name: true,
-        prompt: true,
-        modelProvider: true,
-        modelId: true,
-        thinkingLevel: true,
-      },
-      orderBy: { updatedAt: "desc" },
-      take: 5,
-    });
-    if (githubRoutines.length === 0) {
-      return c.json({ ok: true, ignored: true });
-    }
-
     const contentType = c.req.header("content-type");
     // GitHub's default form content type sends the JSON in the `payload` field.
     const mediaType = contentType?.split(";")[0]?.trim().toLowerCase();
@@ -340,16 +316,37 @@ export function mountGithubWebhookRoute(
         : text;
     const payload = parseWebhookPayload(body, contentType);
     const githubEvent = githubEventName(c.req.header("x-github-event"));
+    const failedCi = failedCiDelivery(githubEvent, payload);
+
+    const githubRoutines = await deps.prisma.routine.findMany({
+      where: {
+        botId: target.bot.id,
+        spaceId: target.bot.spaceId,
+        // The delivery runs as the bot's creator, so only their own routines may ride on it.
+        userId: target.bot.userId,
+        active: true,
+        githubEnabled: true,
+        ...(failedCi ? {} : { gitEventFilter: "all" }),
+      },
+      select: INBOUND_ROUTINE_SELECT,
+      // Repairs first, so newer any-event routines never crowd one out of the five.
+      orderBy: [{ gitEventFilter: "desc" }, { updatedAt: "desc" }],
+      take: 5,
+    });
+    if (githubRoutines.length === 0) {
+      return c.json({ ok: true, ignored: true });
+    }
     const eventPrompt = formatGithubEventPrompt(githubEvent, payload);
 
     return webhookDeliveryResponse(
       c,
-      deliverWebhookEvent(deps, target, {
+      deliverRoutineEvent(deps, target, {
         prompt: eventPrompt,
         routines: githubRoutines,
         source: "github",
         // The signature covers only the body, so key on it: a replay with a fresh delivery id still dedupes.
         idempotencyKey: text,
+        eventEnv: githubEventEnv(githubEvent, payload, failedCi),
       }),
     );
   });

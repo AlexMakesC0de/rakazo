@@ -57,7 +57,11 @@ describePostgres("pausing a routine whose runs keep failing (PostgreSQL)", () =>
       events: { notify: vi.fn(async () => undefined), publishSpaceChange: vi.fn() },
     };
     let at = Date.now() - 60 * 60_000;
-    const record = async (status: "completed" | "failed" | "cancelled", error?: string) => {
+    const record = async (
+      status: "completed" | "failed" | "cancelled",
+      error?: string,
+      trigger = "routine",
+    ) => {
       const task = await system.task.create({
         data: { ...identity, prompt: "fixture", status: "completed" },
       });
@@ -67,7 +71,7 @@ describePostgres("pausing a routine whose runs keep failing (PostgreSQL)", () =>
           ...identity,
           routineId: routine.id,
           taskId: task.id,
-          trigger: "routine",
+          trigger,
           status,
           error: error ?? null,
           createdAt: new Date(at),
@@ -127,6 +131,16 @@ describePostgres("pausing a routine whose runs keep failing (PostgreSQL)", () =>
     await record("failed", COMPUTER_START_FAILED_ERROR);
     await fail();
     expect(await read()).toMatchObject({ active: true });
+  });
+
+  it("leaves the routine's Git event runs out of the streak", async () => {
+    const { fail, record, read } = await fixture();
+    for (let index = 1; index < ROUTINE_FAILURE_PAUSE_AFTER; index += 1) {
+      await fail();
+      await record("completed", undefined, "webhook");
+    }
+    await fail();
+    expect(await read()).toMatchObject({ active: false });
   });
 
   it("does not count a different failure toward the streak", async () => {

@@ -41,6 +41,7 @@ import { HOLDS_CHAT } from "../runs/chat-holding-runs.js";
 import { deleteRunSecretsInTransaction } from "../runs/run-secrets.js";
 import { isRunResponse, readRunTimingFields } from "../runs/run-timing.js";
 import { RUN_TURN_CHECKPOINT_KIND } from "../runs/run-turn-checkpoint.js";
+import type { TaskInbound } from "../runs/task-inbound.js";
 import {
   CrossSpaceCommunicationBlockedError,
   crossSpaceCommunicationAllowed,
@@ -225,6 +226,10 @@ export interface SendUserMessageInput {
     modelId: string;
     thinkingLevel: string | null;
   };
+  /** The routine whose own delivery this is: its run belongs to it (see deliverRoutineEvent). */
+  routineId?: string;
+  /** Saved sealed on the task: the routine's run-first command and the event's variables. */
+  inbound?: TaskInbound;
   /**
    * Runs in the send's transaction once its message and run exist. Returning false rolls the
    * send back with SendClaimLostError, so a row the caller owns decides between two sends that
@@ -568,6 +573,7 @@ export async function sendUserMessage(
             userId: input.userId,
             prompt: input.prompt,
             status: "queued",
+            ...(input.inbound ? { inbound: input.inbound as Prisma.InputJsonValue } : {}),
           },
         });
         run = await tx.run.create({
@@ -581,6 +587,7 @@ export async function sendUserMessage(
             trigger: input.trigger,
             clientNonce: input.clientNonce ? `send:${message.id}` : undefined,
             sourceMessageId: message.id,
+            ...(input.routineId ? { routineId: input.routineId } : {}),
             ...(input.modelPin
               ? {
                   modelProvider: input.modelPin.modelProvider,

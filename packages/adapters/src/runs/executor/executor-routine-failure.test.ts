@@ -946,6 +946,7 @@ describe("running a routine retry", () => {
     expect(tx.run.findFirst).toHaveBeenCalledWith({
       where: {
         routineId: "routine-1",
+        trigger: "routine",
         createdAt: { gt: new Date(NOW.getTime() - 12 * MINUTE) },
       },
       select: { id: true },
@@ -1106,7 +1107,11 @@ describe("exhausted routine retry notification", () => {
       where: {
         OR: [
           { retryOfRunId: "run-1" },
-          { routineId: "routine-1", createdAt: { gt: new Date(NOW.getTime() - 12 * MINUTE) } },
+          {
+            routineId: "routine-1",
+            trigger: "routine",
+            createdAt: { gt: new Date(NOW.getTime() - 12 * MINUTE) },
+          },
         ],
       },
       select: { id: true },

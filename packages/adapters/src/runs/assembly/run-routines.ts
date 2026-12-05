@@ -373,7 +373,7 @@ export async function notifyRoutineRetryAttemptsExhausted(deps: ExecutorDeps, ru
     where: {
       OR: [
         { retryOfRunId: failed.id },
-        { routineId: failed.routineId, createdAt: { gt: failed.createdAt } },
+        { routineId: failed.routineId, trigger: "routine", createdAt: { gt: failed.createdAt } },
       ],
     },
     select: { id: true },
@@ -406,8 +406,9 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
   });
   // As in wakeRoutine: a Space being deleted runs nothing.
   if (routine?.space?.deletingAt) return;
+  // A Git event's run of the routine is other work; it supersedes no scheduled run.
   const laterRun = await deps.prisma.run.findFirst({
-    where: { routineId: failed.routineId, createdAt: { gt: failed.createdAt } },
+    where: { routineId: failed.routineId, trigger: "routine", createdAt: { gt: failed.createdAt } },
     select: { id: true },
   });
   if (laterRun) return;
@@ -456,7 +457,11 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
       });
       if (claimed.count !== 1) return null;
       const laterRun = await tx.run.findFirst({
-        where: { routineId: failed.routineId!, createdAt: { gt: failed.createdAt } },
+        where: {
+          routineId: failed.routineId!,
+          trigger: "routine",
+          createdAt: { gt: failed.createdAt },
+        },
         select: { id: true },
       });
       if (laterRun) return null;
@@ -517,7 +522,11 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
   }
   if (!retry) {
     const laterRun = await deps.prisma.run.findFirst({
-      where: { routineId: failed.routineId, createdAt: { gt: failed.createdAt } },
+      where: {
+        routineId: failed.routineId,
+        trigger: "routine",
+        createdAt: { gt: failed.createdAt },
+      },
       select: { id: true },
     });
     if (laterRun) return;
