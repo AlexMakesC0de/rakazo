@@ -1,8 +1,9 @@
 import { HttpDecisionProvider } from "../../../approvals/http-decisions.js";
 import type { DecisionModelDescriptor } from "../../../approvals/model-descriptor.js";
+import { typesafeDecisionHost } from "./decision-host.js";
 
 export const typesafeDecisionModel: DecisionModelDescriptor = {
-  create: (options) => new HttpDecisionProvider("typesafe", options),
+  create: (options) => new HttpDecisionProvider(typesafeDecisionHost, options),
   deploymentApiKey: (env) => env.TYPESAFE_API_KEY?.trim() || undefined,
   provider: "typesafe",
   id: "jev-1.14",

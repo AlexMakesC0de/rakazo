@@ -40,7 +40,6 @@
     "packages/testkit/src/cli/approval-eval.ts -> ../../../adapters/src/approvals/auto-review.ts",
     "packages/testkit/src/cli/approval-eval.ts -> ../../../adapters/src/approvals/decision-auto-review.ts",
     "packages/testkit/src/cli/approval-eval.ts -> ../../../adapters/src/approvals/decision-models.ts",
-    "packages/testkit/src/cli/approval-eval.ts -> ../../../adapters/src/approvals/http-decisions.ts",
     "packages/testkit/src/cli/approval-eval.ts -> ../../../adapters/src/approvals/review-owner-messages.ts",
     "packages/testkit/src/cli/approval-eval.ts -> ../../../adapters/src/approvals/review-target-sources.ts",
     "packages/testkit/src/cli/approval-eval.ts -> ../../../adapters/src/providers/decision/typesafe/jev-auto-review.ts",

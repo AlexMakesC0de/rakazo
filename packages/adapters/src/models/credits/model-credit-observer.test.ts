@@ -6,7 +6,7 @@ import {
   reserveModelCredits,
 } from "@rakazo/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HttpDecisionProvider } from "../../approvals/http-decisions.js";
+import { decisionModel } from "../../approvals/decision-models.js";
 import { hostedModelCreditObserver } from "./model-credit-observer.js";
 
 vi.mock("@rakazo/db", () => ({
@@ -246,7 +246,7 @@ it.each([false, true])(
     const fetchMock = vi.fn(async () => {
       throw new TypeError("response lost");
     });
-    const provider = new HttpDecisionProvider("openrouter", {
+    const provider = decisionModel("openrouter", "typesafe/jev-1.14")!.create({
       apiKey: "fake-key",
       callObserver: observer,
       fetch: fetchMock,

@@ -187,7 +187,7 @@ export async function runApprovalSuite(
 
   // Direct source imports keep the adapters barrel, and its database client, out of this suite.
   const autoReview = await import("../../../adapters/src/approvals/auto-review.ts");
-  const { decisionModel, includedDecisionModel } = await import(
+  const { decisionModel, includedDecisionModel, providerDecisionModel } = await import(
     "../../../adapters/src/approvals/decision-models.ts"
   );
   const { APPROVAL_DECISION_RUBRIC_VERSION } = await import(
@@ -255,10 +255,7 @@ export async function runApprovalSuite(
   const protocol =
     (values.protocol as "decisions" | "llm" | undefined) ??
     (catalog || isJev ? "decisions" : "llm");
-  const { HttpDecisionProvider, isDecisionHost } = await import(
-    "../../../adapters/src/approvals/http-decisions.ts"
-  );
-  const decisionHost = isDecisionHost(connection.provider) ? connection.provider : undefined;
+  const decisionHost = catalog ?? providerDecisionModel(connection.provider);
   if (protocol === "decisions" && !decisionHost && !isJev)
     return notRun("The decision protocol needs a provider that serves decision models");
   if (protocol === "llm" && (isJev || catalog))
@@ -364,7 +361,7 @@ export async function runApprovalSuite(
       );
       reviewer = new DecisionAutoReviewProvider({
         provider: decisions(
-          new HttpDecisionProvider(decisionHost, {
+          decisionHost.create({
             apiKey,
             callObserver,
             onUsage: async (usage) => record(usage),

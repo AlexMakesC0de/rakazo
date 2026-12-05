@@ -17,6 +17,10 @@ export function decisionModel(provider: string, id: string) {
     (model) => model.provider === provider && (model.id === id || model.aliases?.includes(id)),
   );
 }
+/** A model the provider serves, to build its host for a model the catalog does not list yet. */
+export function providerDecisionModel(provider: string) {
+  return models.find((model) => model.provider === provider);
+}
 export function decisionModelCatalog(): ModelCatalogEntry[] {
   return models.flatMap((model) =>
     model.catalog

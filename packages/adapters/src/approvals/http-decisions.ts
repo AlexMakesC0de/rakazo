@@ -32,38 +32,64 @@ const responseSchema = z.object({
     .optional(),
 });
 
-/** The hosts that serve the decision protocol. */
-export const DECISION_HOSTS = ["openrouter", "typesafe"] as const;
-export type DecisionHost = (typeof DECISION_HOSTS)[number];
-export const isDecisionHost = (value: string): value is DecisionHost =>
-  (DECISION_HOSTS as readonly string[]).includes(value);
+/** Where a host serves the decision protocol, and how its requests and answers differ. */
+export interface DecisionHost {
+  /** The provider id, used for usage and pricing. */
+  id: string;
+  /** Throws `DecisionProviderError("invalid")` when the routing it needs is missing. */
+  url(options: DecisionProviderOptions): string;
+  /** The model name put in the body; the catalog id by default. */
+  sentModel?(modelId: string): string;
+  /** The protocol answer inside the host's envelope. */
+  unwrap?(body: unknown): unknown;
+  requestId?(response: Response): string | null;
+  /** The body that keeps the request on endpoints that retain nothing; absent, the host refuses. */
+  retentionRouting?(request: DecisionRequest): object;
+  /** A failure status the host means differently from the shared mapping. */
+  errorKind?(status: number): DecisionProviderError["kind"] | undefined;
+}
 
-/** Two implementations of the same decision protocol; endpoint and auth never come from model output. */
+const sharedErrorKind = (status: number): DecisionProviderError["kind"] =>
+  status === 401 || status === 403
+    ? "authentication"
+    : status === 422
+      ? "invalid"
+      : status === 429 || status === 529
+        ? "busy"
+        : "unavailable";
+
+/** One implementation of the decision protocol; endpoint and auth never come from model output. */
 export class HttpDecisionProvider implements DecisionProvider {
+  private readonly url: string;
   constructor(
-    private readonly provider: DecisionHost,
+    private readonly host: DecisionHost,
     private readonly options: DecisionProviderOptions,
   ) {
     if (!options.apiKey.trim()) throw new DecisionProviderError("authentication");
-    // Only OpenRouter can restrict routing; a host that cannot is never sent the request.
-    if (options.zeroDataRetention && provider !== "openrouter")
+    // A host that cannot restrict routing is never sent the request.
+    if (options.zeroDataRetention && !host.retentionRouting)
       throw new DecisionProviderError("invalid");
+    this.url = host.url(options);
   }
 
   async decide(request: DecisionRequest, context: AdapterContext): Promise<DecisionResult> {
     context.signal.throwIfAborted();
-    // OpenRouter refuses the call when no endpoint for the model retains nothing.
+    const sent = this.host.sentModel
+      ? { ...request, model: this.host.sentModel(request.model) }
+      : request;
     const body = JSON.stringify(
-      this.options.zeroDataRetention ? { ...request, provider: { zdr: true } } : request,
+      this.options.zeroDataRetention && this.host.retentionRouting
+        ? this.host.retentionRouting(sent)
+        : sent,
     );
     const callId = randomUUID();
-    const pricing = decisionModel(this.provider, request.model);
+    const pricing = decisionModel(this.host.id, request.model);
     // Byte count plus a generous protocol allowance bounds tokenizer expansion.
     const inputTokensEstimate = Buffer.byteLength(body, "utf8") + 4096;
     const reservation = await this.options.callObserver?.beforeCall({
       callId,
       runId: context.runId,
-      provider: this.provider,
+      provider: this.host.id,
       modelId: request.model,
       operationKind: "setup",
       inputTokensEstimate,
@@ -81,46 +107,38 @@ export class HttpDecisionProvider implements DecisionProvider {
       inputTokens: lowTextTokens(body),
       outputTokens: 0,
     };
-    let sent = false;
+    let dispatched = false;
     try {
       context.signal.throwIfAborted();
-      sent = true;
-      const response = await (this.options.fetch ?? fetch)(
-        this.provider === "openrouter"
-          ? "https://openrouter.ai/api/alpha/decisions"
-          : "https://api.typesafe.ai/v1/systemone",
-        {
-          method: "POST",
-          redirect: "error",
-          signal: context.signal,
-          headers: {
-            Authorization: `Bearer ${this.options.apiKey}`,
-            Accept: "application/json",
-            "Content-Type": "application/json",
-          },
-          body,
+      dispatched = true;
+      const response = await (this.options.fetch ?? fetch)(this.url, {
+        method: "POST",
+        redirect: "error",
+        signal: context.signal,
+        headers: {
+          Authorization: `Bearer ${this.options.apiKey}`,
+          Accept: "application/json",
+          "Content-Type": "application/json",
         },
-      );
-      providerRequestId = response.headers.get("x-request-id")?.trim() || null;
+        body,
+      });
+      providerRequestId =
+        (this.host.requestId
+          ? this.host.requestId(response)
+          : response.headers.get("x-request-id")
+        )?.trim() || null;
       if (!response.ok) {
         if (response.status >= 400 && response.status < 500)
           usage = { inputTokens: 0, outputTokens: 0, costUsd: 0, usageSource: "provider-rejected" };
         void response.body?.cancel().catch(() => undefined);
         throw new DecisionProviderError(
-          response.status === 401 || response.status === 403
-            ? "authentication"
-            : response.status === 422
-              ? "invalid"
-              : response.status === 429 || response.status === 529
-                ? "busy"
-                : "unavailable",
+          this.host.errorKind?.(response.status) ?? sharedErrorKind(response.status),
         );
       }
-      const parsed = responseSchema.parse(
-        JSON.parse(
-          new TextDecoder().decode(await readBodyCapped(response, 64_000, context.signal)),
-        ),
+      const json: unknown = JSON.parse(
+        new TextDecoder().decode(await readBodyCapped(response, 64_000, context.signal)),
       );
+      const parsed = responseSchema.parse(this.host.unwrap ? this.host.unwrap(json) : json);
       providerRequestId = parsed.id?.trim() || providerRequestId;
       usage = {
         inputTokens: parsed.usage?.input_tokens ?? null,
@@ -140,13 +158,17 @@ export class HttpDecisionProvider implements DecisionProvider {
           throw new DecisionProviderError("invalid_response");
         answers[id] = answer.data;
       }
-      result = { model: parsed.model ?? request.model, answers };
+      // A host that renames the model is labelled by the catalog id the member chose.
+      result = {
+        model: this.host.sentModel ? request.model : (parsed.model ?? request.model),
+        answers,
+      };
     } catch (error) {
       if (error instanceof DecisionProviderError) throw error;
       // Transport and validation errors can contain credentials or supplied state.
       throw new DecisionProviderError("unavailable");
     } finally {
-      usage ??= sent
+      usage ??= dispatched
         ? {
             inputTokens: null,
             outputTokens: null,
@@ -200,7 +222,7 @@ export class HttpDecisionProvider implements DecisionProvider {
         await this.options.onUsage?.({
           type: "usage",
           ...usage,
-          provider: this.provider,
+          provider: this.host.id,
           model: request.model,
           callId,
         });
