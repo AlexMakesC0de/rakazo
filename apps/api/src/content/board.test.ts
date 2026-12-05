@@ -174,6 +174,14 @@ it("reports a feature the deployment turns on as on and not switchable", async (
   });
 });
 
+it("keeps the chat-detail switches off the Labs page but reports them as on", async () => {
+  const { client } = meDeps(["step_details", "board"]);
+  await expect(client.me()).resolves.toMatchObject({
+    labs: ["board", "step_details"],
+    labsAvailable: ["board", "brief_updates"],
+  });
+});
+
 it("saves the account's labs once each and reports them back", async () => {
   const { client, update } = meDeps([]);
   await expect(client.preferences.update({ labs: ["board", "board"] })).resolves.toMatchObject({

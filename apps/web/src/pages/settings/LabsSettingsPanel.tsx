@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type { LabFeature } from "@rakazo/contracts";
-import { withLab } from "@rakazo/contracts";
+import type { LabFeature, LabsPageFeature } from "@rakazo/contracts";
+import { isChatDetailLab, withLab } from "@rakazo/contracts";
 import { SettingsGroup, SettingsSwitchRow } from "../../components/settings/SettingsRows";
 import { useSave } from "../../lib/query/query";
 import type { RpcClient } from "../../lib/query/rpc";
@@ -20,7 +20,7 @@ export function LabsSettingsPanel({
     save: (next: LabFeature[], client) => onLabsChange(next, client),
     failed: t`Couldn't update Labs`,
   });
-  const copy: Record<LabFeature, { title: string; description: string }> = {
+  const copy: Record<LabsPageFeature, { title: string; description: string }> = {
     board: { title: t`Board`, description: t`A kanban board of tickets your bots can work on` },
     brief_updates: {
       title: t`Brief updates`,
@@ -30,17 +30,19 @@ export function LabsSettingsPanel({
 
   return (
     <SettingsGroup data-testid="settings-labs">
-      {available.map((feature) => (
-        <SettingsSwitchRow
-          key={feature}
-          label={copy[feature].title}
-          description={copy[feature].description}
-          data-testid={`lab-${feature}-toggle`}
-          checked={labs.includes(feature)}
-          disabled={save.pending}
-          onCheckedChange={(checked) => save.run(withLab(labs, feature, checked))}
-        />
-      ))}
+      {available
+        .filter((feature): feature is LabsPageFeature => !isChatDetailLab(feature))
+        .map((feature) => (
+          <SettingsSwitchRow
+            key={feature}
+            label={copy[feature].title}
+            description={copy[feature].description}
+            data-testid={`lab-${feature}-toggle`}
+            checked={labs.includes(feature)}
+            disabled={save.pending}
+            onCheckedChange={(checked) => save.run(withLab(labs, feature, checked))}
+          />
+        ))}
     </SettingsGroup>
   );
 }

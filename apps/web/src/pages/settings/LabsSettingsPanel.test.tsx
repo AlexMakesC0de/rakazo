@@ -108,3 +108,14 @@ it("holds the switch while the save is in flight and sends one save for a double
   await act(async () => pending.resolve());
   expect(toggle?.disabled).toBe(false);
 });
+
+it("lists only Labs page features when an older server still offers the chat switches", async () => {
+  const container = await render({
+    labs: [],
+    available: ["board", "step_details"],
+    onLabsChange: vi.fn(async () => undefined),
+  });
+
+  expect(container.querySelector('[data-testid="lab-board-toggle"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="lab-step_details-toggle"]')).toBeNull();
+});

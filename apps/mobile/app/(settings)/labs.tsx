@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import type { LabFeature } from "@rakazo/contracts";
-import { parseLabs, withLab } from "@rakazo/contracts";
+import type { LabFeature, LabsPageFeature } from "@rakazo/contracts";
+import { isChatDetailLab, parseLabs, withLab } from "@rakazo/contracts";
 import { Alert, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -21,7 +21,7 @@ export default function Labs() {
   const { t } = useLingui();
   const styles = useThemedStyles(createSettingsPageStyles);
   const stacked = useStackedSettings();
-  const copy: Record<LabFeature, { title: string; detail: string }> = {
+  const copy: Record<LabsPageFeature, { title: string; detail: string }> = {
     board: { title: t`Board`, detail: t`A kanban board of tickets your bots can work on` },
     brief_updates: {
       title: t`Brief updates`,
@@ -41,7 +41,9 @@ export default function Labs() {
   });
   // The switch shows the change being saved until the read after it is back.
   const labs = change.pending ? change.input : me?.labs;
-  const available = parseLabs(me?.labsAvailable);
+  const available = parseLabs(me?.labsAvailable).filter(
+    (feature): feature is LabsPageFeature => !isChatDetailLab(feature),
+  );
 
   function toggle(feature: LabFeature, enabled: boolean) {
     if (labs) change.run(withLab(labs, feature, enabled));

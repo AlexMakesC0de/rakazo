@@ -18,6 +18,7 @@ import {
   attachmentMaxBytes,
   attachmentMaxCount,
   canonicalPiProviderId,
+  isChatDetailLab,
   LAB_FEATURES,
   modelCreditsUsd,
   resolveBotAvatarSet,
@@ -64,7 +65,10 @@ export async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
   const labs = resolveLabs(user.labs, deploymentLabs);
   return {
     labs,
-    labsAvailable: LAB_FEATURES.filter((feature) => !deploymentLabs.includes(feature)),
+    // The chat-detail switches live in General settings, not on the Labs page.
+    labsAvailable: LAB_FEATURES.filter(
+      (feature) => !deploymentLabs.includes(feature) && !isChatDetailLab(feature),
+    ),
     ticketBoardEnabled: labs.includes("board"),
     meetingsEnabled,
     inboundOrigin: deps.env.publishedInboundOrigin,
