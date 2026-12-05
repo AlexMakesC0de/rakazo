@@ -196,12 +196,20 @@ it("names a new bot inline in the reply, in its color", () => {
   expect(onOpenBot).toHaveBeenCalledWith("child");
 });
 
-it("draws a bot reply as plain text, not a bubble", () => {
+it("draws a bot reply as plain text, not a bubble, with plain replies on", () => {
+  setLabs(["plain_replies"]);
   renderView("bot", [{ kind: "text", text: "The repo is cloned." }]);
   const reply = container.querySelector<HTMLElement>('[data-testid="message-bot-bubble"]')!;
   expect(reply.textContent).toContain("The repo is cloned.");
   expect(reply.className).not.toContain("bg-muted");
   expect(reply.className).not.toContain("rounded-2xl");
+});
+
+it("keeps a bot reply in upstream's bubble with plain replies off", () => {
+  renderView("bot", [{ kind: "text", text: "The repo is cloned." }]);
+  const reply = container.querySelector<HTMLElement>('[data-testid="message-bot-bubble"]')!;
+  expect(reply.className).toContain("bg-muted");
+  expect(reply.className).toContain("rounded-2xl");
 });
 
 it("puts the bot first when the reply does not name it", () => {
@@ -544,6 +552,7 @@ it("draws a reply's pictures in one row instead of one under another", async () 
 });
 
 it("draws a run's live task list on its own, with no message actions", () => {
+  setLabs(["task_list"]);
   const steps = [
     { content: "Read the code", status: "completed" as const },
     { content: "Write the fix", status: "in_progress" as const },
@@ -567,6 +576,7 @@ it("draws a run's live task list on its own, with no message actions", () => {
 });
 
 it("keeps a reply drawn as text with its final task list under it, not spinning", () => {
+  setLabs(["task_list", "plain_replies"]);
   renderView("bot", [
     { kind: "text", text: "All done." },
     { kind: "plan", steps: [{ content: "Write the fix", status: "in_progress" }] },
@@ -577,6 +587,27 @@ it("keeps a reply drawn as text with its final task list under it, not spinning"
   expect(box?.querySelector('li [role="img"]')?.getAttribute("aria-label")).toBe("Stopped");
   expect(box?.innerHTML).not.toContain("animate-spin");
   expect(reply?.compareDocumentPosition(box!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+it("draws no task list and no empty message with the task list switch off", () => {
+  renderView("bot", [], {
+    message: {
+      id: "plan:run-1",
+      threadId: "thread",
+      seq: 1,
+      role: "bot",
+      runId: "run-1",
+      createdAt: new Date().toISOString(),
+      blocks: [{ kind: "plan", steps: [{ content: "Read the code", status: "in_progress" }] }],
+    },
+  });
+  expect(container.innerHTML).toBe("");
+  renderView("bot", [
+    { kind: "text", text: "All done." },
+    { kind: "plan", steps: [{ content: "Write the fix", status: "completed" }] },
+  ]);
+  expect(container.querySelector('[data-testid="plan-box"]')).toBeNull();
+  expect(container.textContent).toContain("All done.");
 });
 
 async function renderSavedReplyWithSteps(id: string) {

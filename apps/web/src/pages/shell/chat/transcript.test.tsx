@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { rpc } from "../../../lib/query/rpc";
 import { useShellShortcuts } from "../shell-shortcuts";
-import { runningHelpersByRun, Transcript } from "./transcript";
+import { bubbleFrameWidth, runningHelpersByRun, Transcript } from "./transcript";
 
 const stableT = (strings: TemplateStringsArray, ...values: unknown[]) =>
   String.raw(strings, ...values);
@@ -694,4 +694,15 @@ it("counts each run's working subagents for its task list", () => {
     helper("saved", "run-1", "running"),
   ]);
   expect(Object.fromEntries(counts)).toEqual({ "run-1": 2, "run-2": 1 });
+});
+
+it("keeps upstream's bot bubble width unless plain replies are on", () => {
+  expect(bubbleFrameWidth("bot", false)).toBe(
+    "max-w-[min(88%,calc(100%_-_8rem),39rem)] [@media(hover:none)]:max-w-[min(88%,39rem)]",
+  );
+  expect(bubbleFrameWidth("bot")).toBe(bubbleFrameWidth("bot", false));
+  expect(bubbleFrameWidth("bot", true)).toBe(
+    "max-w-[calc(100%_-_8rem)] [@media(hover:none)]:max-w-full",
+  );
+  expect(bubbleFrameWidth("user", true)).toBe(bubbleFrameWidth("user", false));
 });

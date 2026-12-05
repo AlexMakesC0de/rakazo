@@ -93,6 +93,13 @@ function peerApprovalAskBlock(approval: PeerApprovalNotice): AskBlock {
   };
 }
 
+/** Bot text bubbles: plain text under the fork's switch, upstream's grey bubble otherwise. */
+function botBubbleClass(plainReplies: boolean) {
+  return plainReplies
+    ? "max-w-full py-1 text-body-lg text-foreground"
+    : "max-w-full rounded-2xl bg-muted px-4 py-2.5 text-body-lg text-foreground";
+}
+
 export const MessageView = memo(function MessageView({
   artifactTarget,
   canAnswer,
@@ -196,6 +203,8 @@ export const MessageView = memo(function MessageView({
 }) {
   const { t } = useLingui();
   const stepDetailsOn = useLab("step_details");
+  const plainReplies = useLab("plain_replies");
+  const taskListOn = useLab("task_list");
   // A task list sits under the reply it belongs to and never changes how the reply draws; a
   // message that is only a list (the run's live one) has nothing else to act on.
   const replyBlocks = useMemo(
@@ -263,13 +272,14 @@ export const MessageView = memo(function MessageView({
   const planBlock = blocks.find(
     (block): block is Extract<MessageBlock, { kind: "plan" }> => block.kind === "plan",
   );
-  const planBox = planBlock ? (
-    <PlanBox
-      steps={planBlock.steps}
-      runningHelpers={runningHelpers}
-      live={message.id.startsWith("plan:")}
-    />
-  ) : null;
+  const planBox =
+    taskListOn && planBlock ? (
+      <PlanBox
+        steps={planBlock.steps}
+        runningHelpers={runningHelpers}
+        live={message.id.startsWith("plan:")}
+      />
+    ) : null;
   const renderMention = useCallback(
     (id: string) => {
       const block = mentions?.find((bot) => bot.botId === id);
@@ -380,6 +390,7 @@ export const MessageView = memo(function MessageView({
       />
     </>
   );
+  if (planOnly && !taskListOn) return null;
   if (isNarration) {
     if (visibleNarrationBlocks.length === 0)
       return planBox ? (
@@ -415,7 +426,7 @@ export const MessageView = memo(function MessageView({
           <div className="flex w-fit max-w-full justify-start [@media(hover:none)]:w-full">
             <div
               data-testid="message-bot-bubble"
-              className="max-w-full space-y-2.5 py-1 text-body-lg text-foreground"
+              className={`space-y-2.5 ${botBubbleClass(plainReplies)}`}
               dir="auto"
             >
               {visibleNarrationBlocks.map((block, i) => {
@@ -605,7 +616,7 @@ export const MessageView = memo(function MessageView({
               >
                 <div
                   data-testid="message-bot-bubble"
-                  className="max-w-full py-1 text-body-lg text-foreground"
+                  className={botBubbleClass(plainReplies)}
                   dir="auto"
                 >
                   <ChatMarkdown streaming renderMention={renderMention} onOpenPage={openPage}>
@@ -834,7 +845,7 @@ export const MessageView = memo(function MessageView({
               >
                 <div
                   data-testid="message-bot-bubble"
-                  className="max-w-full py-1 text-body-lg text-foreground"
+                  className={botBubbleClass(plainReplies)}
                   dir="auto"
                 >
                   <div data-quote-message-id={quoteMessageId}>

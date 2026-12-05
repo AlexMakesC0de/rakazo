@@ -58,6 +58,7 @@ import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { projectPageCards } from "../../../lib/pages/page-cards";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { useEventListener } from "../../../lib/use-event-listener";
+import { useLab } from "../../../lib/use-lab";
 import type { ImportSetupTarget } from "../bots/import-setup-card";
 import { isEditableTarget } from "../shell-shortcuts";
 import { TimeSeparator, UnreadDivider } from "./chat-context";
@@ -68,11 +69,13 @@ import { MessageView } from "./message-view";
 import { QuoteSelectionButton } from "./quote-selection-button";
 import { useReplyAnnouncement } from "./use-reply-announcement";
 
-/** User bubbles stop at a readable line length; bot text runs the full frame, leaving the hover actions' room. */
-export function bubbleFrameWidth(role: ThreadMessage["role"]) {
+/** User bubbles stop at a readable line length; bot text does too, unless plain replies let it run the full frame. */
+export function bubbleFrameWidth(role: ThreadMessage["role"], plainReplies = false) {
   return role === "user"
     ? "max-w-[min(84%,calc(100%_-_8rem),39rem)] [@media(hover:none)]:max-w-[min(84%,39rem)]"
-    : "max-w-[calc(100%_-_8rem)] [@media(hover:none)]:max-w-full";
+    : !plainReplies
+      ? "max-w-[min(88%,calc(100%_-_8rem),39rem)] [@media(hover:none)]:max-w-[min(88%,39rem)]"
+      : "max-w-[calc(100%_-_8rem)] [@media(hover:none)]:max-w-full";
 }
 
 /** Rows drawn in the frame a chat opens; the rest mount right after without blocking input. */
@@ -227,6 +230,7 @@ export const Transcript = memo(function Transcript({
     () => new Map(messages.map((message) => [message.id, message])),
     [messages],
   );
+  const plainReplies = useLab("plain_replies");
   const helpersByRun = useMemo(() => runningHelpersByRun(messages), [messages]);
   // One entry per picture, in message order, so the lightbox can walk the chat's images.
   const galleryImages = useMemo(() => {
@@ -777,10 +781,10 @@ export const Transcript = memo(function Transcript({
                                       block.kind === "routine_event",
                                   ) ||
                                   pageView.pages.has(message.id) ||
-                                  message.role === "bot"
+                                  (plainReplies && message.role === "bot")
                                     ? "w-full"
                                     : "w-fit"
-                                } min-w-0 ${bubbleFrameWidth(message.role)}`
+                                } min-w-0 ${bubbleFrameWidth(message.role, plainReplies)}`
                       }
                     >
                       <MessageView
