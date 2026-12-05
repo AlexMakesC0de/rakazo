@@ -527,6 +527,18 @@ describe("inbound webhook HTTP route", () => {
     );
   });
 
+  it("never delivers a failed-CI routine on the generic route, which carries no claim", async () => {
+    const deps = createDeps();
+    await mount(deps).request("/api/v1/bots/bot-1/webhook", {
+      method: "POST",
+      headers: { authorization: `Bearer ${SECRET}`, "content-type": "application/json" },
+      body: JSON.stringify({ event: "ping" }),
+    });
+    expect(deps.findRoutines).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ gitEventFilter: "all" }) }),
+    );
+  });
+
   it("accepts a plain text payload as untrusted delivery data", async () => {
     const deps = createDeps({ routines: [WEBHOOK_ROUTINE] });
     const app = mount(deps);

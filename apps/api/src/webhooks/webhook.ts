@@ -84,6 +84,8 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
         userId: target.bot.userId,
         active: true,
         webhookEnabled: true,
+        // A failed-CI routine starts only from its Git route, which holds the repair limits.
+        gitEventFilter: "all",
       },
       select: INBOUND_ROUTINE_SELECT,
       orderBy: { updatedAt: "desc" },
