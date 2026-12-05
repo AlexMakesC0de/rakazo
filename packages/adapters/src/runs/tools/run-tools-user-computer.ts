@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { AgentToolExecutionResult, ProcessEvent } from "@rakazo/adapter-kit";
 import type { ApprovalMode } from "@rakazo/core";
-import { redactSecrets } from "@rakazo/core";
+import { redactSecrets, WATCHER_NUDGE_TRIGGER } from "@rakazo/core";
 import { sandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
 import { z } from "zod";
 import type { HostComputerEnvironment } from "../../computers/host/host-computer-protocol.js";
@@ -27,6 +27,7 @@ import type {
 import { HOST_SCREEN_MAX_ACTIONS, hostScreenAction } from "../../computers/screens/host-screen.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { isRunTaintedBeyondOwnComputer } from "../assembly/run-context.js";
+import type { WatcherOrigin } from "../watcher/watcher-origin.js";
 import type { ToolCall } from "./run-tool-gate.js";
 
 export {
@@ -48,6 +49,7 @@ const USER_COMPUTER_UNAVAILABLE =
  * Whose own computer this run may reach: the bot owner's, when their own message started it or it
  * is one of their routines they let use it (see routineRunUsesOwnerComputer) or another of their
  * own bots handed it work. Other routines, webhooks, channels, other people's bots and messages reach no one's.
+ * A watcher nudge gets its stalled run's answer.
  */
 export function userComputerOwner(input: {
   trigger: string;
@@ -56,7 +58,20 @@ export function userComputerOwner(input: {
   runUserId: string;
   botUserId: string;
   ownerComputerRoutine: boolean;
+  /** For a watcher nudge: the run whose work it continues (see loadWatcherOrigin). */
+  watcherOrigin?: Pick<WatcherOrigin, "trigger" | "sourceRole"> | null;
 }): string | undefined {
+  // A nudge gets the answer its stalled run got, never more.
+  if (input.trigger === WATCHER_NUDGE_TRIGGER) {
+    const origin = input.watcherOrigin;
+    if (!origin || origin.trigger === WATCHER_NUDGE_TRIGGER) return undefined;
+    return userComputerOwner({
+      ...input,
+      trigger: origin.trigger,
+      sourceRole: origin.sourceRole,
+      watcherOrigin: undefined,
+    });
+  }
   if (input.messagingChannelRun || input.runUserId !== input.botUserId) return undefined;
   const allowed =
     input.trigger === "routine"
@@ -85,7 +100,11 @@ export async function userComputerGate(
 ): Promise<"deny" | "allow" | "ask"> {
   if (blocked) return "deny";
   if (ctx.run.trigger === "routine" && (await isRunTaintedBeyondOwnComputer(ctx))) return "ask";
-  if (ctx.run.trigger === "bot_message" && ctx.state.readOutsideThisRun) return "ask";
+  if (
+    (ctx.run.trigger === "bot_message" || ctx.run.trigger === WATCHER_NUDGE_TRIGGER) &&
+    ctx.state.readOutsideThisRun
+  )
+    return "ask";
   // Pairing the desktop was the owner's consent; Never ask does not ask again.
   if (mode === "never") return "allow";
   const { deps, run } = ctx;

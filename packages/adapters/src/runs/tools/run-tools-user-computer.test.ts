@@ -104,6 +104,17 @@ describe("userComputerGate", () => {
       ).resolves.toBe("allow");
     });
   });
+
+  it("asks first in a watcher nudge once it has read outside content", async () => {
+    const ctx = {
+      deps: { userDevices: { pairedSince: async () => undefined } },
+      run: { spaceId: "space-1", userId: "user-1", trigger: "watcher_nudge" },
+      state: { readOutsideThisRun: true },
+    } as unknown as RunContext;
+    await expect(userComputerGate(ctx, false, "user_computer_shell", {}, "never")).resolves.toBe(
+      "ask",
+    );
+  });
 });
 
 describe("userComputerOwner", () => {
@@ -138,6 +149,27 @@ describe("userComputerOwner", () => {
         trigger: "bot_message",
         sourceRole: undefined,
         runUserId: "user-2",
+      }),
+    ).toBeUndefined();
+  });
+
+  it("gives a watcher nudge the answer its stalled run got, never more", () => {
+    const nudge = { ...own, trigger: "watcher_nudge", sourceRole: "system" };
+    expect(
+      userComputerOwner({ ...nudge, watcherOrigin: { trigger: "user", sourceRole: "user" } }),
+    ).toBe("user-1");
+    expect(
+      userComputerOwner({
+        ...nudge,
+        watcherOrigin: { trigger: "follow_up", sourceRole: "system" },
+      }),
+    ).toBeUndefined();
+    expect(userComputerOwner({ ...nudge, watcherOrigin: null })).toBeUndefined();
+    expect(
+      userComputerOwner({
+        ...nudge,
+        runUserId: "user-2",
+        watcherOrigin: { trigger: "user", sourceRole: "user" },
       }),
     ).toBeUndefined();
   });

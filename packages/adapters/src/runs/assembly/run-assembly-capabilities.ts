@@ -11,6 +11,7 @@ import {
   messagingChannelPrivacyBlock,
   messagingDmSurfaceNote,
   nonOwnerChatPrivacyBlock,
+  WATCHER_NUDGE_TRIGGER,
 } from "@rakazo/core";
 import { mayBeChannelMessage, parseComputerMode } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
@@ -82,6 +83,7 @@ import { runModelBackups, startRunModel } from "../turn/run-model-start.js";
 import { RECENT_TURN_IMAGE_TURNS } from "../turn/run-turn-images.js";
 import { refreshTakeoverContinuePlan } from "../turn/takeover-resume.js";
 import { historyReplaysOutsideContent, historyToolResults } from "../turn/tool-step-calls.js";
+import { watcherAuthorityTrigger } from "../watcher/watcher-origin.js";
 import type { ThreadHistory, TurnContext } from "./run-assembly-history.js";
 import type { ConnectedRun, RunRecords, SavedTurn } from "./run-assembly-records.js";
 import { lazyRunComputer } from "./run-computer.js";
@@ -423,8 +425,15 @@ export async function resolveRunCapabilities(
     resolveCheckpointModel,
     storedTurnCheckpoint,
   } = parts.saved;
-  const { bot, messagingChannelRun, nonOwnerChatRun, conversationRun, conversationThread, origin } =
-    parts.records;
+  const {
+    bot,
+    messagingChannelRun,
+    nonOwnerChatRun,
+    conversationRun,
+    conversationThread,
+    origin,
+    watcherOrigin,
+  } = parts.records;
   const { cloudAgentPromise } = parts.connected;
   const { people } = parts.thread;
   const { credential, resolved, runModelId, runModelProvider, scripted, thinkingLevel } =
@@ -556,10 +565,12 @@ export async function resolveRunCapabilities(
   const botEmail = emailName ? `${emailName.name}@${deps.inboundEmailDomain}` : null;
   // The inbox is the owner's mail: read only in their own runs, never in a group or channel, and
   // never for another bot, which may be answering someone else.
+  const authorityTrigger = watcherAuthorityTrigger(run, watcherOrigin);
   const emailInbox =
     Boolean(botEmail) &&
     run.userId === bot.userId &&
-    run.trigger !== "bot_message" &&
+    authorityTrigger !== "bot_message" &&
+    authorityTrigger !== WATCHER_NUDGE_TRIGGER &&
     !conversationThread.groupId &&
     !nonOwnerChatRun;
   const userComputerOwnerId = userComputerOwner({
@@ -569,6 +580,7 @@ export async function resolveRunCapabilities(
     runUserId: run.userId,
     botUserId: bot.userId,
     ownerComputerRoutine: parts.records.ownerComputerRoutine,
+    watcherOrigin,
   });
   let userComputer: UserComputerState;
   let userComputerShell = false;

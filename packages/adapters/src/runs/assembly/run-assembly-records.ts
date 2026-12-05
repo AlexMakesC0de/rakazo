@@ -1,6 +1,11 @@
 import type { SemanticMemoryProvider } from "@rakazo/adapter-kit";
 import { hasLab, resolveLabs } from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isMessagingChannelRun, messagingChannelId } from "@rakazo/core";
+import {
+  BACKGROUND_HELPER_TRIGGER,
+  isMessagingChannelRun,
+  messagingChannelId,
+  WATCHER_NUDGE_TRIGGER,
+} from "@rakazo/core";
 import {
   connectionIn,
   effectiveMemoryScope,
@@ -57,6 +62,7 @@ import {
 } from "../lifecycle/run-origin.js";
 import { runReplaysToolHistory } from "../turn/tool-step-calls.js";
 import { restoreTurnCheckpoint } from "../turn/turn-checkpoint.js";
+import { loadWatcherOrigin } from "../watcher/watcher-origin.js";
 import type { HistoryReach } from "./run-instructions.prompt.js";
 
 export async function loadSavedTurn(services: RunExecutorServices, hold: RunHold) {
@@ -164,6 +170,8 @@ export async function loadRunRecords(
   if (isDelegatedRun(run.trigger) && run.delegatedFromRunId && !origin)
     throw new RunOriginUnauthorizedError();
   const conversationRun = origin ?? run;
+  const watcherOrigin =
+    run.trigger === WATCHER_NUDGE_TRIGGER ? await loadWatcherOrigin(deps.prisma, run) : null;
   const messagingSource =
     conversationRun.trigger === "messaging" && conversationRun.sourceMessageId
       ? await deps.prisma.message.findUnique({
@@ -349,6 +357,7 @@ export async function loadRunRecords(
     historyReach,
     ownerComputerRoutine,
     origin,
+    watcherOrigin,
     conversationRun,
     conversationThread,
     sourceBlocks,
