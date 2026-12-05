@@ -24,12 +24,18 @@ const scheduleCreateProperties = {
     type: "boolean",
     description: "Run as a turn in this chat.",
   },
+};
+
+const runFirstProperties = {
   runFirst: {
     type: "string",
     description:
-      "Shell command run before each run; the run opens with its output. Exit 78 ends the run. The user approves it. Empty removes it.",
+      "Shell command run first; the run opens with its output. Exit 78 ends it. Needs approval. Empty removes it.",
   },
 };
+
+/** The other timing branches name the field only; the first branch describes it. */
+const bareRunFirstProperties = { runFirst: { type: "string" } };
 
 const scheduleTimingNames = [...SCHEDULE_TIMING_FIELDS, "watch"] as const;
 
@@ -156,12 +162,12 @@ const otherBotRoutineProperties = { bot_id: { type: "string" }, bot_name: { type
 /** Exactly one timing method. Null or blank leftovers stay valid so callers can ignore them. */
 const scheduleCreateInputSchema = {
   oneOf: [
-    scheduleCreateBranch(["cron"]),
-    scheduleCreateBranch(["every", "unit"]),
-    scheduleCreateBranch(["runAt"]),
-    scheduleCreateBranch(["delayMinutes"]),
-    scheduleCreateBranch(["delaySeconds"]),
-    scheduleCreateBranch(["watch"]),
+    scheduleCreateBranch(["cron"], runFirstProperties),
+    scheduleCreateBranch(["every", "unit"], bareRunFirstProperties),
+    scheduleCreateBranch(["runAt"], bareRunFirstProperties),
+    scheduleCreateBranch(["delayMinutes"], bareRunFirstProperties),
+    scheduleCreateBranch(["delaySeconds"], bareRunFirstProperties),
+    scheduleCreateBranch(["watch"], bareRunFirstProperties),
   ],
 };
 
@@ -363,6 +369,7 @@ export const workTools: ConnectorTool[] = [
       properties: {
         routineId: { type: "string" },
         ...scheduleCreateProperties,
+        ...runFirstProperties,
         active: { type: "boolean" },
         cron: scheduleTimingSpecs.cron,
         every: scheduleTimingSpecs.every,
