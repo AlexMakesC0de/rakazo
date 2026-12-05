@@ -24,6 +24,7 @@ const ACTIVITY_HIDDEN_TRIGGERS = [
 const SYSTEM_PROMPT_TRIGGERS: readonly string[] = [
   "created",
   "call_end",
+  "watcher_nudge",
 ] as const satisfies readonly RunTrigger[];
 const TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;
 

@@ -47,6 +47,15 @@ describe("run activity copy", () => {
     ).toEqual({ promptSnippet: "", agentMessage: null });
   });
 
+  it("shows no preview for a watcher nudge, whose prompt the product wrote", () => {
+    expect(
+      activityPreview({
+        trigger: "watcher_nudge",
+        prompt: "[Automated message ...] Your task list",
+      }),
+    ).toEqual({ promptSnippet: "", agentMessage: null });
+  });
+
   it("caps the whole legacy label and the structured text independently", () => {
     expect(activityPreview({ trigger: "user", prompt: " hello\n world " })).toEqual({
       promptSnippet: "hello world",

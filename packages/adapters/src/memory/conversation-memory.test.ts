@@ -52,6 +52,7 @@ describe("retainsConversationTurn", () => {
   it.each([
     ["a person's turn in the bot's own thread", {}],
     ["a message from another bot", { trigger: "bot_message" }],
+    ["the watcher continuing that talk", { trigger: "watcher_nudge" }],
     ["a group chat turn", { threadBotId: null, threadGroupId: "group-1" }],
   ])("captures %s", (_case, change) => {
     expect(retainsConversationTurn({ ...turn, ...change })).toBe(true);

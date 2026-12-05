@@ -11,6 +11,7 @@ import {
   noteLastToolStep,
   redactSecrets,
   redactSecretsAfter,
+  WATCHER_NUDGE_TRIGGER,
   withToolStepOutcomes,
 } from "@rakazo/core";
 import type { Run } from "@rakazo/db";
@@ -255,7 +256,8 @@ export function holdsTransientProgress(ctx: Pick<RunContext, "run" | "allowSilen
     ctx.run.trigger === "routine" ||
     ctx.run.trigger === "webhook" ||
     isBackgroundRunTrigger(ctx.run.trigger) ||
-    (ctx.allowSilentEmptyRun && ctx.run.trigger === "follow_up")
+    (ctx.allowSilentEmptyRun &&
+      (ctx.run.trigger === "follow_up" || ctx.run.trigger === WATCHER_NUDGE_TRIGGER))
   );
 }
 

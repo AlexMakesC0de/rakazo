@@ -8,6 +8,7 @@ import {
   redactSecrets,
   truncatedPlainText,
   truncatePlainText,
+  WATCHER_NUDGE_TRIGGER,
 } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { countUnreadInboxChats, membersSnoozing } from "@rakazo/db";
@@ -307,6 +308,7 @@ export function completionMarksUnread(
   userFacingPeerReply = false,
 ): boolean {
   if (trigger === "bot_message") return userFacingPeerReply;
+  if (trigger === WATCHER_NUDGE_TRIGGER) return Boolean(text);
   if (isBackgroundRunTrigger(trigger)) return false;
   return (
     (trigger !== "routine" && trigger !== "reaction" && trigger !== "webhook") || Boolean(text)

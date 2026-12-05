@@ -186,6 +186,11 @@ describe("completionMarksUnread", () => {
     expect(completionMarksUnread("bot_message", "The result", true)).toBe(true);
   });
 
+  it("marks a watcher nudge's finish unread only when the bot wrote something", () => {
+    expect(completionMarksUnread("watcher_nudge", "")).toBe(false);
+    expect(completionMarksUnread("watcher_nudge", "Tests pass now.")).toBe(true);
+  });
+
   it("keeps empty-run done. fallback unread and notifying", () => {
     const segments = completionMessageSegments([]);
     const text = completionNotificationBody("", segments);

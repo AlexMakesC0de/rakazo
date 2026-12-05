@@ -1,4 +1,8 @@
-import { botMessageAllowsSilence, userTurnMessageForRun } from "@rakazo/core";
+import {
+  botMessageAllowsSilence,
+  userTurnMessageForRun,
+  WATCHER_NUDGE_TRIGGER,
+} from "@rakazo/core";
 import {
   isPartialReplyClientNonce,
   loadCurrentRunImageMessages,
@@ -211,6 +215,8 @@ export async function loadTurnContext(
     allowSilentPeerMessage ||
     messagingChannelRun ||
     runAllowsSilentEmpty(run.trigger) ||
+    // A nudge may find nothing to say.
+    run.trigger === WATCHER_NUDGE_TRIGGER ||
     (Boolean(parts.records.conversationThread.groupId) && run.trigger === "follow_up");
   const emptyResponseText = peerMessage
     ? peerMessage.intent === "result" ||

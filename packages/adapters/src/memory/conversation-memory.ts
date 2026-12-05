@@ -24,12 +24,13 @@ import {
 import { warnMemoryAccountRefused } from "./memory-failures.js";
 import type { MemoryProviderResolver } from "./memory-provider-factory.js";
 
-/** A person or another bot talking to the bot; routines, webhooks and channels are not. */
+/** A person or another bot talking to the bot, or the watcher continuing that talk; routines, webhooks and channels are not. */
 export const CONVERSATION_MEMORY_TRIGGERS: ReadonlySet<string> = new Set([
   "user",
   "messaging",
   "follow_up",
   "bot_message",
+  "watcher_nudge",
 ]);
 
 /**
