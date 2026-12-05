@@ -1,0 +1,12 @@
+CI repair plugin
+
+The repair rules in skills/repair-ci are adapted from OpenSRE
+(https://github.com/tracer-cloud/opensre): its "Fix GitHub CI" tool, its ci_fix
+package and its repair-github-ci skill. OpenSRE is licensed under the Apache
+License, Version 2.0.
+
+Changes from the originals:
+- The rules were rewritten for Rakazo: the failure arrives as the routine's
+  run-first output instead of being fetched by the agent, and the limits on
+  repair runs are kept by Rakazo instead of the skill.
+- run-first.sh is new; it reads the pull request and the failed runs with gh.

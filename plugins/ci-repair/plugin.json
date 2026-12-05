@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "ci-repair",
+  "version": "1.0.0",
+  "description": "Repairs a pull request whose CI failed: a run-first script gathers the failure and a skill fixes it and pushes to the pull request's branch.",
+  "author": { "name": "AlexMakesC0de" },
+  "license": "Apache-2.0",
+  "keywords": ["ci", "github", "pull requests", "repair"]
+}
