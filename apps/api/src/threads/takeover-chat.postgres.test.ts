@@ -1051,6 +1051,7 @@ describePostgres("chat replies during screen takeover (PostgreSQL)", () => {
       threadId: _from,
       createdAt,
       updatedAt,
+      inbound: _inbound,
       ...task
     } = await system.task.findUniqueOrThrow({ where: { id: run.taskId } });
     const moved = await system.task.create({ data: { ...task, threadId } });
