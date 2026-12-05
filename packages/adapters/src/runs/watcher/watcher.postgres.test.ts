@@ -95,6 +95,12 @@ describePostgres("unstick watcher (PostgreSQL)", () => {
     });
   }
 
+  const newBot = (name: string) =>
+    system.bot.create({
+      data: { spaceId, userId, name, color: "ink", thread: { create: { spaceId, userId } } },
+      include: { thread: true },
+    });
+
   it("schedules one check as a run with a root completes or fails, and none for a helper or a rootless run", async () => {
     const run = await rootedRun();
     await system.run.update({ where: { id: run.id }, data: { status: "completed" } });
@@ -175,11 +181,6 @@ describePostgres("unstick watcher (PostgreSQL)", () => {
   });
 
   it("checks a waited-on bot under every root the list served, not only the latest", async () => {
-    const newBot = (name: string) =>
-      system.bot.create({
-        data: { spaceId, userId, name, color: "ink", thread: { create: { spaceId, userId } } },
-        include: { thread: true },
-      });
     const asker = await newBot("Asker");
     const scout = await newBot("Scout");
     const on = { botId: asker.id, threadId: asker.thread!.id };
@@ -247,5 +248,48 @@ describePostgres("unstick watcher (PostgreSQL)", () => {
     expect(
       await system.watcherNudge.findUnique({ where: { stalledRunId: news.id } }),
     ).toMatchObject({ action: "peer_finished" });
+  });
+
+  it("waits for a send holding the chat and then leaves the nudge to the newer run", async () => {
+    const bot = await newBot("Racer");
+    const on = { botId: bot.id, threadId: bot.thread!.id };
+    const run = await rootedRun("running", on);
+    await system.$transaction((tx) =>
+      saveTaskList(tx, {
+        spaceId,
+        ...on,
+        rootMessageId: run.rootMessageId!,
+        steps: [{ content: "Run the auth tests", status: "pending" }],
+      }),
+    );
+    await system.run.update({ where: { id: run.id }, data: { status: "completed" } });
+    const deps = { prisma: system, jobs, events: { notify: vi.fn(async () => undefined) } };
+    const later = new Date(Date.now() + 11 * 60_000);
+
+    let check: Promise<{ status: string }> | undefined;
+    await system.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM threads WHERE id = ${on.threadId} FOR UPDATE`;
+        check = checkStalledRun(deps, run.id, later);
+        let settled = false;
+        void check.finally(() => {
+          settled = true;
+        });
+        await vi.waitFor(async () => {
+          const { rows } = await owner.query("select 1 from pg_locks where not granted");
+          expect(settled || rows.length > 0).toBe(true);
+        });
+        const task = await tx.task.create({
+          data: { spaceId, ...on, userId, prompt: "x", status: "queued" },
+        });
+        await tx.run.create({
+          data: { spaceId, ...on, userId, taskId: task.id, status: "queued", trigger: "user" },
+        });
+      },
+      { timeout: 20_000 },
+    );
+
+    expect((await check!).status).toBe("skipped");
+    expect(await system.watcherNudge.count({ where: { stalledRunId: run.id } })).toBe(0);
   });
 });

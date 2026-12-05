@@ -19,6 +19,7 @@ import {
   loadOpenTaskList,
   spaceTakesWork,
   storedMessageBlocks,
+  THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { automated } from "../../messaging/automated-messages.prompt.js";
@@ -245,6 +246,8 @@ async function deliverNudge(
   let committed: { runId: string; seq: number } | null;
   try {
     committed = await deps.prisma.$transaction(async (tx) => {
+      // Thread row first, as a send does, so a message that is starting a run is seen below.
+      await tx.$queryRaw`SELECT id FROM threads WHERE id = ${stalled.threadId} FOR UPDATE`;
       if (!(await spaceTakesWork(tx, stalled.spaceId))) return null;
       // Two checks for one bot must not both pass the caps.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`watcher:${stalled.botId}`}, 0))`;
@@ -322,7 +325,7 @@ async function deliverNudge(
         payload: { messageId: message.id, role: "system", blocks },
       });
       return { runId: run.id, seq: event.seq };
-    });
+    }, THREAD_LOCK_TRANSACTION_OPTIONS);
   } catch (error) {
     // A retried job for the same stalled run lost the race on watcher_nudges.stalledRunId.
     if (isUniqueViolation(error)) return SKIPPED;
