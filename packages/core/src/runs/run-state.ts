@@ -141,6 +141,8 @@ export function canRetryRun(
  */
 export const BACKGROUND_HELPER_TRIGGER = "helper";
 export const HELPER_RESULT_TRIGGER = "helper_result";
+/** A run the unstick watcher started to continue a bot's stalled task list. */
+export const WATCHER_NUDGE_TRIGGER = "watcher_nudge" satisfies RunTrigger;
 /** The result a stopped background helper's card settles with, beside status "failed". */
 export const STOPPED_HELPER_RESULT = "stopped";
 
