@@ -572,7 +572,9 @@ export const MessageView = memo(function MessageView({
                 {marker}
                 <AskCard
                   block={peerApprovalAskBlock(approval)}
-                  canAnswer={approval.status === "pending" && approval.userId === meId}
+                  canAnswer={
+                    approval.status === "pending" && Boolean(meId) && approval.userId === meId
+                  }
                   canDismiss={false}
                   onAnswer={(text) => onAnswerPeerApproval(approval, text)}
                   onDismiss={async () => {}}

@@ -70,6 +70,24 @@ describe("peer approval notice", () => {
     ]);
   });
 
+  it("still reads a notice saved before notices named whose run waits", () => {
+    const stored = MessageBlock.parse({
+      kind: "bot_message_received",
+      fromBotId: "scout",
+      fromBotName: "Scout",
+      text: "Paused until the user responds in my chat",
+      approval: {
+        botId: "scout",
+        runId: "run-1",
+        messageId: "card-1",
+        title: "Run npm test",
+        actions: [{ id: "allow", label: "Allow once" }],
+        status: "pending",
+      },
+    });
+    expect(stored.kind === "bot_message_received" && stored.approval?.userId).toBeUndefined();
+  });
+
   it("leaves out a card that shows what it approves only in its own chat", async () => {
     await expect(
       notice([

@@ -169,8 +169,8 @@ export type PlanStep = z.infer<typeof PlanStepSchema>;
 export const PeerApprovalNotice = z.object({
   botId: Id,
   runId: Id,
-  /** The person whose run waits: only they can answer it. */
-  userId: Id,
+  /** The person whose run waits: only they can answer it. Notices saved before it have none. */
+  userId: Id.optional(),
   messageId: Id,
   title: z.string(),
   detail: z.string().optional(),
